@@ -110,6 +110,8 @@ const clearedCalls = (c, s = c.settings) => (s.cleared && typeof s.cleared === '
 // the arrest log is part of Server Staff (Premium)
 const logsArrests = c => premium.isPremium(c) && features.on(c, 'staff') && features.on(c, 'st_arrests');
 const callStates = (c, s = c.settings) => (s.callstate && typeof s.callstate === 'object' ? s.callstate : {});
+// a priority a dispatcher gave a call by hand (key -> { pri, by, at }); it wins over the one the call came with
+const callPris = (c, s = c.settings) => (s.callpri && typeof s.callpri === 'object' ? s.callpri : {});
 const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () => communities.key(c.id), () => isSiteAdmin(users.byId(communities.byId(c.id)?.owner_id))); feeds.set(c.id, f);
   f.onSnap = body => { const cc = communities.byId(c.id) || c, read = police.observe(c.id, body, cc.settings.teams) || [];
     // the plate reader's hits go to every CAD and to automations; automations also watch for players joining and new calls.
@@ -128,7 +130,7 @@ const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () 
   f.wantHelpLogs = () => helpspam.wantsLogs(communities.byId(c.id) || c);
   f.synth = () => { const cc = communities.byId(c.id) || c; return aiView(cc) && !communities.key(c.id) ? vision.snapshotBody(cc) : null; };   // a public server: the picture from players' screens (app/vision.mjs)   // help spam limits need the mod calls and command log
   f.withExtra = body => { const cc = communities.byId(c.id) || c, b = civ.withCalls(c.id, body, clearedCalls(cc)); return communities.key(c.id) && aiView(cc) ? vision.merge(cc, b) : b; };   // + players only screen shares have seen                                                                   // 911 calls made from the Civilian tab                                                          // plates, owners and players for the PD lookups
-  f.onStream = res => { res.write(`event: unitstatuses\ndata: ${JSON.stringify(police.statuses(c.id))}\n\n`); res.write(`event: callnotes\ndata: ${JSON.stringify(callhist.openNotes(c.id))}\n\n`); res.write(`event: callstates\ndata: ${JSON.stringify(callStates(communities.byId(c.id) || c))}\n\n`); }; } return f; };   // everyone's 10-code on connect
+  f.onStream = res => { res.write(`event: unitstatuses\ndata: ${JSON.stringify(police.statuses(c.id))}\n\n`); res.write(`event: callnotes\ndata: ${JSON.stringify(callhist.openNotes(c.id))}\n\n`); res.write(`event: callstates\ndata: ${JSON.stringify(callStates(communities.byId(c.id) || c))}\n\n`); res.write(`event: callpris\ndata: ${JSON.stringify(callPris(communities.byId(c.id) || c))}\n\n`); }; } return f; };   // everyone's 10-code on connect
 const calOf = c => ({ auto: {}, manual: c.settings.cal || [] });
 // which side someone is playing right now, from the server's latest ER:LC snapshot: 'pd' | 'fd' | 'dot' | 'civ', null when they
 // aren't in the server, undefined when there's no fresh data (then nothing is blocked, so an ER:LC outage never locks anyone out)
@@ -227,12 +229,23 @@ const communityApi = async (req, res, slug, rest) => {
   // a game 911 call cleared by anyone in the CAD clears for everyone (and stays cleared after a reload, for as long as ER:LC still lists it)
   // dispatch and the MDTs are for the departments: on the civilian team in game you can't clear calls, set a unit or status, or press panic
   // (server staff, mod and up, see and use everything whatever their team)
-  if (M === 'POST' && !can(role, 'mod') && ['calls/clear', 'calls/state', 'calls/note', 'reports', 'reports/delete', 'units/me', 'status', 'panic', 'panic/clear', 'units/ride'].includes(rest) && liveSide(c, user) === 'civ')
+  if (M === 'POST' && !can(role, 'mod') && ['calls/clear', 'calls/state', 'calls/note', 'calls/new', 'calls/priority', 'reports', 'reports/delete', 'units/me', 'status', 'panic', 'panic/clear', 'units/ride'].includes(rest) && liveSide(c, user) === 'civ')
     return json(res, { error: 'You’re on the civilian team in game. Dispatch is for players on a department team.' }, 403);
   // Settings → Features: what a switched-off feature does is refused (police records, staff actions and homes depend on what's posted: checked where they're handled)
   const offKey = features.routeKeys(rest).find(k => (M !== 'GET' || ['dept_pd', 'pd_lookup', 'st_records', 'st_logs', 'reports', 'status', 'radio'].includes(k)) && !features.on(c, k)), off = k => json(res, { error: `This server has switched this off: ${features.nameOf(k)}.` }, 403);
   if (offKey) return off(offKey);
   if (rest === 'calls/clear' && M === 'POST') { const r = clearCall(c, String((await jsonBody(req)).key || ''), user.roblox_name || user.name || ''); return json(res, r, r.error ? 400 : 200); }
+  // dispatch writes a call by hand: what and where, a priority, and every department it goes to (one call on the board for each)
+  if (rest === 'calls/new' && M === 'POST') { const j = await jsonBody(req), by = user.roblox_name || user.name || '', T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const where = T(j.location, 80), text = T(j.details, 300), pri = [1, 2, 3].includes(+j.pri) ? +j.pri : 2, depts = [...new Set((Array.isArray(j.depts) ? j.depts : [j.dept]).filter(d => ['pd', 'fd', 'dot'].includes(d)))];
+    if (!text) return json(res, { error: 'Say what the call is.' }, 400); if (!where) return json(res, { error: 'Say where it is (a postal or a place).' }, 400); if (!depts.length) return json(res, { error: 'Pick who it goes to.' }, 400);
+    const keys = depts.map(d => civ.dispatchCall(c, by, d, where, text, pri)); for (const k of keys) bots.emit(c, 'call.created', { key: k, priority: pri, location: where, details: text, by });
+    return json(res, { ok: true, keys }); }
+  // ...and changes a call's priority; raised to 1 it alerts everyone (the board and the MDTs sound it as an urgent call)
+  if (rest === 'calls/priority' && M === 'POST') { const j = await jsonBody(req), k = String(j.key || ''), pri = +j.pri; if (!/^[\w .:@#-]{1,120}$/.test(k)) return json(res, { error: 'Bad call.' }, 400); if (![1, 2, 3].includes(pri)) return json(res, { error: 'Priority is 1, 2 or 3.' }, 400);
+    const s = communities.byId(c.id).settings, now = Date.now(), by = user.roblox_name || user.name || ''; s.callpri = Object.fromEntries(Object.entries(callPris(c, s)).filter(([, v]) => now - (v.at || 0) < 12 * 3600000).slice(-300)); s.callpri[k] = { pri, by, at: now };
+    communities.saveSettings(c.id, s); c.settings.callpri = s.callpri; f.bcast('callpri', JSON.stringify({ key: k, pri, by }));
+    bots.emit(c, 'call.updated', { key: k, priority: pri, by }); return json(res, { ok: true }); }
   // AI view: a frame of someone's Roblox screen, read by the AI; their place, who they're near and what they saw go on the map for everyone
   if (rest === 'vision/frame' && M === 'POST') { if (!aiView(c)) return json(res, { error: 'The AI view needs ' + aiViewMissing(c).join(', and ') + '.' }, 403);
     if (!user.roblox_name) return json(res, { error: 'Link your Roblox account first, so the CAD knows which player you are.' }, 403);

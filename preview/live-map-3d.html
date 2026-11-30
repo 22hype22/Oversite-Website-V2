@@ -745,6 +745,15 @@
   #callRows .cn-row{cursor:pointer}#callRows .cn-row[aria-expanded="true"]{background:rgba(255,255,255,.04)}#callRows .cn-open{padding:8px 12px 12px 18px;border-bottom:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.03)}
   .cn-cnt{font-size:10px;font-weight:600;color:#8DB6FF;background:rgba(76,141,255,.14);border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:1px}
   .det-notes{margin-top:12px}.det-notes .cn-l{max-height:160px}
+  .lh .nc-open{margin-right:6px}.lh .nc-open+.ch-open{margin-left:0}
+  .nc{display:grid;gap:8px;padding:10px 14px 12px;border-bottom:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.03)}.nc[hidden]{display:none}
+  .nc input[type=text]{min-width:0;font:inherit;font-size:12.5px;color:#E9EAEC;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:7px 9px;outline:0;user-select:text}.nc input[type=text]:focus{border-color:rgba(76,141,255,.6)}
+  .nc-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.nc-r>small{font-size:10.5px;color:#8C9098;text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+  .nc-c,.cp button{font:600 11.5px/1 inherit;color:#C9CDD3;background:rgba(255,255,255,.07);border:1px solid transparent;border-radius:7px;padding:6px 9px;cursor:pointer}.nc-c[aria-pressed="true"],.cp button[aria-pressed="true"]{color:#0B0B0C;background:#ECEDEF}
+  .nc-c.p1[aria-pressed="true"],.cp button.p1[aria-pressed="true"]{background:#E24B4B;color:#fff}.nc-c.p2[aria-pressed="true"],.cp button.p2[aria-pressed="true"]{background:#E9A24C;color:#0B0B0C}
+  .nc-go{margin-left:auto;font:600 12px/1 inherit;color:#0B0B0C;background:#ECEDEF;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}.nc-go:disabled{opacity:.5}.nc-err{font-size:12px;color:#F0A0A0}.nc-err:empty{display:none}
+  .cp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px}.cp>small{font-size:10.5px;color:#8C9098;text-transform:uppercase;letter-spacing:.05em;margin-right:2px}.cp button:disabled{opacity:.5}
+  #callRows .row.urgent{animation:cpflash 1s ease-in-out 3}@keyframes cpflash{50%{background:rgba(226,75,75,.28)}}@media (prefers-reduced-motion:reduce){#callRows .row.urgent{animation:none}}
   .lh .ch-open{margin-left:auto;margin-right:8px;font:500 11.5px/1 inherit;color:#C9CDD3;background:rgba(255,255,255,.07);border:0;border-radius:7px;padding:5px 9px;cursor:pointer}.lh .ch-open:hover{background:rgba(255,255,255,.12)}
   /* Call history window */
   .ch-wrap{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;background:rgba(0,0,0,.55);padding:16px}.ch-wrap[hidden]{display:none}
@@ -1951,9 +1960,16 @@
     </div>
     <div class="card list calls" id="callsCard">
       <div class="lh">
-        <h3>Active Calls <span class="cnt" id="callsCount">0</span></h3><button type="button" class="ch-open" data-ch title="Every call, with its times, units and notes">History</button>
+        <h3>Active Calls <span class="cnt" id="callsCount">0</span></h3><button type="button" class="ch-open nc-open" id="ncOpen" aria-expanded="false" title="Put a call on the board yourself" hidden>New call</button><button type="button" class="ch-open" data-ch title="Every call, with its times, units and notes">History</button>
         <div class="pris" id="callPris" aria-label="Calls by priority"></div>
       </div>
+      <form class="nc" id="ncForm" autocomplete="off" hidden>
+        <input type="text" name="details" maxlength="300" placeholder="What is the call? (e.g. Armed robbery in progress)" aria-label="What the call is">
+        <input type="text" name="location" maxlength="80" placeholder="Where? (a postal or a place)" aria-label="Where the call is">
+        <div class="nc-r" role="group" aria-label="Who it goes to"><small>Send to</small><button type="button" class="nc-c" data-d="pd" aria-pressed="true">Police</button><button type="button" class="nc-c" data-d="fd" aria-pressed="false">Fire &amp; EMS</button><button type="button" class="nc-c" data-d="dot" aria-pressed="false">DOT</button></div>
+        <div class="nc-r" role="group" aria-label="Priority"><small>Priority</small><button type="button" class="nc-c p1" data-p="1" aria-pressed="false">P1 Urgent</button><button type="button" class="nc-c p2" data-p="2" aria-pressed="true">P2</button><button type="button" class="nc-c" data-p="3" aria-pressed="false">P3</button><button type="submit" class="nc-go">Put on the board</button></div>
+        <div class="nc-err" id="ncErr" role="alert"></div>
+      </form>
       <div class="rows" id="callRows" role="list" aria-label="Active calls"></div>
     </div>
   </div>
@@ -2502,7 +2518,21 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
     <div class="what"><b>${esc(c.type)}${nn ? ` <small class="cn-cnt">${nn} note${nn === 1 ? '' : 's'}</small>` : ''}</b><span>${pin}${esc(c.where)}</span></div>
     <div class="asg"><span class="unit${c.unit ? '' : ' none'}">${c.unit ? esc(c.unit) + (c.more && c.more.length ? ` <small>+${c.more.length}</small>` : '') : 'Unassigned'}</span>
       <span class="cstage">${[0, 1, 2].map(i => `<i class="${c.unit && i <= c.stage ? 'on' : ''}"></i>`).join('')}<small>${c.unit ? STAGES[c.stage] : 'Pending'}</small></span></div>
-    <span class="age" data-start="${c.startedAt}"></span></div>${openK && openK === c.key ? `<div class="cn-open">${window.noteBlock(c, 'dispatch')}</div>` : ''}`; }).join(''); });
+    <span class="age" data-start="${c.startedAt}"></span></div>${openK && openK === c.key ? `<div class="cn-open">${window.OVERSITE?.api ? `<div class="cp" data-cpk="${esc(c.key)}"><small>Priority</small>${[1, 2, 3].map(n => `<button type="button" class="p${n}" data-p="${n}" aria-pressed="${c.pri === n}">P${n}${n === 1 ? ' Urgent' : ''}</button>`).join('')}</div>` : ''}${window.noteBlock(c, 'dispatch')}</div>` : ''}`; }).join(''); });
+  // dispatch makes a call by hand (New call) and changes a call's priority (the buttons in an open call); the server tells every board and MDT
+  { const api = () => window.OVERSITE?.api, send = async (path, body) => { const r = await fetch(api() + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'That did not go through.'); return j; };
+    const ob = document.getElementById('ncOpen'), nf = document.getElementById('ncForm'), ne = document.getElementById('ncErr');
+    if (api() && ob && nf) { ob.hidden = false;
+      ob.addEventListener('click', () => { nf.hidden = !nf.hidden; ob.setAttribute('aria-expanded', !nf.hidden); ne.textContent = ''; if (!nf.hidden) nf.elements.details.focus(); });
+      nf.addEventListener('click', ev => { const b = ev.target.closest('.nc-c'); if (!b) return; if (b.dataset.p) { for (const x of nf.querySelectorAll('[data-p]')) x.setAttribute('aria-pressed', x === b); } else b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); });
+      nf.addEventListener('submit', async ev => { ev.preventDefault(); const go = nf.querySelector('.nc-go'), depts = [...nf.querySelectorAll('[data-d][aria-pressed="true"]')].map(x => x.dataset.d), pri = +(nf.querySelector('[data-p][aria-pressed="true"]')?.dataset.p || 2);
+        go.disabled = true; ne.textContent = '';
+        try { await send('/calls/new', { details: nf.elements.details.value, location: nf.elements.location.value, depts, pri }); nf.reset(); nf.hidden = true; ob.setAttribute('aria-expanded', 'false'); }
+        catch (e) { ne.textContent = e.message; } go.disabled = false; }); }
+    calls.addEventListener('click', async ev => { const b = ev.target.closest('.cp button'); if (!b || b.getAttribute('aria-pressed') === 'true') return; const box = b.closest('.cp'); for (const x of box.querySelectorAll('button')) x.disabled = true;
+      try { await send('/calls/priority', { key: box.dataset.cpk, pri: +b.dataset.p }); } catch (e) { for (const x of box.querySelectorAll('button')) x.disabled = false; } });
+    // a call just raised to priority 1: its row flashes on the board
+    addEventListener('callurgent', ev => { const k = ev.detail?.key; if (!k) return; setTimeout(() => { const r = [...calls.querySelectorAll('[data-ck]')].find(x => x.dataset.ck === k); if (r) { r.classList.add('urgent'); setTimeout(() => r.classList.remove('urgent'), 3200); } }, 60); }); }
   addEventListener('callnotes', () => renderCalls());
   calls.addEventListener('click', ev => { if (ev.target.closest('.cn-open')) return; const r = ev.target.closest('[data-ck]'); if (!r) return; openK = openK === r.dataset.ck ? null : r.dataset.ck; renderCalls();
     if (openK) calls.querySelector('.cn-open input')?.focus(); });
@@ -2557,6 +2587,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
     for (let b = 0; b < bursts; b++) { const base = t0 + b * 0.75; beep(base, 740, 740, 0.16, 0.35); beep(base + 0.2, 880, 880, 0.16, 0.35); beep(base + 0.4, 1046, 1180, 0.26, 0.4); } };
   sndBtn.addEventListener('click', e => { e.stopPropagation(); soundOn = !soundOn; sndBtn.setAttribute('aria-pressed', soundOn); try { localStorage.setItem('oversite.sound', soundOn ? 'on' : 'off'); } catch (x) {} if (soundOn) { unlock(); tone(2); } });
   window.callTone = tone;
+  addEventListener('callurgent', ev => { const c = ev.detail; if (!c) return; flash = c; tone(1); try { render(); } catch (e) {} setTimeout(() => { if (flash === c) { flash = null; try { render(); } catch (e) {} } }, 1600); });   // dispatch raised a call to priority 1
   const goTo = c => { if (document.body.classList.contains('mode-3d')) window.map3d?.flyTo(c.x, c.y, 420, 0.9, true); else window.map2d?.flyTo(c.x, c.y, 1.6); };
   const focus = c => { window.focusCall = c ? c.startedAt : null; dispatchEvent(new CustomEvent('focuscall', { detail: c })); };
 
@@ -4428,12 +4459,13 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   // ── emergency calls -> dispatch board ──
   // ER:LC lists only open calls: a call that drops off the list was cleared in game, so it comes off dispatch too
   // (after two updates in a row without it, so one odd answer can't wipe the board)
+  const heldPri = new Map();                                            // call key -> the priority dispatch gave it by hand
   const gameCalls = new Map();                                          // ER:LC call key -> { call on the board, updates missing }
   const pushCalls = calls => { if (!Array.isArray(calls)) return; const now = new Set();
     for (const c of calls) { const k = String(`${c.CallNumber ?? c.Description ?? ''}@${c.StartedAt ?? ''}`).replace(/[^\w .:@#-]/g, '').slice(0, 120); now.add(k); if (seenCalls.has(k)) continue; seenCalls.add(k);
       const [x, y] = Array.isArray(c.Position) && c.Position.length >= 2 ? toWorld(c.Position[0], c.Position[1]) : [1000, 1000];
       const dept = S.teams[c.Team] || 'pd';
-      const call = { pri: /\bPANIC\b/.test(c.Description || '') ? 1 : 2, code: '911', type: c.Description || 'Emergency call',   // a panic (a bus driver's, say) is priority 1
+      const call = { pri: heldPri.get(k) || ([1, 2, 3].includes(c.Priority) ? c.Priority : /\bPANIC\b/.test(c.Description || '') ? 1 : 2), code: '911', type: c.Description || 'Emergency call',   // a panic (a bus driver's, say) is priority 1
         where: c.PositionDescriptor || 'Unknown location', unit: '', dept, team: String(c.Team || ''), key: k, stage: 0, startedAt: (c.StartedAt || Date.now() / 1000) * 1000, x, y, live: true };
       gameCalls.set(k, { call, gone: 0 }); window.addCall?.(call); }
     for (const [k, g] of gameCalls) { if (now.has(k)) { g.gone = 0; continue; } if (++g.gone < 2) continue;
@@ -4447,6 +4479,8 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   const callSig = new Map(), heldState = new Map(), sigOf = c => JSON.stringify(stateOf(c)); let applyingState = false;
   const applyState = (k, s) => { const g = gameCalls.get(k); if (!g) { heldState.set(k, s); return; } const c = g.call; applyingState = true;
     Object.assign(c, { unit: s.unit || '', dept: s.dept || '', stage: +s.stage || 0, more: Array.isArray(s.more) ? s.more : [] }); callSig.set(k, sigOf(c)); window.callsChanged?.(); applyingState = false; };
+  const applyPri = (k, pri, live) => { if (![1, 2, 3].includes(pri)) return; heldPri.set(k, pri); const g = gameCalls.get(k); if (!g || g.call.pri === pri) return; const was = g.call.pri; g.call.pri = pri;
+    applyingState = true; window.callsChanged?.(); applyingState = false; if (live && pri === 1 && was !== 1) dispatchEvent(new CustomEvent('callurgent', { detail: g.call })); };
   addEventListener('calls', () => { if (applyingState || !HOSTED) return;
     for (const [k, g] of gameCalls) { const sg = sigOf(g.call);
       if (!callSig.has(k)) { callSig.set(k, sg); if (heldState.has(k)) { const s = heldState.get(k); heldState.delete(k); applyState(k, s); } continue; }
@@ -4491,6 +4525,8 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     es.addEventListener('unitsof', e => { try { const j = JSON.parse(e.data); window.UNIT_OF = j.of || {}; window.RIDE_WITH = j.ride || {}; dispatchEvent(new CustomEvent('unitassign')); } catch (x) {} });   // someone picked a unit or a ride-along
     es.addEventListener('callclears', e => { try { for (const k of JSON.parse(e.data) || []) clearedElsewhere(String(k)); } catch (x) {} });   // already cleared by someone: never shown again
     es.addEventListener('callstates', e => { try { for (const [k, v] of Object.entries(JSON.parse(e.data) || {})) applyState(k, v); } catch (x) {} });   // everyone's assignments on connect
+    es.addEventListener('callpris', e => { try { for (const [k, v] of Object.entries(JSON.parse(e.data) || {})) applyPri(k, +v.pri, false); } catch (x) {} });   // priorities set by hand, on connect
+    es.addEventListener('callpri', e => { try { const j = JSON.parse(e.data); applyPri(String(j.key), +j.pri, true); } catch (x) {} });                              // dispatch just changed one
     es.addEventListener('callstate', e => { try { const j = JSON.parse(e.data); applyState(String(j.key), j); } catch (x) {} });             // someone sent, moved or took a unit off a call
     es.addEventListener('callclear', e => { try { clearedElsewhere(String(JSON.parse(e.data).key)); } catch (x) {} });                 // someone just cleared one
     es.addEventListener('reload', () => location.reload());

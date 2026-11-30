@@ -179,6 +179,13 @@ export const autoCall = (c, dept, location, details, pos = null) => { if (!civCa
   return q('INSERT INTO civ_calls (community_id, user_id, name, dept, location, details, at, x, z) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(c.id, 0, 'Oversite', DEPT_TEAM[dept] ? dept : 'pd', T(location, 80) || 'Unknown location', T(details, 300), now(), xz[0], xz[1]); };
 let civCallsXZ = false;
+// a call a dispatcher writes on the board by hand, with the priority they give it (1 urgent, 2 normal, 3 low)
+let civCallsPri = false;
+export const dispatchCall = (c, by, dept, location, details, pri) => { if (!civCallsXZ) { civCallsXZ = true; if (!q('PRAGMA table_info(civ_calls)').all().some(x => x.name === 'x')) db.exec('ALTER TABLE civ_calls ADD COLUMN x REAL; ALTER TABLE civ_calls ADD COLUMN z REAL'); }
+  if (!civCallsPri) { civCallsPri = true; if (!q('PRAGMA table_info(civ_calls)').all().some(x => x.name === 'pri')) db.exec('ALTER TABLE civ_calls ADD COLUMN pri INTEGER'); }
+  const at = now(), id = q('INSERT INTO civ_calls (community_id, user_id, name, dept, location, details, at, pri) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(c.id, 0, T(`Dispatch: ${by || 'Dispatch'}`, 60), DEPT_TEAM[dept] ? dept : 'pd', T(location, 80), T(details, 300), at, [1, 2, 3].includes(pri) ? pri : 2).lastInsertRowid;
+  return `CIV${id}@${Math.floor(at / 1000)}`; };
 // the calls still open (the last hour, not cleared on the board) added to the snapshot every CAD reads, as ER:LC lists its own
 export const withCalls = (cid, body, cleared) => { const open = q('SELECT * FROM civ_calls WHERE community_id = ? AND at >= ?').all(cid, now() - 3600000)
     .filter(r => !cleared[`CIV${r.id}@${Math.floor(r.at / 1000)}`]); if (!open.length) return body;
@@ -186,7 +193,7 @@ export const withCalls = (cid, body, cleared) => { const open = q('SELECT * FROM
   // the feed's answer can already carry them (a cached answer read again): never add the same call twice
   const have = new Set((Array.isArray(j.EmergencyCalls) ? j.EmergencyCalls : []).map(k => String(k.CallNumber ?? ''))); const add = open.filter(r => !have.has(`CIV${r.id}`)); if (!add.length) return body;
   j.EmergencyCalls = [...(Array.isArray(j.EmergencyCalls) ? j.EmergencyCalls : []), ...add.map(r => ({ CallNumber: `CIV${r.id}`, Team: DEPT_TEAM[r.dept] || 'Police',
-    Description: `${r.details} (caller ${r.name})`, PositionDescriptor: r.location, StartedAt: Math.floor(r.at / 1000), ...(Number.isFinite(r.x) && Number.isFinite(r.z) ? { Position: [r.x, r.z] } : {}) }))];
+    Description: /^Dispatch: /.test(r.name || '') ? `${r.details} (${String(r.name).replace(/^Dispatch: /, 'dispatch ')})` : `${r.details} (caller ${r.name})`, PositionDescriptor: r.location, StartedAt: Math.floor(r.at / 1000), ...([1, 2, 3].includes(r.pri) ? { Priority: r.pri } : {}), ...(Number.isFinite(r.x) && Number.isFinite(r.z) ? { Position: [r.x, r.z] } : {}) }))];
   return JSON.stringify(j); };
 
 // ── housing ──
