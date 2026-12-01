@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Oversite: a multi-community CAD for ER:LC. Each community connects its own server and gets its own live map and MDTs at /<slug>.
 // Railway runs `npm start`. Data lives in SQLite on the /data volume (see app/db.mjs).
+import { handoff } from './app/handoff.mjs';
+import { db as _hdb, DB_FILE } from './app/db.mjs';
 import http from 'node:http';
 import { createReadStream, statSync, existsSync, readFileSync, renameSync } from 'node:fs';
-import { join, extname, normalize, sep } from 'node:path';
+import { join, extname, normalize, sep, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { users, communities, communityPhotos, licenseArt, members, invites, roblox, codes, reports, reviews, stats, voteDays, unitMembers, rideWith, mdtSignin, support, staffGrants, siteSettings, seal, RESERVED, token } from './app/db.mjs';
@@ -1351,6 +1353,7 @@ const gate = async (req, res) => {
   return html(res, lockPage(), path === '/' ? 200 : 401); };   // the front door answers 200, so search engines can list Oversite while it's in preview
 
 http.createServer((req, res) => {
+  if (handoff(req, res, { db: _hdb, dir: dirname(DB_FILE), file: DB_FILE })) return;   // moving to a new server (app/handoff.mjs)
   // on every answer: no sniffing file types, no other site framing Oversite (clickjacking), no plugins, and https only once seen over https
   res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
   res.setHeader('content-security-policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
