@@ -17,6 +17,7 @@ import { staffHub, applyPage, coursePage } from './app/staffpage.mjs';
 import * as courses from './app/courses.mjs';
 import * as fireaop from './app/fireaop.mjs';
 import { Feed, testKey, appSide, NOKEY, appKey, appId, appKeyChanged, authLink, erlcHeaders } from './app/feed.mjs';
+import { GAMES, gameOf, keyGame, upstreamOf, ERA_CAL } from './app/game.mjs';
 import * as auth from './app/auth.mjs';
 import * as discordlink from './app/discordlink.mjs';
 import * as staff from './app/staff.mjs';
@@ -158,15 +159,16 @@ const spawnedBy = (c, user) => { const sn = feeds.get(c.id)?.snap; if (!sn || Da
 // ── the CAD page, with this community's settings injected ──
 // a Premium person's saved map style wins over whatever this browser last used, so every device opens on the same map
 const mapPref = p => { const m = /^(2d)-(light|dark)$/.exec(p?.map || ''); return m ? `try{localStorage.setItem('ov.mapstyle','{"dim":"${m[1]}","theme":"${m[2]}"}')}catch(e){}` : ''; };
-let mapHtml = null, mapMtime = 0;
+let mapHtml = null, mapMtime = 0, mapHtmlEra = null;
 // a Premium server's own license card for the CAD: its title, color and seal, and the front and back pictures (either can be set without the other)
 const licenseCfg = c => { const S = c.settings.licenseStyle, art = artOf(c); return S || art.front || art.back ? { ...(S || {}), ...art } : null; };
 // View as: while an admin previews the CAD as a Discord role, the page's own API requests say so, and get that role's answers
 const VIEWAS_FETCH = `(()=>{const f=window.fetch,v=(OVERSITE.viewAs.role&&OVERSITE.viewAs.role.id)||'';window.fetch=(u,o={})=>{try{const x=new URL(typeof u==='string'?u:u.url,location.href);if(x.origin===location.origin&&x.pathname.includes('/api/')){o={...o,headers:new Headers(o.headers||{})};o.headers.set('x-ov-viewas',v)}}catch(e){}return f(u,o)}})();`;
-const mapPage = (c, user, role, oversight = false, locks = {}, viewAs = null) => { const f = join(ROOT, 'live-map-3d.html'), m = statSync(f).mtimeMs; if (!mapHtml || m !== mapMtime) { mapHtml = readFileSync(f, 'utf8'); mapMtime = m; }
-  const prem = premium.isPremium(c), cfg = { currency: c.settings.currency || '$', premium: prem, logo: prem && profile.iconSource(c) && features.on(c, 'serverlogo') ? `/c/${c.slug}/icon` : '', license: prem ? licenseCfg(c) : null, slug: c.slug, name: c.name, api: `/c/${c.slug}/api`, role, me: user.roblox_name || '', rid: user.roblox_id || '', user: user.name, signed: !!user.roblox_name, depts: c.settings.depts, teams: divisions.teams(c), divs: divisions.list(c), teamDiv: divisions.teamDiv(c), unitOf: unitMembers.all(c.id), rideWith: rideWith.all(c.id), voice: voice.voiceSettings(c).on && prem, radioBot: bots.hasOversite(c, 'dispatch'), aiView: aiView(c) ? { every: vision.EVERY_MS, teams: Object.keys(c.settings.teams || {}) } : (ROLE_RANK[role] || 0) >= ROLE_RANK.admin && features.on(c, 'aiview') ? { missing: aiViewMissing(c) } : null, roads: c.settings.roads || null, mdt: mdtSignin.mine(c.id, user.id), ranks: features.on(c, 'mdtsignin') ? ranksFor(c, prem) : null, features: features.all(c), gold: features.on(c, 'goldchecks') ? users.premiumRoblox() : [], setup: premium.userInfo(user).on ? mdtprefs.get(user.id) : null, locks, discord: !!user.discord_id, beta: premium.isBeta(user), canEdit: (ROLE_RANK[role] || 0) >= ROLE_RANK.co_owner, viewAs };
+const mapPage = (c, user, role, oversight = false, locks = {}, viewAs = null) => { const f = join(ROOT, 'live-map-3d.html'), m = statSync(f).mtimeMs; if (!mapHtml || m !== mapMtime) { mapHtml = readFileSync(f, 'utf8'); mapMtime = m; mapHtmlEra = null; }
+  const prem = premium.isPremium(c), cfg = { currency: c.settings.currency || '$', premium: prem, logo: prem && profile.iconSource(c) && features.on(c, 'serverlogo') ? `/c/${c.slug}/icon` : '', license: prem ? licenseCfg(c) : null, slug: c.slug, name: c.name, game: gameOf(c), eraCal: gameOf(c) === 'era' ? ERA_CAL : null, api: `/c/${c.slug}/api`, role, me: user.roblox_name || '', rid: user.roblox_id || '', user: user.name, signed: !!user.roblox_name, depts: c.settings.depts, teams: divisions.teams(c), divs: divisions.list(c), teamDiv: divisions.teamDiv(c), unitOf: unitMembers.all(c.id), rideWith: rideWith.all(c.id), voice: voice.voiceSettings(c).on && prem, radioBot: bots.hasOversite(c, 'dispatch'), aiView: aiView(c) ? { every: vision.EVERY_MS, teams: Object.keys(c.settings.teams || {}) } : (ROLE_RANK[role] || 0) >= ROLE_RANK.admin && features.on(c, 'aiview') ? { missing: aiViewMissing(c) } : null, roads: c.settings.roads || null, mdt: mdtSignin.mine(c.id, user.id), ranks: features.on(c, 'mdtsignin') ? ranksFor(c, prem) : null, features: features.all(c), gold: features.on(c, 'goldchecks') ? users.premiumRoblox() : [], setup: premium.userInfo(user).on ? mdtprefs.get(user.id) : null, locks, discord: !!user.discord_id, beta: premium.isBeta(user), canEdit: (ROLE_RANK[role] || 0) >= ROLE_RANK.co_owner, viewAs };
   const inject = `<base href="/"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"><link rel="manifest" href="/manifest.webmanifest?v=4"><meta name="apple-mobile-web-app-title" content="Oversite"><meta name="application-name" content="Oversite"><meta name="theme-color" content="#0D1416"><script>window.OVERSITE=${JSON.stringify(cfg).replace(/</g, '\\u003c')};${mapPref(cfg.setup)}${viewAs ? VIEWAS_FETCH : ''}</script><style>${features.css(c)}</style>`;
-  const html = mapHtml.replace(/<head>/i, () => `<head>${inject}`).replace(/<title>[^<]*<\/title>/i, () => `<title>${pages.esc(c.name)} · Oversite</title>`);
+  const era = gameOf(c) === 'era';   // an ERA server gets ERA's Redgum map in place of every Liberty County picture
+  const html = (era ? (mapHtmlEra ||= mapHtml.replace(/liberty-county-(dark|darkmode)\.jpg/g, 'era-map-dark.jpg').replace(/liberty-county(-4k|-hd|-mini)?\.jpg/g, 'era-map.jpg')) : mapHtml).replace(/<head>/i, () => `<head>${inject}`).replace(/<title>[^<]*<\/title>/i, () => `<title>${pages.esc(c.name)} · Oversite</title>`);
   return oversight ? html.replace(/<\/body>/i, () => `${pages.oversightBar(c)}</body>`) : html; };   // functions, so a $' in a name is never read as a replace pattern
 
 // ── Roblox headshots ──
@@ -333,12 +335,21 @@ const communityApi = async (req, res, slug, rest) => {
     const j = await jsonBody(req), num = v => typeof v === 'number' && Number.isFinite(v);
     c.settings.cal = j.clear ? [] : (Array.isArray(j.manual) ? j.manual.filter(p => p && num(p.sx) && num(p.sz) && num(p.wx) && num(p.wy)).slice(0, 20).map(p => ({ name: String(p.name || 'Point').slice(0, 60), sx: p.sx, sz: p.sz, wx: p.wx, wy: p.wy })) : c.settings.cal);
     communities.saveSettings(c.id, c.settings); f.bcast('cal', JSON.stringify(calOf(c))); return json(res, calOf(c)); }
+  // which game the server is in: ER:LC or Emergency Response Australia. A key only works for its own game, so changing game disconnects it.
+  if (rest === 'gametype') { if (M === 'GET') return json(res, { game: gameOf(c) });
+    if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner or a co-owner can change the game.' }, 403);
+    const g = String((await jsonBody(req)).game || ''); if (!GAMES[g]) return json(res, { error: 'Pick ER:LC or Emergency Response Australia.' }, 400);
+    const was = gameOf(c), key = communities.key(c.id), drop = !!key && keyGame(key) !== g;
+    c.settings.game = g; communities.saveSettings(c.id, c.settings); if (drop) { communities.setKey(c.id, null); f.setKey(''); }
+    if (was !== g) console.log(`game: ${c.slug} is now ${g}${drop ? ' (old key removed)' : ''}`);
+    return json(res, { ok: true, game: g, disconnected: drop }); }
   if (rest === 'key') {
     if (M === 'GET') return json(res, { hasKey: !!communities.key(c.id), persistent: true, canEdit: can(role, 'co_owner') });
     if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner or a co-owner can change the server key.' }, 403);
     if (M === 'DELETE') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner can disconnect the server.' }, 403); communities.setKey(c.id, null); f.setKey(''); return json(res, { ok: true }); }
     if (auth.limited(req, 'keytest', 6, 60000)) return json(res, { error: 'Too many tries. Wait a minute and try again.' }, 429);   // each try asks ER:LC
-    const k = String((await jsonBody(req)).key || '').trim(); if (!/^[A-Za-z0-9_\-]{8,200}$/.test(k)) return json(res, { error: 'That does not look like an ER:LC server key.' }, 400);
+    const k = String((await jsonBody(req)).key || '').trim(), G = GAMES[gameOf(c)]; if (!/^[A-Za-z0-9_\-]{8,200}$/.test(k)) return json(res, { error: `That does not look like an ${G.name} server key.` }, 400);
+    if (keyGame(k) !== G.key) return json(res, { error: `That is an ${GAMES[keyGame(k)].name} key, and this server's game is set to ${G.full}. Change Game above first, then paste the key.` }, 400);
     const t = await testKey(k); if (!t.ok && !t.appSide && !t.keep) { console.log(`key: ${c.slug} refused by ER:LC (code ${t.code ?? '?'}; ${k.length} chars, ${k.includes('-') ? 'has' : 'no'} dash)`); return json(res, { error: t.message }, 400); }   // the shape only, never the key
     communities.setKey(c.id, k); f.setKey(k); console.log(`key: ${c.slug} saved${t.ok ? '' : ' (ER:LC did not confirm: ' + String(t.message).slice(0, 120) + ')'}`);
     return json(res, { ok: true, persistent: true, name: t.name, players: t.players, pending: t.ok ? undefined : t.message }); }   // pending: saved, but ER:LC hasn't confirmed it yet
@@ -1073,7 +1084,7 @@ const REVIEW_REASON = 'Review';
 // is the application key set, and does ER:LC accept it? (checked against a connected server, as a normal read)
 const erlcAppStatus = async live => { const out = { hasKey: !!appKey(), fromEnv: !!(process.env.ERLC_API_KEY || '').trim(), appId: appId(), check: '' };
   if (!live || !out.hasKey) return out; const c = communities.all().find(x => x.erlc_key); const key = c && communities.key(c.id); if (!key) { out.check = 'No server is connected yet to test with.'; return out; }
-  try { const r = await fetch((process.env.ERLC_UPSTREAM || 'https://api.erlc.gg') + '/v2/server', { headers: erlcHeaders(key) }), j = await r.json().catch(() => ({}));
+  try { const r = await fetch(upstreamOf(key) + '/v2/server', { headers: erlcHeaders(key) }), j = await r.json().catch(() => ({}));
     out.ok = r.ok; out.check = r.ok ? 'ER:LC accepts the key.' : j.code === 2003 ? 'ER:LC says this Global API Key is invalid. Copy it again, or regenerate it.' : `ER:LC answered ${r.status}${j.message ? ': ' + j.message : ''}`; out.bucket = r.headers.get('x-ratelimit-bucket') || ''; }
   catch (e) { out.check = 'Could not reach ER:LC right now.'; } return out; };
 const visible = slug => { const c = communities.bySlug(String(slug || '')); return c && !c.settings.profile?.unlisted && !c.hidden && !c.suspended ? c : null; };

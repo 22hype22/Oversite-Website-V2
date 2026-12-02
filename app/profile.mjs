@@ -2,6 +2,7 @@
 // plus what only the owner can say (bio, icon, Discord invite). Saved now so the server browser can list servers later.
 import { rude, RUDE_MSG } from './clean.mjs';
 import { erlcHeaders, appKey } from './feed.mjs';
+import { upstreamOf } from './game.mjs';
 import { communities, communityIcons, communityPhotos, users, members, votes, stats, reviews } from './db.mjs';
 import * as discordlink from './discordlink.mjs';
 import { isPremium } from './premium.mjs';
@@ -16,7 +17,6 @@ export const LANGS = { 'en-us': ['English (United States)', '🇺🇸'], 'en-gb'
 const OLD_LANG = { en: 'en-us', es: 'es-mx', pt: 'pt-br', fr: 'fr-fr', de: 'de-de', nl: 'nl-nl', cs: 'cs-cz', pl: 'pl-pl', it: 'it-it', tl: 'tl-ph' };
 const VOTE_GAP = 12 * 3600000;
 
-const UPSTREAM = process.env.ERLC_UPSTREAM || 'https://api.erlc.gg';
 const RUSERS = process.env.ROBLOX_USERS_API || 'https://users.roblox.com';
 const BIO_MAX = 300, ICON_MAX = 300000, PHOTO_MAX = 900000, PHOTOS_MAX = 8;
 // an invite can be typed as just its code or pasted as any discord.gg / discord.com/invite link; it is stored as https://discord.gg/<code>
@@ -29,7 +29,7 @@ const names = async ids => { ids = [...new Set(ids.map(Number).filter(Boolean))]
 
 // read the server's details from ER:LC and keep them on the community
 export const refresh = async c => { const key = communities.key(c.id); if (!key) return { error: 'Connect your ER:LC server first.' };
-  let r, j = {}; try { r = await fetch(UPSTREAM + '/v2/server', { headers: erlcHeaders(key) }); j = await r.json().catch(() => ({})); } catch (e) { return { error: 'Could not reach ER:LC right now.' }; }
+  let r, j = {}; try { r = await fetch(upstreamOf(key) + '/v2/server', { headers: erlcHeaders(key) }); j = await r.json().catch(() => ({})); } catch (e) { return { error: 'Could not reach ER:LC right now.' }; }
   if (!r.ok) return { error: j.message || `ER:LC answered ${r.status}.` };
   const co = (j.CoOwnerIds || []).map(String), prev = communities.byId(c.id).settings.profile?.erlc;
   const known = prev && prev.owner_id === String(j.OwnerId || '') && prev.co_owners?.map(o => o.id).join() === co.join() && prev.owner_name;   // names only change when the people do

@@ -1,7 +1,7 @@
 // One live feed per community: polls that community's ER:LC server as fast as its rate limit allows and fans each answer out
 // to every open dashboard of that community over server-sent events. A feed only runs while someone is watching.
 import { siteSettings, unseal, dutySince } from './db.mjs';
-const UPSTREAM = process.env.ERLC_UPSTREAM || 'https://api.erlc.gg';
+import { isEraKey, upstreamOf } from './game.mjs';
 const QUERY = '/v2/server?Players=true&Vehicles=true&EmergencyCalls=true&JoinLogs=true';
 const QUERY_FAST = '/v2/server?Players=true&Vehicles=true&EmergencyCalls=true';   // join logs only change on joins: fetched every 20th request and reused
 const IDLE_STOP = 30000, FLOOR = +(process.env.FEED_FLOOR_MS || 250);
@@ -15,9 +15,10 @@ export const appKey = () => { const env = (process.env.ERLC_API_KEY || '').trim(
   if (Date.now() - appCache.at > 5000) appCache = { at: Date.now(), key: unseal(siteSettings.get('erlc_app_key')) }; return appCache.key; };
 export const appKeyChanged = () => { appCache.at = 0; };
 export const appId = () => (process.env.ERLC_APP_ID || siteSettings.get('erlc_app_id') || '').trim();
-export const erlcHeaders = (key, extra = {}) => { const k = appKey(); return { 'server-key': key, ...(k ? { authorization: k } : {}), ...extra }; };
+export const erlcHeaders = (key, extra = {}) => { const k = isEraKey(key) ? '' : appKey();   // ERA has no application keys
+  return { 'server-key': key, ...(k ? { authorization: k } : {}), ...extra }; };
 // a server key is "<secret>-<internal server id>"; with the app's id that makes the link where the owner lets Oversite run in-game commands
-export const authLink = serverKey => { const i = String(serverKey || '').indexOf('-'), sid = i > 0 ? serverKey.slice(i + 1) : '', id = appId();
+export const authLink = serverKey => { if (isEraKey(serverKey)) return ''; const i = String(serverKey || '').indexOf('-'), sid = i > 0 ? serverKey.slice(i + 1) : '', id = appId();
   return sid && /^[A-Za-z0-9]+$/.test(sid) && /^[A-Za-z0-9_-]+$/.test(id) ? `https://api.erlc.gg/server-owners/server/${sid}/authorize/${id}` : ''; };
 const GL = { left: NaN, reset: 0, at: 0 }, ACTIVE = new Set();
 // Without Oversite's ER:LC application key, ER:LC blocks every server as soon as one machine reads more than one ("multiple servers", 2005).
@@ -25,7 +26,7 @@ const GL = { left: NaN, reset: 0, at: 0 }, ACTIVE = new Set();
 const SOLO = { feed: null };
 const SOLO_WAIT = JSON.stringify({ status: 403, code: 2005, message: 'Waiting for Oversite to finish its ER:LC application setup. Until then ER:LC only lets Oversite read one server at a time.' });
 const holderLive = f => !!f && (f.clients.size > 0 || Date.now() - Math.max(f.lastClient || 0, f.lastUse || 0) < 20000);   // someone has its CAD open, or it read ER:LC in the last 20 s
-export const soloBusy = key => !appKey() && SOLO.feed && holderLive(SOLO.feed) && SOLO.feed.key !== key;   // another server holds the one slot
+export const soloBusy = key => !isEraKey(key) && !appKey() && SOLO.feed && holderLive(SOLO.feed) && SOLO.feed.key !== key;   // another server holds the one slot
 const pickRL = h => { const out = {}; for (const k of RL) if (h.get(k)) out[k] = h.get(k); return out; };
 export const NOKEY = '{"code":2000,"message":"This community has not connected its ER:LC server yet. An admin can add the server key in Settings."}';
 
@@ -36,7 +37,7 @@ export class Feed {
   // time between requests: spread what the rate limit has left evenly until it resets, keep a reserve, count requests still in flight
   pace() { let g = 700; const shared = this.rl?.bucket === 'global', h = shared ? GL : this.rl, n = shared ? Math.max(1, ACTIVE.size) : 1, keep = (Date.now() < this.penaltyUntil ? 10 : 4) * n;
     if (h && Number.isFinite(h.left) && Number.isFinite(h.reset) && h.reset > 0) { const left = h.left - (shared ? [...ACTIVE].reduce((a, f) => a + f.inflight, 0) : this.inflight), win = Math.max(0, (h.reset > 1e12 ? h.reset : h.reset * 1000) - Date.now()) + (left <= keep ? 1200 : 300); g = left <= keep ? win : win / (left - keep) * n; }   // shared: each feed takes its turn in the one budget
-    return Math.min(15000, Math.max(FLOOR, g)); }
+    return Math.min(15000, Math.max(isEraKey(this.key) ? 2500 : FLOOR, g)); }   // ERA's server reports in about every 10 s, so asking faster only spends its limit
   takeRL(headers, seq) { const b = headers['x-ratelimit-bucket'] || '', left = +headers['x-ratelimit-remaining'], reset = +headers['x-ratelimit-reset'];
     if (b === 'global' && Number.isFinite(left)) { GL.left = left; GL.reset = reset; GL.at = Date.now(); }
     if (seq < this.rlSeq) return; this.rlSeq = seq; this.rl = { left, reset, bucket: b }; }
@@ -52,14 +53,14 @@ export class Feed {
     // no ER:LC key, but the server's picture comes from players' screens (app/vision.mjs, set by server.mjs as this.synth): send that
     if (!this.key && this.synth) { const sb = this.synth(); if (sb) { this.pushSynth(sb); this.timer = setTimeout(() => this.tick(), 2500); return; } }
     if (!this.key) { this.bcast('err', NOKEY); this.timer = setTimeout(() => this.tick(), 5000); return; }
-    if (!appKey() && !this.soloOk()) { this.bcast('err', SOLO_WAIT); this.timer = setTimeout(() => this.tick(), 8000); return; }
+    if (!isEraKey(this.key) && !appKey() && !this.soloOk()) { this.bcast('err', SOLO_WAIT); this.timer = setTimeout(() => this.tick(), 8000); return; }
     if (now < this.holdUntil) { this.timer = setTimeout(() => this.tick(), this.holdUntil - now); return; }
     if (this.inflight >= 2) { this.timer = setTimeout(() => this.tick(), 40); return; }
     const seq = ++this.seq, full = !this.joins || this.n++ % 20 === 0, key = this.key;
     this.inflight++; this.nextAt = now + this.pace(); this.timer = setTimeout(() => this.tick(), this.nextAt - now);
     this.sent.push(now); while (this.sent.length && now - this.sent[0] > 60000) this.sent.shift();
     try {
-      const kl = this.logsQuery(), up = await fetch(UPSTREAM + (full ? QUERY : QUERY_FAST) + kl, { headers: erlcHeaders(key) }); let body = await up.text(); const headers = pickRL(up.headers);
+      const kl = this.logsQuery(), up = await fetch(upstreamOf(key) + (full ? QUERY : QUERY_FAST) + kl, { headers: erlcHeaders(key) }); let body = await up.text(); const headers = pickRL(up.headers);
       if (kl && up.ok) body = this.takeKills(body);
       if (key !== this.key) return;                                       // the key changed while this was in flight
       const taken = Math.round((now + Date.now()) / 2); this.takeRL(headers, seq); const ema = (a, v) => a ? a * 0.9 + v * 0.1 : v; this.rtt = ema(this.rtt, Date.now() - now);   // timing, for /health
@@ -133,16 +134,18 @@ export class Feed {
     this.snap = { t, taken: t, status: 200, body: out, headers: {}, synth: true }; this.bcast('server', out, t); try { this.onSnap?.(out); } catch (e) {} return this.snap; }
   async snapshotNow() { if (!this.key && this.synth) { const sb = this.synth(); if (sb) return this.pushSynth(sb); }
     if (!this.key) return { status: 401, body: NOKEY, headers: {} };
-    if (!appKey() && !this.soloOk()) return { status: 403, body: SOLO_WAIT, headers: {} };
-    try { const kl = this.logsQuery(), up = await fetch(UPSTREAM + QUERY + kl, { headers: erlcHeaders(this.key) }); let body = await up.text(); const headers = pickRL(up.headers); if (kl && up.ok) body = this.takeKills(body); this.takeRL(headers, this.seq); const out = { t: Date.now(), taken: Date.now(), status: up.status, body, headers }; if (up.ok) { this.snap = out; try { this.onSnap?.(body); } catch (e) {} } return out; }
+    if (!isEraKey(this.key) && !appKey() && !this.soloOk()) return { status: 403, body: SOLO_WAIT, headers: {} };
+    try { const kl = this.logsQuery(), up = await fetch(upstreamOf(this.key) + QUERY + kl, { headers: erlcHeaders(this.key) }); let body = await up.text(); const headers = pickRL(up.headers); if (kl && up.ok) body = this.takeKills(body); this.takeRL(headers, this.seq); const out = { t: Date.now(), taken: Date.now(), status: up.status, body, headers }; if (up.ok) { this.snap = out; try { this.onSnap?.(body); } catch (e) {} } return out; }
     catch (e) { return { status: 502, body: JSON.stringify({ message: 'could not reach api.erlc.gg: ' + e.message }), headers: {} }; } }
   stats() { return { watching: this.clients.size, perMin: this.sent.length, left: this.rl?.left ?? null, limited: this.n429, stale: this.reverts, rtt: Math.round(this.rtt), every: Math.round(this.gapEv), moves: Math.round(this.moveEv), err: this.lastErr && Date.now() - this.lastErr.at < 120000 ? this.lastErr.code ?? this.lastErr.status : null }; }
 }
 // test a key once without starting a feed: { ok, name, players } or { ok:false, message }
 // ER:LC refusing because of Oversite's own application key (not the owner's server key): codes 2003/2005, or that message
 export const appSide = j => j && (j.code === 2005 || j.code === 2003 || /multiple servers|application|global api key/i.test(String(j.message || '')));
-export const testKey = async key => { if (soloBusy(key)) return { ok: false, keep: true, message: 'Your server key is saved. Oversite is waiting for its ER:LC application setup before it can check more servers, so the CAD connects once that is done.' }; try { const r = await fetch(UPSTREAM + '/v2/server', { headers: erlcHeaders(key) }); const j = await r.json().catch(() => ({}));
-  if (!r.ok && appSide(j)) return { ok: false, appSide: true, message: "Your server key is saved. ER:LC is holding the live data until Oversite finishes its ER:LC application setup. Nothing to do on your side: it starts by itself once that's done." };
+export const testKey = async key => { if (soloBusy(key)) return { ok: false, keep: true, message: 'Your server key is saved. Oversite is waiting for its ER:LC application setup before it can check more servers, so the CAD connects once that is done.' }; try { const r = await fetch(upstreamOf(key) + '/v2/server', { headers: erlcHeaders(key) }); const j = await r.json().catch(() => ({}));
+  if (!r.ok && isEraKey(key)) { const m = { 2001: "ERA says that isn't a server key. Make one in your server's console under Dashboard, API, Manage.", 2002: 'That key is invalid or was revoked. Make a new one in your ERA console under Dashboard, API, Manage.' }[j.code] || (r.status === 403 && /pack/i.test(String(j.message || '')) ? 'That server does not have the API Pack. Buy it under Private Servers, My Servers, Packs.' : '');
+    if (m) return { ok: false, code: j.code, message: m }; }
+  if (!r.ok && !isEraKey(key) && appSide(j)) return { ok: false, appSide: true, message: "Your server key is saved. ER:LC is holding the live data until Oversite finishes its ER:LC application setup. Nothing to do on your side: it starts by itself once that's done." };
   if (r.ok) return { ok: true, name: j.Name, players: j.CurrentPlayers, max: j.MaxPlayers };
   const msg = { 2000: 'No key was sent.', 2001: "ER:LC says that isn't a server key. In your private server open Settings, then the ER:LC API section, and copy the Server Key (not an application key).",
     2003: "ER:LC turned down Oversite's application key. This is on our side: we've been told and the connection will work again shortly.",
