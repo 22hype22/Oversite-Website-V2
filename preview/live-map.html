@@ -52,6 +52,8 @@
   .world.zoomed img.hd{visibility:visible}
   .view{position:fixed;inset:0;z-index:0;background:#386069;overflow:hidden;cursor:grab;touch-action:none}   /* sea colour of the map, so the ocean runs to the edges */
   body.theme-dark .view{background:#111113}
+  html.era .view{background:#091b31}   /* ERA's Redgum map: its own dark blue sea, running on past the picture */
+  html.era body.theme-dark .view{background:#060b0f}
   .view.drag{cursor:grabbing}
   .world{position:absolute;left:0;top:0;width:2000px;height:2000px;transform-origin:0 0}
   .world img{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none;
@@ -1394,7 +1396,7 @@
   .prem-lock .pl-go{display:inline-block;margin-top:16px;padding:9px 16px;border-radius:999px;background:#F0F2F5;color:#0B0C0E;font-weight:500;font-size:13.5px;text-decoration:none}.prem-lock .pl-go:hover{background:#fff}
 </style>
 <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
-<script src="/map3d.js?v=6" defer></script>
+<script src="/map3d.js?v=7" defer></script>
 <script src="/dropdown.js?v=1" defer></script>
 <script src="/license-card.js?v=5" defer></script>
 <script src="/mdt-setup.js?v=3" defer></script><script src="/mapping.js?v=5" defer></script><script src="/loa.js?v=2" defer></script><script src="/duty.js?v=1" defer></script><script src="/monitors.js?v=3" defer></script><script src="/flock.js?v=3" defer></script><script src="/premises.js?v=2" defer></script><script src="/minimap.js?v=1" defer></script><script src="/hospital.js?v=1" defer></script><script src="/transit.js?v=1" defer></script><script src="/boats.js?v=1" defer></script><script src="/civ-phone.js?v=15" defer></script><script src="/civ-apps.js?v=1" defer></script>
@@ -4117,6 +4119,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   // and our map grid is that image scaled to 0..2000, so the conversion is exact: no fitting needed.
   // An Emergency Response Australia server (Settings, Game) reports studs instead: the server sends the sum that puts them on ERA's Redgum map.
   const ERA = OV && OV.game === 'era' && OV.eraCal ? OV.eraCal : null;
+  if (ERA) document.documentElement.classList.add('era');
   const DEF_A = ERA ? ERA.a : 2000 / 5355, DEF_BX = ERA ? ERA.bx : 0, DEF_BZ = ERA ? ERA.bz : 0;
   if (ERA) { window.roadRoute = (ax, ay, bx, by) => [[ax, ay], [bx, by]]; window.roadAt = () => 0; }   // the road network is Liberty County's
   let cal = { a: DEF_A, bx: DEF_BX, bz: DEF_BZ, zs: 1 };                  // world = a * reported + b
