@@ -48,7 +48,7 @@
     controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE }; controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
     controls.screenSpacePanning = false; controls.panSpeed = 1.1;
     const gltf = await new Promise((ok, no) => { const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
-      L.load(ERA ? '/era-3d.glb?v=1' : '/county-3d.glb?v=3', ok, e => { if (e.total) say('Loading the 3D map…', `${Math.round(e.loaded / 1e6)} of ${Math.round(e.total / 1e6)} MB`, e.loaded / e.total); }, no); });
+      L.load(ERA ? '/era-3d.glb?v=2' : '/county-3d.glb?v=3', ok, e => { if (e.total) say('Loading the 3D map…', `${Math.round(e.loaded / 1e6)} of ${Math.round(e.total / 1e6)} MB`, e.loaded / e.total); }, no); });
     say('Building the 3D map…', '', 1);
     // the model on the 2D map's grid
     const s = ERA ? ERA.a : G2M * Math.hypot(T[0][0], T[1][0]), root = new THREE.Group(); root.matrixAutoUpdate = false;
@@ -60,8 +60,8 @@
       if (!c) mats.set(m, c = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color, alphaTest: m.alphaTest, transparent: m.transparent, side: blocks ? THREE.DoubleSide : m.side, vertexColors: m.vertexColors, flatShading: blocks })); return c; };
     gltf.scene.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(cheap) : cheap(o.material); });
     // detail levels: "<mesh>|far|big|mid|small|<tile>" parts, chosen by the camera's distance to each; Q is the quality step
-    const parts = [], hasFar = new Set(); gltf.scene.traverse(o => { const m = /^(.*)\|(far|big|mid|small)\|(.*)$/.exec(o.name || ''); if (!m || !o.isMesh) return; o.geometry.computeBoundingSphere(); const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
-      parts.push({ o, level: m[2], key: m[1] + '|' + m[3], c, r: o.geometry.boundingSphere.radius * s }); if (m[2] === 'far') hasFar.add(m[1] + '|' + m[3]); });
+    const parts = [], hasFar = new Set(); gltf.scene.traverse(o => { const m = /^(.*)\|(far|big|mid|small)\|(.*)$/.exec(o.name || ''); if (!m || !o.isMesh) return; o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld), c = bs.center;   // world size: a tile can carry its own scale (16-bit positions)
+      parts.push({ o, level: m[2], key: m[1] + '|' + m[3], c, r: bs.radius }); if (m[2] === 'far') hasFar.add(m[1] + '|' + m[3]); });
     const QS = [{ far: 950, mid: 650, small: 300, trees: 1 }, { far: 600, mid: 380, small: 160, trees: 0.6 }, { far: 330, mid: 200, small: 0, trees: 0 }]; let Q = 0;
     const levels = () => { const cp = camera.position, q = QS[Q]; for (const p of parts) { const d = cp.distanceTo(p.c) - p.r;
       p.o.visible = p.level === 'far' ? d >= q.far : p.level === 'big' ? (!hasFar.has(p.key) || d < q.far) : d < (p.level === 'mid' ? q.mid : q.small); } };
