@@ -472,6 +472,8 @@ const communityApi = async (req, res, slug, rest) => {
     if (sub === 'home' && !j.out) { const k = { rent: 'renting', mortgage: 'mortgages' }[j.how]; if (k && !features.on(c, k)) return off(k); }
     if (sub === 'pay') return ok(civ.pay(c, user, j.id));
     if (sub === 'autopay') return ok(civ.setAutopay(c, user, !!j.on));
+    if (sub === 'car') { const v = police.vehicle(c.id, j.plate); if (v.error || String(v.vehicle.player_rid) !== String(user.roblox_id)) return json(res, { error: 'That is not your car.' }, 403);
+      return ok(civ.setCar(c, v.vehicle.plate, !!j.on)); }
     if (sub === 'stolen') { const v = police.vehicle(c.id, j.plate); if (v.error || String(v.vehicle.player_rid) !== String(user.roblox_id)) return json(res, { error: 'That is not your car.' }, 403);
       police.setVehicle(c.id, v.vehicle.plate, { stolen: !!j.on }); return ok({ ok: true }); }
     if (sub === 'grant') { if (!can(role, 'admin')) return json(res, { error: 'Only admins and up can give or take money.' }, 403); return ok(civ.grant(c, user.roblox_name || user.name, j)); }

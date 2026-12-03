@@ -1,6 +1,6 @@
 // Civilian life (the Civilian tab): every server keeps its own economy. A civilian has a bank account, a character police
 // see on a name lookup, the bills they owe and their 911 calls. Bills: the fine on every citation or arrest written against
-// them, and a weekly registration and insurance bill for each car ER:LC has seen them drive. A bill left unpaid past its
+// them, and a weekly registration and insurance bill for each car they registered as theirs. A bill left unpaid past its
 // due date takes a late fee; an unpaid registration or insurance shows as Expired or Lapsed on the police plate lookup
 // until it is paid. Money comes in as a weekly payment from the server and whatever staff grant.
 // Housing: the owner lists homes; a civilian buys one outright, on a mortgage, or rents it. Rent, the mortgage payment and
@@ -44,9 +44,15 @@ chars.carryOver();
 const q = sql => db.prepare(sql);
 export const T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 export const DAY = 864e5, WEEK = 7 * DAY;
-// the economy runs on ER:LC time: one in-game day is a 24-minute day and night cycle, a week is 7 of them (2 h 48 min).
-// Pay, bills, due dates, eviction, licenses, wages, loans and ads count in these; background checks and history stay in real days.
-export const GDAY = 24 * 60000, GWEEK = 7 * GDAY;
+// the economy runs on real time: a week is seven days. It ran on ER:LC time before (a 24-minute day, a week every
+// 2 h 48 min), so weekly bill refs now carry a "w" and wages count real weeks in paid_rw; the old numbers never collide.
+export const GDAY = DAY, GWEEK = WEEK;
+try { db.exec('ALTER TABLE civ_biz ADD COLUMN paid_rw INTEGER'); } catch (e) {}
+// a car is billed only once its owner registers it (own). The first time this runs, the car bills from the old rule
+// (every car driven) are dropped and every car's papers are set good again.
+try { db.exec('ALTER TABLE pd_vehicles ADD COLUMN own INTEGER NOT NULL DEFAULT 0'); db.exec('ALTER TABLE pd_vehicles ADD COLUMN own_at INTEGER NOT NULL DEFAULT 0');
+  db.exec("UPDATE civ_bills SET status = 'Void' WHERE kind IN ('reg', 'ins') AND status IN ('Open', 'Overdue')");
+  db.exec("UPDATE pd_vehicles SET reg = 'Valid' WHERE reg = 'Expired'"); db.exec("UPDATE pd_vehicles SET ins = 'Active' WHERE ins = 'Lapsed'"); } catch (e) {}
 export const money = n => '$' + Math.round(n).toLocaleString('en-US');
 
 // ── the server's settings (Settings in the Civilian tab, owner and co-owners) ──
@@ -113,6 +119,9 @@ export const courtBill = (c, b, caseId) => { ensure(c, b.payer); ensure(c, b.pay
 export const pay = (c, user, id) => { const b = q('SELECT * FROM civ_bills WHERE community_id = ? AND id = ? AND user_id = ?').get(c.id, +id || 0, user.id);
   if (!b) return { error: 'That bill is gone.' }; if (b.status === 'Paid' || b.status === 'Void') return { error: 'That bill is already settled.' };
   ensure(c, user.id); const m = move(c.id, user.id, -b.amount, 'bill', b.label); if (m.error) return m; settle(c.id, b); return { ok: true }; };
+// register a car as yours (it is billed registration and insurance each week from then on) or take it off again
+// (no new bills; what is already owed on it stays owed)
+export const setCar = (c, plate, on) => { q('UPDATE pd_vehicles SET own = ?, own_at = ? WHERE community_id = ? AND plate = ?').run(on ? 1 : 0, on ? now() : 0, c.id, plate); return { ok: true }; };
 export const setAutopay = (c, user, on) => { ensure(c, user.id); q('UPDATE civ_accounts SET autopay = ? WHERE community_id = ? AND user_id = ?').run(on ? 1 : 0, c.id, user.id); return { ok: true }; };
 
 // ── the weekly cycle, run every few minutes for each server: weekly pay, new bills, autopay, then what is now overdue ──
@@ -126,22 +135,24 @@ export const cycle = c => { const cf = conf(c); if (!cf.on) return;
     // a fine for every citation and arrest written since the economy began, billed to whoever it was written against
     for (const r of q("SELECT id, kind, subject_rid, data, at FROM pd_records WHERE community_id = ? AND kind IN ('citation', 'arrest') AND at >= ? AND subject_rid <> ''").all(cid, since)) {
       if (!feature(c, 'fines')) break; const h = byRid.get(String(r.subject_rid)); if (h) billFine(cid, h.user_id, r, cf); }
-    // each week, registration and insurance on every civilian car they drove in the last two weeks (never a department's)
+    // each week, registration and insurance on every car its owner registered (never a department's); a car registered
+    // partway through a week gets the full grace from that moment
     const wk = Math.floor((t - since) / GWEEK), wkStart = since + wk * GWEEK;
-    if (feature(c, 'cars')) for (const v of q('SELECT plate, model, owner_rid FROM pd_vehicles WHERE community_id = ? AND owner_rid <> \'\' AND civ = 1 AND last_seen >= ?').all(cid, t - 2 * GWEEK)) {
-      const h = byRid.get(String(v.owner_rid)); if (!h) continue; const car = `${v.model || 'Vehicle'} (${v.plate})`;
-      if (cf.reg) bill(cid, h.user_id, 'reg', `reg:${v.plate}:${wk}`, `Registration, ${car}`, cf.reg, wkStart, wkStart + cf.grace * GDAY);
-      if (cf.ins) bill(cid, h.user_id, 'ins', `ins:${v.plate}:${wk}`, `Insurance, ${car}`, cf.ins, wkStart, wkStart + cf.grace * GDAY); }
+    if (feature(c, 'cars')) for (const v of q('SELECT plate, model, owner_rid, own_at FROM pd_vehicles WHERE community_id = ? AND owner_rid <> \'\' AND civ = 1 AND own = 1').all(cid)) {
+      const h = byRid.get(String(v.owner_rid)); if (!h) continue; const car = `${v.model || 'Vehicle'} (${v.plate})`, carDue = Math.max(wkStart, v.own_at) + cf.grace * GDAY;
+      if (cf.reg) bill(cid, h.user_id, 'reg', `reg:${v.plate}:w${wk}`, `Registration, ${car}`, cf.reg, wkStart, carDue);
+      if (cf.ins) bill(cid, h.user_id, 'ins', `ins:${v.plate}:w${wk}`, `Insurance, ${car}`, cf.ins, wkStart, carDue); }
     // each week, rent, the mortgage payment and property tax on every home, except in the week it was moved into (paid up front)
     if (feature(c, 'housing')) for (const p of q('SELECT * FROM civ_props WHERE community_id = ? AND owner_id IS NOT NULL').all(cid)) { if (p.since >= wkStart) continue;
       const due = wkStart + cf.grace * GDAY, where = `${p.name}${p.address ? ', ' + p.address : ''}`;
-      if (p.mode === 'rent' && p.rent) bill(cid, p.owner_id, 'rent', `rent:${p.id}:${wk}`, `Rent, ${where}`, p.rent, wkStart, due);
-      if (p.mode === 'mortgage' && p.loan_left > 0) bill(cid, p.owner_id, 'mort', `mort:${p.id}:${wk}`, `Mortgage, ${where}`, Math.min(p.loan_weekly, p.loan_left), wkStart, due);
-      const tax = p.mode === 'rent' || !feature(c, 'proptax') ? 0 : Math.round(p.price * cf.tax / 100 / 52); if (tax) bill(cid, p.owner_id, 'tax', `tax:${p.id}:${wk}`, `Property tax, ${where}`, tax, wkStart, due); }
+      if (p.mode === 'rent' && p.rent) bill(cid, p.owner_id, 'rent', `rent:${p.id}:w${wk}`, `Rent, ${where}`, p.rent, wkStart, due);
+      if (p.mode === 'mortgage' && p.loan_left > 0) bill(cid, p.owner_id, 'mort', `mort:${p.id}:w${wk}`, `Mortgage, ${where}`, Math.min(p.loan_weekly, p.loan_left), wkStart, due);
+      const tax = p.mode === 'rent' || !feature(c, 'proptax') ? 0 : Math.round(p.price * cf.tax / 100 / 52); if (tax) bill(cid, p.owner_id, 'tax', `tax:${p.id}:w${wk}`, `Property tax, ${where}`, tax, wkStart, due); }
     // each week, every business's license, and its wages paid from the business account (staff hear about it when it cannot pay)
     if (feature(c, 'biz')) for (const z of q('SELECT * FROM civ_biz WHERE community_id = ?').all(cid)) {
-      if (cf.bizlic && feature(c, 'bizlic') && z.created < wkStart) bill(cid, z.owner_id, 'lic', `lic:${z.id}:${wk}`, `Business license, ${z.name}`, cf.bizlic, wkStart, wkStart + cf.grace * GDAY);
-      if (z.paid_wk >= wk) continue; q('UPDATE civ_biz SET paid_wk = ? WHERE id = ?').run(wk, z.id);
+      if (cf.bizlic && feature(c, 'bizlic') && z.created < wkStart) bill(cid, z.owner_id, 'lic', `lic:${z.id}:w${wk}`, `Business license, ${z.name}`, cf.bizlic, wkStart, wkStart + cf.grace * GDAY);
+      if (z.paid_rw != null && z.paid_rw >= wk) continue; q('UPDATE civ_biz SET paid_rw = ? WHERE id = ?').run(wk, z.id);
+      if (z.paid_rw == null) continue;   // first run on real weeks: this week's wages were already paid under the old clock
       for (const w of q('SELECT * FROM civ_staff WHERE biz_id = ? AND wage > 0').all(z.id)) { const cur = biz(cid, z.id);
         if (cur.balance < w.wage) { note(cid, w.user_id, `${z.name} could not pay your wage this week.`); note(cid, z.owner_id, `${z.name} could not pay a wage of ${money(w.wage)}: the business account is short.`); continue; }
         bizMove(z.id, -w.wage, 'Wages'); move(cid, w.user_id, w.wage, 'wage', `Wage from ${z.name}`); } }
@@ -268,7 +279,7 @@ export const openBiz = (c, user, j) => { const cf = conf(c), name = T(j.name, 50
   const max = hooks.maxBiz(c, user); if (q('SELECT count(*) AS n FROM civ_biz WHERE community_id = ? AND owner_id = ?').get(c.id, user.id).n >= max) return { error: `You already own ${max} businesses.${max < 5 ? ' Premium lets you own up to 5.' : ''}` };
   const g = background(c, user.id); if (g.warrants) return { error: 'You have an active warrant. Sort it out before you register a business.' };
   if (cf.bizfee && feature(c, 'bizfee')) { const m = move(c.id, user.id, -cf.bizfee, 'business', `Registered ${name}`); if (m.error) return { error: `Registering costs ${money(cf.bizfee)}. ${m.error}` }; }
-  q('INSERT INTO civ_biz (community_id, owner_id, name, kind, address, about, paid_wk, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(c.id, user.id, name, kind, T(j.address, 80), T(j.about, 300), weekNo(cf), now());
+  q('INSERT INTO civ_biz (community_id, owner_id, name, kind, address, about, paid_wk, paid_rw, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(c.id, user.id, name, kind, T(j.address, 80), T(j.about, 300), weekNo(cf), weekNo(cf), now());
   return { ok: true }; };
 export const editBiz = (c, user, j) => { const z = mine(c, user, j.id); if (!z) return { error: 'That is not your business.' };
   const r = { felony: !!j.felony, clean: Math.max(0, Math.min(365, Math.round(+j.clean || 0))), warrants: !!j.warrants, license: !!j.license, debt: !!j.debt };
@@ -339,9 +350,9 @@ export const state = (c, user, isAdmin, live = null) => { const cf = conf(c); if
   // a ticket written a moment ago is on their bills straight away, not at the next cycle
   if (cf.since && feature(c, 'fines')) for (const k of keysOf(c, user)) for (const r of q(FINE_SQL).all(c.id, cf.since, k)) billFine(c.id, user.id, r, cf);
   const bills = q("SELECT * FROM civ_bills WHERE community_id = ? AND user_id = ? AND (status IN ('Open', 'Overdue') OR paid_at >= ?) ORDER BY CASE status WHEN 'Overdue' THEN 0 WHEN 'Open' THEN 1 ELSE 2 END, due").all(c.id, user.id, now() - 30 * DAY).map(billRow);
-  const onFile = plate => q('SELECT reg, ins, stolen, char_id, char_pin FROM pd_vehicles WHERE community_id = ? AND plate = ?').get(c.id, plate) || {};
+  const onFile = plate => q('SELECT reg, ins, stolen, char_id, char_pin, own FROM pd_vehicles WHERE community_id = ? AND plate = ?').get(c.id, plate) || {};
   const vehicles = (live || []).slice(0, 10).map(s => { const plate = T(s.plate, 10).toUpperCase(), v = onFile(plate);
-    return { plate, model: T(s.model, 60), color: T(s.color, 30), hex: /^#?[0-9a-f]{6}$/i.test(s.hex || '') ? '#' + String(s.hex).replace('#', '') : '', reg: v.reg || '', ins: v.ins || '', stolen: !!v.stolen, char: v.char_id || 0, pinned: !!v.char_pin }; });
+    return { plate, model: T(s.model, 60), color: T(s.color, 30), hex: /^#?[0-9a-f]{6}$/i.test(s.hex || '') ? '#' + String(s.hex).replace('#', '') : '', reg: v.reg || '', ins: v.ins || '', stolen: !!v.stolen, own: !!v.own, char: v.char_id || 0, pinned: !!v.char_pin }; });
   const fines = new Map(q("SELECT * FROM civ_bills WHERE community_id = ? AND user_id = ? AND kind = 'fine'").all(c.id, user.id).map(b => [b.ref, b]));
   const record = q("SELECT id, kind, status, data, at, by_name FROM pd_records WHERE community_id = ? AND subject_rid = ? AND kind IN ('citation', 'warning', 'arrest') ORDER BY at DESC LIMIT 50").all(c.id, rid)
     .map(r => { const d = JSON.parse(r.data || '{}'); return { id: r.id, kind: r.kind, status: r.status, at: r.at, by: r.by_name || '', charges: (d.charges || []).map(x => ({ title: x.title, count: x.count, cls: x.cls })),
@@ -376,4 +387,4 @@ export const grant = (c, by, j) => { const who = T(j.user, 40);
   ensure(c, u.id); return move(c.id, u.id, amount, amount > 0 ? 'grant' : 'charge', T(j.memo, 80) || `By staff (${by})`, true); };
 
 export const start = () => { const run = () => { for (const c of communities.all()) { try { cycle(c); } catch (e) { console.log('civ:', e.message); } } };
-  setTimeout(run, 20000); setInterval(run, 60000); };   // every minute: an in-game day is only 24
+  setTimeout(run, 20000); setInterval(run, 60000); };   // every minute: pay, bills and due dates are checked against the clock; the old comment said a day is only 24

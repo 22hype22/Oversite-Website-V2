@@ -159,7 +159,7 @@ export const bonus = (c, user, j) => { const z = runs(c, user, j.id); if (!z) re
   if (!Number.isFinite(a) || a < 1 || a > 1e6) return { error: 'Enter an amount.' }; if (z.balance < a) return { error: `The business only has ${money(z.balance)}.` };
   bizMove(z.id, -a, `Bonus, ${who(w.user_id)}`); ensure(c, w.user_id); move(c.id, w.user_id, a, 'wage', `Bonus from ${z.name}${j.memo ? ': ' + T(j.memo, 60) : ''}`); return { ok: true }; };
 
-// ── Premium: a business loan, repaid each in-game week from the business account over LIMITS.loanWeeks weeks at the server's interest rate ──
+// ── Premium: a business loan, repaid each week from the business account over LIMITS.loanWeeks weeks at the server's interest rate ──
 const revenue = (zid, since) => q('SELECT coalesce(sum(amount), 0) AS n FROM civ_btx WHERE biz_id = ? AND at >= ? AND (memo LIKE \'Sale: %\' OR memo LIKE \'Paid: %\')').get(zid, since).n;
 const loanCap = z => Math.min(250000, 25000 + 2 * revenue(z.id, now() - 30 * DAY));
 export const loan = (c, user, j) => { const z = owns(c, user, j.id); if (!z) return { error: 'Only the owner can borrow.' }; if (!premOf(c, z)) return PREM_ERR;
@@ -294,7 +294,7 @@ export const observe = (c, body) => { const jobs = q("SELECT j.* FROM civ_jobs j
 const jobRow = jb => { if (!jb) return null; const steps = JSON.parse(jb.steps); return { id: jb.id, kind: jb.kind, label: jb.label, biz: q('SELECT name FROM civ_biz WHERE id = ?').get(jb.biz_id)?.name || '', step: jb.step, stepAt: jb.step_at,
   steps: steps.map(x => x.game ? { game: x.game, what: x.what, p: x.p } : { label: x.label, wait: x.wait, what: x.what, x: x.x, z: x.z }), arrived: jb.arrived, started: jb.started, max: JOB_MAX, r: RADIUS }; };
 
-// ── the task board: three tasks for each worker at each business, a new one in each slot that's taken, all new each in-game day ──
+// ── the task board: three tasks for each worker at each business, a new one in each slot that's taken, all new each day ──
 const dayNo = () => Math.floor(now() / GDAY);
 const newEntry = (z, t) => { const listings = q("SELECT * FROM civ_items WHERE biz_id = ? AND kind = 'Listing' AND live = 1").all(z.id).filter(i => spotOf(metaOf(i).pos));
   const li = listings.length && Math.random() < 0.7 ? listings[Math.floor(Math.random() * listings.length)] : null;

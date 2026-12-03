@@ -76,7 +76,7 @@ export const GROUPS = [
     F('pd_delete', 'Deleting records', 'Admins deleting a record.', { parent: 'dept_pd', hide: ['#pdViewActs [data-act="delete"]'] })] },
 
   { title: 'Civilian', items: [
-    F('payday', 'Weekly pay', 'Every player gets paid each in-game week.', { parent: 'civ' }),
+    F('payday', 'Weekly pay', 'Every player gets paid once a week.', { parent: 'civ' }),
     F('startcash', 'Starting money', 'New players start with money in their account.', { parent: 'civ' }),
     F('autopay', 'Autopay', 'Players can have their bills paid by themselves.', { parent: 'civ', hide: ['#cvAuto', 'label:has(> #cvAuto)'] }),
     F('latefees', 'Late fees', 'A bill paid late costs extra.', { parent: 'civ' }),
