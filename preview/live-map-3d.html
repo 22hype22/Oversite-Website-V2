@@ -1433,7 +1433,7 @@
   .loading.off{opacity:0}
 </style>
 <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
-<script src="/map3d.js?v=4" defer></script>
+<script src="/map3d.js?v=5" defer></script>
 <script src="/dropdown.js?v=1" defer></script>
 <script src="/license-card.js?v=5" defer></script>
 <script src="/mdt-setup.js?v=3" defer></script><script src="/mapping.js?v=5" defer></script><script src="/loa.js?v=2" defer></script><script src="/duty.js?v=1" defer></script><script src="/monitors.js?v=3" defer></script><script src="/flock.js?v=3" defer></script><script src="/premises.js?v=2" defer></script><script src="/minimap.js?v=1" defer></script><script src="/hospital.js?v=1" defer></script><script src="/transit.js?v=1" defer></script><script src="/boats.js?v=1" defer></script><script src="/civ-phone.js?v=15" defer></script><script src="/civ-apps.js?v=1" defer></script>
@@ -5501,7 +5501,6 @@ const slow = (() => { try { const c = document.createElement('canvas'), g = c.ge
   const d = g.getExtension('WEBGL_debug_renderer_info'), r = d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; g.getExtension('WEBGL_lose_context')?.loseContext();
   return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r); } catch (e) { return false; } })();
 if (slow) { body.classList.add('lowgpu'); const st = document.createElement('style'); st.textContent = 'body.lowgpu{--blur:none;--glass:rgba(13,13,15,.88);--glass2:rgba(20,20,23,.9)}'; document.head.appendChild(st); }
-if (window.OVERSITE && window.OVERSITE.game === 'era') window.map3d = null;   // the 3D model is Liberty County
 let saved = null; try { saved = JSON.parse(localStorage.getItem('ov.mapstyle') || 'null'); } catch (e) {}
 const state = { dim: saved && saved.dim === '3d' && !slow && window.map3d ? '3d' : '2d', theme: saved && saved.theme === 'dark' ? 'dark' : 'light' };   // an old 2D Labels choice opens the light 2D map
 const remember = () => { try { localStorage.setItem('ov.mapstyle', JSON.stringify(state)); } catch (e) {} };

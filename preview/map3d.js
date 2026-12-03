@@ -9,6 +9,9 @@
 // it steps the detail down by itself (and says so).
 (() => { if ((window.OVERSITE?.features || {}).map3d === false) return;
   const W = 2000, G2M = 2000 / 5355;
+  // an Emergency Response Australia server gets Redgum instead (era-3d.glb, built from ERA's own map file): its studs map straight onto
+  // the ERA 2D map, x and z each times ERA.a plus an offset (window.OVERSITE.eraCal, the same numbers the 2D map uses)
+  const ERA = window.OVERSITE?.game === 'era' ? window.OVERSITE.eraCal : null;
   // model studs (x, z) -> map picture px: fitted against the 2D map (rotated 90°, 1.784 px per stud, about 2 px of error)
   const T = [[-0.0011413780966303944, 1.7843755016895013, 2703.5939632620157], [-1.7843755016895013, -0.0011413780966303944, 2677.872768040358]];
   const view = document.getElementById('view'); if (!view) return;
@@ -45,11 +48,12 @@
     controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE }; controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
     controls.screenSpacePanning = false; controls.panSpeed = 1.1;
     const gltf = await new Promise((ok, no) => { const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
-      L.load('/county-3d.glb?v=3', ok, e => { if (e.total) say('Loading the 3D map…', `${Math.round(e.loaded / 1e6)} of ${Math.round(e.total / 1e6)} MB`, e.loaded / e.total); }, no); });
+      L.load(ERA ? '/era-3d.glb?v=1' : '/county-3d.glb?v=3', ok, e => { if (e.total) say('Loading the 3D map…', `${Math.round(e.loaded / 1e6)} of ${Math.round(e.total / 1e6)} MB`, e.loaded / e.total); }, no); });
     say('Building the 3D map…', '', 1);
     // the model on the 2D map's grid
-    const s = G2M * Math.hypot(T[0][0], T[1][0]), root = new THREE.Group(); root.matrixAutoUpdate = false;
-    root.matrix.set(G2M * T[0][0], 0, G2M * T[0][1], G2M * T[0][2], 0, s, 0, 0, G2M * T[1][0], 0, G2M * T[1][1], G2M * T[1][2], 0, 0, 0, 1);
+    const s = ERA ? ERA.a : G2M * Math.hypot(T[0][0], T[1][0]), root = new THREE.Group(); root.matrixAutoUpdate = false;
+    if (ERA) root.matrix.set(s, 0, 0, ERA.bx, 0, s, 0, 0, 0, 0, s, ERA.bz, 0, 0, 0, 1);
+    else root.matrix.set(G2M * T[0][0], 0, G2M * T[0][1], G2M * T[0][2], 0, s, 0, 0, G2M * T[1][0], 0, G2M * T[1][1], G2M * T[1][2], 0, 0, 0, 1);
     root.add(gltf.scene); scene.add(root); root.updateMatrixWorld(true);
     // simple lighting instead of the model's physically based surfaces: looks the same from above, costs far less
     const mats = new Map(), cheap = m => { if (!m || m.isMeshLambertMaterial) return m; let c = mats.get(m); const blocks = m.name === 'Far blocks';
@@ -133,7 +137,7 @@
       if (!smooth) { controls.target.copy(T2); camera.position.copy(P2); controls.update(); ask(); return; }
       const T0 = controls.target.clone(), P0 = camera.position.clone(), t0 = performance.now(); flight = true;
       const step = () => { const k = Math.min(1, (performance.now() - t0) / 800), e = 1 - Math.pow(1 - k, 3); controls.target.lerpVectors(T0, T2, e); camera.position.lerpVectors(P0, P2, e); ask(); if (k < 1) requestAnimationFrame(step); else flight = null; }; step(); };
-    const overview = () => { controls.target.set(1000, sea, 1060); camera.position.set(1000, 1750, 2200); controls.update(); ask(); };
+    const overview = () => { controls.target.set(1000, sea, ERA ? 1000 : 1060); camera.position.set(1000, ERA ? 1300 : 1750, ERA ? 1900 : 2200); controls.update(); ask(); };
     const dolly = f => { const d = camera.position.clone().sub(controls.target); camera.position.copy(controls.target).add(d.multiplyScalar(f)); controls.update(); ask(); };
     const setTheme = t => { theme = t; const dark = t === 'dark'; scene.background.setHex(dark ? 0x0f1215 : 0x1d2a30); scene.fog.color.setHex(dark ? 0x0f1215 : 0x1d2a30); hemi.intensity = dark ? 0.75 : 1.5; sun.intensity = dark ? 0.5 : 1.6; ocean.material.color.setHex(dark ? 0x1b2f34 : 0x3E6972); ask(); };
     addEventListener('showcall', e => { const c = e.detail; if (active && c && Number.isFinite(c.x)) flyTo(c.x, c.y, 360); });

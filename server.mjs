@@ -1302,6 +1302,9 @@ const route = async (req, res) => {
 
 const serve = (req, res, url) => {
   const file = normalize(join(ROOT, url));
+  // a big 3D model is kept only gzipped (era-3d.glb.gz) and goes out compressed; every browser takes gzip
+  if (file.startsWith(ROOT + sep) && /\.glb$/i.test(file) && !existsSync(file) && existsSync(file + '.gz')) {
+    res.writeHead(200, { 'content-type': 'model/gltf-binary', 'content-encoding': 'gzip', 'content-length': statSync(file + '.gz').size, 'cache-control': 'public, max-age=86400' }); return createReadStream(file + '.gz').pipe(res); }
   if (!file.startsWith(ROOT + sep) || /\.(py|md)$/i.test(file) || !existsSync(file) || !statSync(file).isFile()) return msg(res, auth.currentUser(req), 'Page not found', 'That page does not exist, or it has moved. Check the address.', { href: '/', label: 'Home' }, 404);
   const ext = extname(file).toLowerCase();
   res.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-length': statSync(file).size, 'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=86400' }); createReadStream(file).pipe(res); };   // the size lets the 3D map show its download progress
