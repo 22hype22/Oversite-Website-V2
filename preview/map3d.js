@@ -41,7 +41,8 @@
       { OrbitControls } = await import('/vendor/controls/OrbitControls.js'), { MeshoptDecoder } = await import('/vendor/libs/meshopt_decoder.module.js'); THREE_ = THREE;
     const renderer = new THREE.WebGLRenderer({ antialias: devicePixelRatio <= 1, powerPreference: 'high-performance' });
     let pr = Math.min(devicePixelRatio, 1); renderer.setPixelRatio(pr); renderer.outputColorSpace = THREE.SRGBColorSpace; box.insertBefore(renderer.domElement, tags);
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1d2a30); scene.fog = new THREE.Fog(0x1d2a30, 2600, 6000);
+    const SKY = ERA ? [0x091b31, 0x060b0f] : [0x1d2a30, 0x0f1215], SEA = ERA ? SKY : [0x3E6972, 0x1b2f34];   // ERA: sea and sky one dark blue, so the water runs on forever
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(SKY[0]); scene.fog = new THREE.Fog(SKY[0], 2600, 6000);
     const hemi = new THREE.HemisphereLight(0xdfe8f2, 0x56544c, 1.5), sun = new THREE.DirectionalLight(0xfff3e0, 1.6); sun.position.set(-600, 1400, 400); scene.add(hemi, sun);
     const camera = new THREE.PerspectiveCamera(45, 1, 2, 9000), controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.dampingFactor = 0.14; controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 25; controls.maxDistance = 2600;
@@ -74,7 +75,7 @@
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = ix + dx, z = iz + dz; if (x >= 0 && z >= 0 && x < HN && z < HN && hgt[z * HN + x] > m) m = hgt[z * HN + x]; } if (m > -1e8) hgt[k] = m; }
     const heightAt = (x, z) => { const ix = Math.min(HN - 1, Math.max(0, Math.floor(x / W * HN))), iz = Math.min(HN - 1, Math.max(0, Math.floor(z / W * HN))), h = hgt[iz * HN + ix]; return h > -1e8 ? h : sea; };
     // open water past the model's own sea, so the island never floats in nothing
-    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshBasicMaterial({ color: 0x3E6972 })); ocean.rotation.x = -Math.PI / 2; ocean.position.set(W / 2, sea - 0.3, W / 2); scene.add(ocean);
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshBasicMaterial({ color: SEA[0] })); ocean.rotation.x = -Math.PI / 2; ocean.position.set(W / 2, sea - 0.3, W / 2); scene.add(ocean);
     // trees: a chunk loader. The county is cut into squares (chunks) 80 m across; each tree kind keeps its trees grouped by chunk,
     // and only the chunks on screen near where you're looking (or between you and it) are loaded into what's drawn: full trees in the
     // chunks close to the camera, a much simpler copy of each tree (made here, once) in the rest, only a third of those toward the edge,
@@ -139,7 +140,7 @@
       const step = () => { const k = Math.min(1, (performance.now() - t0) / 800), e = 1 - Math.pow(1 - k, 3); controls.target.lerpVectors(T0, T2, e); camera.position.lerpVectors(P0, P2, e); ask(); if (k < 1) requestAnimationFrame(step); else flight = null; }; step(); };
     const overview = () => { controls.target.set(1000, sea, ERA ? 1000 : 1060); camera.position.set(1000, ERA ? 1300 : 1750, ERA ? 1900 : 2200); controls.update(); ask(); };
     const dolly = f => { const d = camera.position.clone().sub(controls.target); camera.position.copy(controls.target).add(d.multiplyScalar(f)); controls.update(); ask(); };
-    const setTheme = t => { theme = t; const dark = t === 'dark'; scene.background.setHex(dark ? 0x0f1215 : 0x1d2a30); scene.fog.color.setHex(dark ? 0x0f1215 : 0x1d2a30); hemi.intensity = dark ? 0.75 : 1.5; sun.intensity = dark ? 0.5 : 1.6; ocean.material.color.setHex(dark ? 0x1b2f34 : 0x3E6972); ask(); };
+    const setTheme = t => { theme = t; const dark = t === 'dark'; scene.background.setHex(SKY[dark ? 1 : 0]); scene.fog.color.setHex(SKY[dark ? 1 : 0]); hemi.intensity = dark ? 0.75 : 1.5; sun.intensity = dark ? 0.5 : 1.6; ocean.material.color.setHex(SEA[dark ? 1 : 0]); ask(); };
     addEventListener('showcall', e => { const c = e.detail; if (active && c && Number.isFinite(c.x)) flyTo(c.x, c.y, 360); });
     // warm-up: send every part and tree to the graphics card now, behind the loading note, so zooming in later doesn't stutter
     for (const p of parts) p.o.visible = true; for (const T2 of trees) for (const mesh of [T2.o, T2.f]) { mesh.visible = true; mesh.count = T2.n; mesh.instanceMatrix.array.set(T2.all); mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.needsUpdate = true; }
