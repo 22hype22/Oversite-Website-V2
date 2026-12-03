@@ -1,6 +1,8 @@
 // What's new in Oversite, newest first: shown under Updates on every server's Status & Updates tab.
 // tag: new (a feature), change (works differently), fix (a bug fixed), notice (heads-up)
 export const CHANGELOG = [
+  { v: '4.9.1', date: '2026-12-03', tag: 'new', title: 'A 3D map for Emergency Response Australia servers',
+    body: 'Set your game to Emergency Response: Australia and the 3D live map shows Redgum, built from the map itself.', items: ['Every building, roof, road marking and tree in its real shape and colour', 'The real hills, riverbanks, river and lake, with the 2D map drawn on the ground', 'Units and calls sit on the ground where they are'] },
   { v: '4.9', date: '2026-12-03', tag: 'change', title: 'The economy runs on real weeks, and you choose which cars are yours',
     body: 'Weekly pay and weekly bills used to repeat every in-game week, about every 3 hours. Now a week is 7 real days.', items: ['Weekly pay lands once every 7 days', 'Rent, mortgage, property tax, business licenses, wages and loan payments are weekly in real time, and due dates and eviction count real days', 'A car is only billed registration and insurance after you press Register on it in the Civilian tab. Cars you only drove are not billed', 'Open registration and insurance bills from the old rule were cancelled', 'Each business’s task board is new once a day'] },
   { v: '4.8', date: '2026-11-12', tag: 'new', title: 'AI view is free for every server',
