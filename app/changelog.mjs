@@ -1,6 +1,8 @@
 // What's new in Oversite, newest first: shown under Updates on every server's Status & Updates tab.
 // tag: new (a feature), change (works differently), fix (a bug fixed), notice (heads-up)
 export const CHANGELOG = [
+  { v: '4.9', date: '2026-12-03', tag: 'change', title: 'The economy runs on real weeks, and you choose which cars are yours',
+    body: 'Weekly pay and weekly bills used to repeat every in-game week, about every 3 hours. Now a week is 7 real days.', items: ['Weekly pay lands once every 7 days', 'Rent, mortgage, property tax, business licenses, wages and loan payments are weekly in real time, and due dates and eviction count real days', 'A car is only billed registration and insurance after you press Register on it in the Civilian tab. Cars you only drove are not billed', 'Open registration and insurance bills from the old rule were cancelled', 'Each business’s task board is new once a day'] },
   { v: '4.8', date: '2026-11-12', tag: 'new', title: 'AI view is free for every server',
     body: 'Sharing your Roblox screen with the AI dispatcher no longer needs Premium or the AI Dispatch bot. Every server has it, and Oversite covers the cost.', items: ['Press the monitor button at the top of the CAD, pick your team and callsign, and share your Roblox window', 'The AI puts you and the players near you on the map and turns crashes, fires and shots it sees into calls', 'Works on public servers with no ER:LC key, and adds players ER:LC misses on private ones', 'Owners can still switch it off in Settings → Features'] },
   { v: '4.7.1', date: '2026-11-12', tag: 'fix', title: 'AI view and the AI Dispatch bot work together properly',

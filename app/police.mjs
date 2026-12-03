@@ -122,7 +122,7 @@ export const flagReasons = (cid, plate) => { const car = q('SELECT * FROM pd_veh
   if (q("SELECT 1 FROM pd_records WHERE community_id = ? AND kind = 'bolo' AND status = 'Active' AND plate = ?").get(cid, plate)) why.push('matches a BOLO');
   if (o.key && q("SELECT 1 FROM pd_records WHERE community_id = ? AND kind = 'warrant' AND status = 'Active' AND subject_rid = ?").get(cid, o.key)) why.push('owner has a warrant');
   if (o.key || o.name) { const s = licenseStatus(cid, o.key, o.name, 'driver'); if (s !== 'Valid') why.push(`owner’s license ${s.toLowerCase()}`); }
-  if (car.civ && (car.reg !== 'Valid' || car.ins !== 'Active')) why.push(car.reg !== 'Valid' ? `registration ${car.reg.toLowerCase()}` : `insurance ${car.ins.toLowerCase()}`);
+  if (car.civ && car.own && (car.reg !== 'Valid' || car.ins !== 'Active')) why.push(car.reg !== 'Valid' ? `registration ${car.reg.toLowerCase()}` : `insurance ${car.ins.toLowerCase()}`);
   return { car, why, owner: o }; };
 export { postalNear, G2M, PLATE };
 const alpr = (cid, j) => { const hits = [], at = new Map((j.Players || []).map(p => [String(p.Player || '').split(':')[0].toLowerCase(), p.Location]));
