@@ -4068,6 +4068,9 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     : HOSTED ? 'No server key yet. Paste your private server key in the CAD settings (the gear at the top) and press Save.' : 'No server key sent.';
   const post = (path, body, method = 'POST') => fetch(API + path, { method, headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: body ? JSON.stringify(body) : undefined });
   const DEFAULTS = { key: '', relay: '', live: HOSTED, teams: { Police: 'pd', Sheriff: 'pd', Fire: 'fd', DOT: 'dot', Civilian: '' }, callsignOnly: false, me: '', cal: [] };
+  // a team the settings don't list (ERA's Police Force, Highway Patrol and Fire & Rescue, or a renamed ER:LC team) takes its department from its name
+  const teamDept = t => { t = String(t || ''); if (Object.prototype.hasOwnProperty.call(S.teams, t)) return S.teams[t];
+    return /police|patrol|sheriff|trooper|highway|detective|tactical|swat|k-?9/i.test(t) ? 'pd' : /fire|rescue|ambulance|paramedic|\bems\b|medic/i.test(t) ? 'fd' : /\bdot\b|road|tow|traffic|transport|works/i.test(t) ? 'dot' : ''; };
   const KEY = 'oversite.admin' + (OV ? '.' + OV.slug : '');               // each community keeps its own panel settings
   let S = { ...DEFAULTS };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -4193,8 +4196,8 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   const updateMe = players => { const me = (S.me || '').toLowerCase(); const p = me && (players || []).find(x => x.Player.split(':')[0].toLowerCase() === me);
     const VA = OV && OV.viewAs, dv = VA ? (VA.team && window.divOf ? window.divOf(VA.team, '') : null) : p && window.divOf ? window.divOf(p.Team, p.Player.split(':')[1]) : null;
     // View as: on the team the admin picked (or not in game), whatever team they're really on
-    const next = VA ? (VA.team ? { name: p ? p.Player.split(':')[0] : S.me || 'You', team: VA.team, dept: S.teams[VA.team] || null, div: dv ? dv.id : '', callsign: p?.Callsign || '' } : null)
-      : p ? { name: p.Player.split(':')[0], team: p.Team, dept: S.teams[p.Team] || null, div: dv ? dv.id : '', callsign: p.Callsign || '' } : null;
+    const next = VA ? (VA.team ? { name: p ? p.Player.split(':')[0] : S.me || 'You', team: VA.team, dept: teamDept(VA.team) || null, div: dv ? dv.id : '', callsign: p?.Callsign || '' } : null)
+      : p ? { name: p.Player.split(':')[0], team: p.Team, dept: teamDept(p.Team) || null, div: dv ? dv.id : '', callsign: p.Callsign || '' } : null;
     if (next?.dept && (!window.ME?.dept || window.ME.team !== next.team)) flyMe = true;   // just joined a team (or the page just opened): show them
     const same = JSON.stringify(next) === JSON.stringify(window.ME || null); window.ME = next; if (!same) dispatchEvent(new CustomEvent('me', { detail: next })); };
   let flyMe = false;
@@ -4356,9 +4359,9 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     const groups = new Map(), R = window.RIDE_WITH || {}, own = new Map();
     // ride-alongs: a player riding with a teammate on duty in the same department joins that teammate's unit (its name stays, so a call
     // already given to it stays given); the teammate comes first so the unit keeps their position and callsign
-    const on = new Map(); for (const p of players) { const dept = S.teams[p.Team] ?? ''; if (dept) on.set(p.Player.split(':')[1], dept); }
+    const on = new Map(); for (const p of players) { const dept = teamDept(p.Team); if (dept) on.set(p.Player.split(':')[1], dept); }
     const leaderOf = (pid, dept) => { let l = pid; for (let i = 0; i < 4 && R[l] && R[l] !== pid && on.get(R[l]) === dept; i++) l = R[l]; return l; };
-    const list = players.map(p => { const dept = S.teams[p.Team] ?? '', pid = p.Player.split(':')[1]; return { p, dept, pid, lead: dept ? leaderOf(pid, dept) : pid }; }).sort((a, b) => (a.lead !== a.pid) - (b.lead !== b.pid));
+    const list = players.map(p => { const dept = teamDept(p.Team), pid = p.Player.split(':')[1]; return { p, dept, pid, lead: dept ? leaderOf(pid, dept) : pid }; }).sort((a, b) => (a.lead !== a.pid) - (b.lead !== b.pid));
     for (const { p, dept, pid, lead } of list) { if (!dept) continue; const cs = (p.Callsign || '').trim(); if (!cs && S.callsignOnly && lead === pid) continue;
       const name = p.Player.split(':')[0]; let id = lead !== pid && own.get(lead); if (!id) id = `${dept}-${slug(cs || name)}`; own.set(pid, id);
       if (!groups.has(id)) groups.set(id, { id, dept, cs, members: [], loc: p.Location, pid, team: p.Team });
@@ -4418,7 +4421,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   const pushCalls = calls => { if (!Array.isArray(calls)) return; const now = new Set();
     for (const c of calls) { const k = String(`${c.CallNumber ?? c.Description ?? ''}@${c.StartedAt ?? ''}`).replace(/[^\w .:@#-]/g, '').slice(0, 120); now.add(k); if (seenCalls.has(k)) continue; seenCalls.add(k);
       const [x, y] = Array.isArray(c.Position) && c.Position.length >= 2 ? toWorld(c.Position[0], c.Position[1]) : [1000, 1000];
-      const dept = S.teams[c.Team] || 'pd';
+      const dept = teamDept(c.Team) || 'pd';
       const call = { pri: heldPri.get(k) || ([1, 2, 3].includes(c.Priority) ? c.Priority : /\bPANIC\b/.test(c.Description || '') ? 1 : 2), code: window.OVERSITE && window.OVERSITE.game === 'era' ? '000' : '911', type: c.Description || 'Emergency call',   // a panic (a bus driver's, say) is priority 1
         where: c.PositionDescriptor || 'Unknown location', unit: '', dept, team: String(c.Team || ''), key: k, stage: 0, startedAt: (c.StartedAt || Date.now() / 1000) * 1000, x, y, live: true };
       gameCalls.set(k, { call, gone: 0 }); window.addCall?.(call); }
