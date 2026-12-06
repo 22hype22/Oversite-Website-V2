@@ -24,6 +24,7 @@ const ROUTES = [
   ['GET', 'records?kind=&status=open', 'lookup', 'Police records, newest first (citation, warning, arrest, warrant, bolo, stop).'],
   ['POST', 'calls', 'calls', 'Put a call on the dispatch board: <code>{ "department": "pd", "location": "Postal 214", "details": "Shots fired" }</code>.'],
   ['POST', 'calls/clear', 'calls', 'Clear a call for everyone: <code>{ "key": "…" }</code> from <code>GET calls</code>.'],
+  ['POST', 'calls/assign', 'calls', 'Put a unit on a call: <code>{ "key": "CIV12@1733000000", "unit": "1A-12", "stage": 1 }</code>. Stage 0 is assigned, 1 en route, 2 on scene. The first unit is the call&rsquo;s unit; others are added as extra units.'],
   ['POST', 'units/status', 'units', 'Set a unit’s status: <code>{ "unit": "1A-12", "status": "10-8" }</code>. "10 8", "10-08" and "ten-eight" work too. The answer has the code and what it means here (<code>"label": "Available"</code>), so the bot can say back the CAD’s own words.'],
   ['POST', 'records', 'records', 'Write a record as the bot, like the MDT does. Warrants wait for a supervisor. See below.'],
   ['POST', 'records/{id}/act', 'records', 'Serve or recall a warrant, or clear a BOLO: <code>{ "action": "serve" }</code>. Sends <code>record.updated</code>.'],

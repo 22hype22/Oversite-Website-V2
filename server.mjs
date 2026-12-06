@@ -113,6 +113,10 @@ const clearedCalls = (c, s = c.settings) => (s.cleared && typeof s.cleared === '
 // the arrest log is part of Server Staff (Premium)
 const logsArrests = c => premium.isPremium(c) && features.on(c, 'staff') && features.on(c, 'st_arrests');
 const callStates = (c, s = c.settings) => (s.callstate && typeof s.callstate === 'object' ? s.callstate : {});
+// a call's units and stage (assigned, en route, on scene), kept 12 hours, shown to everyone with the CAD open and sent to bots
+const saveCallState = (c, k, st, by) => { const s = communities.byId(c.id).settings, now = Date.now(); s.callstate = Object.fromEntries(Object.entries(callStates(c, s)).filter(([, v]) => now - (v.at || 0) < 12 * 3600000).slice(-300)); s.callstate[k] = st; try { callhist.state(c.id, k, st); } catch (e) {}
+  communities.saveSettings(c.id, s); c.settings.callstate = s.callstate; feedFor(c).bcast('callstate', JSON.stringify({ key: k, ...st }));
+  bots.emit(c, 'call.updated', { key: k, unit: st.unit, department: st.dept, stage: ['assigned', 'en route', 'on scene'][st.stage], more: st.more, by }); };
 // a priority a dispatcher gave a call by hand (key -> { pri, by, at }); it wins over the one the call came with
 const callPris = (c, s = c.settings) => (s.callpri && typeof s.callpri === 'object' ? s.callpri : {});
 const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () => communities.key(c.id), () => isSiteAdmin(users.byId(communities.byId(c.id)?.owner_id))); feeds.set(c.id, f);
@@ -327,9 +331,7 @@ const communityApi = async (req, res, slug, rest) => {
   if (rest === 'calls/state' && M === 'POST') { const j = await jsonBody(req), k = String(j.key || ''); if (!/^[\w .:@#-]{1,120}$/.test(k)) return json(res, { error: 'Bad call.' }, 400);
     const T = v => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40), D = v => ['pd', 'fd', 'dot'].includes(v) ? v : '';
     const st = { unit: T(j.unit), dept: D(j.dept), stage: Math.max(0, Math.min(2, Math.round(+j.stage || 0))), more: (Array.isArray(j.more) ? j.more : []).slice(0, 8).map(m => ({ name: T(m?.name), dept: D(m?.dept) })).filter(m => m.name), at: Date.now() };
-    const s = communities.byId(c.id).settings, now = Date.now(); s.callstate = Object.fromEntries(Object.entries(callStates(c, s)).filter(([, v]) => now - (v.at || 0) < 12 * 3600000).slice(-300)); s.callstate[k] = st; try { callhist.state(c.id, k, st); } catch (e) {}
-    communities.saveSettings(c.id, s); c.settings.callstate = s.callstate; f.bcast('callstate', JSON.stringify({ key: k, ...st }));
-    bots.emit(c, 'call.updated', { key: k, unit: st.unit, department: st.dept, stage: ['assigned', 'en route', 'on scene'][st.stage], more: st.more, by: user.roblox_name || user.name || '' }); return json(res, { ok: true }); }
+    saveCallState(c, k, st, user.roblox_name || user.name || ''); return json(res, { ok: true }); }
   if (rest.startsWith('v2/server') && M === 'GET') { const s = await f.snapshot(); res.writeHead(s.status || 502, { 'content-type': 'application/json', 'cache-control': 'no-store', ...s.headers }); return res.end(s.body); }
   if (rest === 'cal') { if (M === 'GET') return json(res, calOf(c)); if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner can move the map calibration.' }, 403);
     const j = await jsonBody(req), num = v => typeof v === 'number' && Number.isFinite(v);
@@ -865,6 +867,13 @@ const botApi = async (req, res, rest) => { const M = req.method, key = String(re
     if (!where || !text) return bad('Send a location and details, like { "department": "pd", "location": "Postal 214", "details": "Shots fired" }.');
     const id = civ.autoCall(c, dept, where, `${text}`).lastInsertRowid; return ok({ ok: true, key: `CIV${id}@${Math.floor(Date.now() / 1000)}` }); }
   if (rest === 'calls/clear' && M === 'POST') { if (need('calls') || off('clearcall')) return; const r = clearCall(c, String(J.key || ''), by); return r.error ? bad(r.error) : ok(r); }
+  // a unit put on a call by the bot (dispatch attached them on the radio): the first is the call's unit, the rest are extra units
+  if (rest === 'calls/assign' && M === 'POST') { if (need('calls') || off('assign')) return; const k = String(J.key || ''); if (!/^[\w .:@#-]{1,120}$/.test(k)) return bad('Send the call\'s key, from GET calls.');
+    const unit = String(await boardUnit(c, J.unit, J.roblox_name) || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40); if (!unit) return bad('Send the unit\'s callsign.');
+    const stage = Math.max(0, Math.min(2, Math.round(+J.stage || 0))), dept = ['pd', 'fd', 'dot'].includes(J.department) ? J.department : '', was = callStates(c)[k] || {}, N = x => String(x || '').toLowerCase();
+    let st; if (!was.unit || N(was.unit) === N(unit)) st = { unit, dept: dept || was.dept || '', stage, more: (was.more || []).filter(m => N(m.name) !== N(unit)), at: Date.now() };
+    else st = { ...was, more: [...(was.more || []).filter(m => N(m.name) !== N(unit)), { name: unit, dept }].slice(0, 8), at: Date.now() };
+    saveCallState(c, k, st, by); return ok({ ok: true, key: k, unit, stage: ['assigned', 'en route', 'on scene'][stage] }); }
   if (rest === 'units/status' && M === 'POST') { if (need('units') || off('unitstatus')) return; const r = setUnitStatus(c, await boardUnit(c, J.unit, J.roblox_name), String(J.status || ''), by); return r.error ? bad(r.error + ` Codes: ${police.STATUS_CODES.join(', ')}.`) : ok(r); }
   if (rest === 'records' && M === 'POST') { if (need('records') || off('dept_pd')) return; const k = features.RECORD[String(J.kind || '')]; if (k && off(k)) return;
     const unknown = (Array.isArray(J.charges) ? J.charges : []).find(x => !(x && typeof x === 'object' && x.custom) && !police.chargeFor(x, police.penalOf(c))); if (unknown) return bad(`Unknown charge: ${JSON.stringify(unknown).slice(0, 60)}. Use a code like "T-101" from GET penal, or { "custom": "…", "fine": 0, "jail": 0 } for one that isn't listed.`);
