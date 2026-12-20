@@ -48,6 +48,7 @@ export const DAY = 864e5, WEEK = 7 * DAY;
 // 2 h 48 min), so weekly bill refs now carry a "w" and wages count real weeks in paid_rw; the old numbers never collide.
 export const GDAY = DAY, GWEEK = WEEK;
 try { db.exec('ALTER TABLE civ_biz ADD COLUMN paid_rw INTEGER'); } catch (e) {}
+try { db.exec('ALTER TABLE civ_biz ADD COLUMN fee INTEGER NOT NULL DEFAULT 0'); } catch (e) {}   // what registering cost, handed back if staff turn it down
 // a car is billed only once its owner registers it (own). The first time this runs, the car bills from the old rule
 // (every car driven) are dropped and every car's papers are set good again.
 try { db.exec('ALTER TABLE pd_vehicles ADD COLUMN own INTEGER NOT NULL DEFAULT 0'); db.exec('ALTER TABLE pd_vehicles ADD COLUMN own_at INTEGER NOT NULL DEFAULT 0');
@@ -63,10 +64,10 @@ const DEFAULTS = { on: true, start: 5000, weekly: 750, reg: 150, ins: 200, late:
 const LIMITS = { start: [0, 1e7], weekly: [0, 1e6], reg: [0, 1e5], ins: [0, 1e5], late: [0, 100], grace: [1, 14], tax: [0, 20], down: [0, 100], weeks: [1, 260], rate: [0, 100], evict: [1, 60], bizfee: [0, 1e7], bizlic: [0, 1e6], biztax: [0, 50], showpay: [0, 1e5] };
 export const conf = c => { const s = c.settings.civ || {}, out = { ...DEFAULTS };
   for (const k of Object.keys(LIMITS)) if (Number.isFinite(+s[k])) out[k] = Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], Math.round(+s[k])));
-  out.on = s.on !== false; out.since = +s.since || 0; out.names = s.names === 'roleplay' ? 'roleplay' : 'roblox'; out.maxchars = chars.limit({ settings: { civ: { ...s, names: 'roleplay' } } }); return out; };
+  out.on = s.on !== false; out.bizapprove = s.bizapprove === true; out.since = +s.since || 0; out.names = s.names === 'roleplay' ? 'roleplay' : 'roblox'; out.maxchars = chars.limit({ settings: { civ: { ...s, names: 'roleplay' } } }); return out; };
 export const saveConf = (c, j, save) => { const s = { ...(c.settings.civ || {}) };
   for (const k of Object.keys(LIMITS)) if (j[k] != null && Number.isFinite(+j[k])) s[k] = Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], Math.round(+j[k])));
-  if (j.on != null) s.on = !!j.on; if (j.names != null) s.names = j.names === 'roleplay' ? 'roleplay' : 'roblox';
+  if (j.on != null) s.on = !!j.on; if (j.bizapprove != null) s.bizapprove = !!j.bizapprove; if (j.names != null) s.names = j.names === 'roleplay' ? 'roleplay' : 'roblox';
   if (j.maxchars != null && Number.isFinite(+j.maxchars)) s.maxchars = Math.min(chars.MAX, Math.max(1, Math.round(+j.maxchars)));
   c.settings.civ = s; save(); chars.forget(c.id); return { ok: true, conf: conf(c) }; };
 
@@ -150,7 +151,7 @@ export const cycle = c => { const cf = conf(c); if (!cf.on) return;
       const tax = p.mode === 'rent' || !feature(c, 'proptax') ? 0 : Math.round(p.price * cf.tax / 100 / 52); if (tax) bill(cid, p.owner_id, 'tax', `tax:${p.id}:w${wk}`, `Property tax, ${where}`, tax, wkStart, due); }
     // each week, every business's license, and its wages paid from the business account (staff hear about it when it cannot pay)
     if (feature(c, 'biz')) for (const z of q('SELECT * FROM civ_biz WHERE community_id = ?').all(cid)) {
-      if (cf.bizlic && feature(c, 'bizlic') && z.created < wkStart) bill(cid, z.owner_id, 'lic', `lic:${z.id}:w${wk}`, `Business license, ${z.name}`, cf.bizlic, wkStart, wkStart + cf.grace * GDAY);
+      if (cf.bizlic && feature(c, 'bizlic') && z.created < wkStart && z.status !== 'Pending') bill(cid, z.owner_id, 'lic', `lic:${z.id}:w${wk}`, `Business license, ${z.name}`, cf.bizlic, wkStart, wkStart + cf.grace * GDAY);
       if (z.paid_rw != null && z.paid_rw >= wk) continue; q('UPDATE civ_biz SET paid_rw = ? WHERE id = ?').run(wk, z.id);
       if (z.paid_rw == null) continue;   // first run on real weeks: this week's wages were already paid under the old clock
       for (const w of q('SELECT * FROM civ_staff WHERE biz_id = ? AND wage > 0').all(z.id)) { const cur = biz(cid, z.id);
@@ -278,8 +279,10 @@ export const openBiz = (c, user, j) => { const cf = conf(c), name = T(j.name, 50
   if (q('SELECT 1 FROM civ_biz WHERE community_id = ? AND lower(name) = lower(?)').get(c.id, name)) return { error: 'A business with that name already exists.' };
   const max = hooks.maxBiz(c, user); if (q('SELECT count(*) AS n FROM civ_biz WHERE community_id = ? AND owner_id = ?').get(c.id, user.id).n >= max) return { error: `You already own ${max} businesses.${max < 5 ? ' Premium lets you own up to 5.' : ''}` };
   const g = background(c, user.id); if (g.warrants) return { error: 'You have an active warrant. Sort it out before you register a business.' };
-  if (cf.bizfee && feature(c, 'bizfee')) { const m = move(c.id, user.id, -cf.bizfee, 'business', `Registered ${name}`); if (m.error) return { error: `Registering costs ${money(cf.bizfee)}. ${m.error}` }; }
-  q('INSERT INTO civ_biz (community_id, owner_id, name, kind, address, about, paid_wk, paid_rw, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(c.id, user.id, name, kind, T(j.address, 80), T(j.about, 300), weekNo(cf), weekNo(cf), now());
+  let fee = 0; if (cf.bizfee && feature(c, 'bizfee')) { const m = move(c.id, user.id, -cf.bizfee, 'business', `Registered ${name}`); if (m.error) return { error: `Registering costs ${money(cf.bizfee)}. ${m.error}` }; fee = cf.bizfee; }
+  // with approval on, it waits as Pending until server staff say yes; the fee comes back if they say no
+  q('INSERT INTO civ_biz (community_id, owner_id, name, kind, address, about, paid_wk, paid_rw, created, status, fee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(c.id, user.id, name, kind, T(j.address, 80), T(j.about, 300), weekNo(cf), weekNo(cf), now(), cf.bizapprove ? 'Pending' : 'Active', fee);
+  if (cf.bizapprove) { note(c.id, user.id, `${name} is waiting for server staff to approve it.`); return { ok: true, pending: true }; }
   return { ok: true }; };
 export const editBiz = (c, user, j) => { const z = mine(c, user, j.id); if (!z) return { error: 'That is not your business.' };
   const r = { felony: !!j.felony, clean: Math.max(0, Math.min(365, Math.round(+j.clean || 0))), warrants: !!j.warrants, license: !!j.license, debt: !!j.debt };
@@ -297,6 +300,7 @@ export const closeBiz = (c, user, j) => { const z = mine(c, user, j.id); if (!z)
   const net = z.balance - (z.loan_left || 0);
   if (net < 0) { const m = move(c.id, user.id, net, 'business', `Paid off ${z.name}'s loan to close it`); if (m.error) return { error: `Closing pays off the loan first. ${z.name} is ${money(-net)} short and you don't have that much.` }; }
   else if (net) move(c.id, user.id, net, 'business', `Closed ${z.name}`, true);
+  if (z.status === 'Pending' && z.fee) move(c.id, user.id, z.fee, 'business', `Withdrew ${z.name}, fee returned`, true);   // never approved, so the fee comes back
   for (const w of q('SELECT user_id FROM civ_staff WHERE biz_id = ?').all(z.id)) note(c.id, w.user_id, `${z.name} closed. You no longer work there.`);
   q('DELETE FROM civ_biz WHERE id = ?').run(z.id); return { ok: true }; };
 export const apply = (c, user, j) => { const z = biz(c.id, j.id); ensure(c, user.id);
@@ -309,7 +313,7 @@ export const apply = (c, user, j) => { const z = biz(c.id, j.id); ensure(c, user
 export const decide = (c, user, j) => { const a = q('SELECT * FROM civ_apps WHERE id = ?').get(+j.app || 0), z = a && runs(c, user, a.biz_id);
   if (!z) return { error: 'That application is gone.' }; if (a.status !== 'Pending') return { error: 'That application is already answered.' };
   if (!j.hire) { q("UPDATE civ_apps SET status = 'Declined', decided = ? WHERE id = ?").run(now(), a.id); note(c.id, a.user_id, `${z.name} turned down your application.`); return { ok: true }; }
-  if (z.status !== 'Active') return { error: z.status === 'Held' ? 'Server staff have put the business on hold.' : 'The business is suspended until its license is paid.' };
+  if (z.status !== 'Active') return { error: z.status === 'Pending' ? 'The business is waiting for server staff to approve it.' : z.status === 'Held' ? 'Server staff have put the business on hold.' : 'The business is suspended until its license is paid.' };
   const title = T(j.title, 40) || 'Employee', wage = Math.max(0, Math.min(1e6, Math.round(+j.wage || 0)));
   q('INSERT OR REPLACE INTO civ_staff (biz_id, user_id, title, wage, hired) VALUES (?, ?, ?, ?, ?)').run(z.id, a.user_id, title, wage, now());
   q("UPDATE civ_apps SET status = 'Hired', decided = ? WHERE id = ?").run(now(), a.id);
@@ -325,7 +329,7 @@ export const quit = (c, user, j) => { const z = biz(c.id, j.id); if (!z || !q('S
 // a bill from a business to a customer, paid into the business's account
 export const invoice = (c, user, j) => { const cf = conf(c), z = biz(c.id, j.id); if (!z) return { error: 'That business is gone.' };
   if (z.owner_id !== user.id && !q('SELECT 1 FROM civ_staff WHERE biz_id = ? AND user_id = ?').get(z.id, user.id)) return { error: 'You do not work there.' };
-  if (z.status !== 'Active') return { error: z.status === 'Held' ? 'Server staff have put the business on hold.' : 'The business is suspended until its license is paid.' };
+  if (z.status !== 'Active') return { error: z.status === 'Pending' ? 'The business is waiting for server staff to approve it.' : z.status === 'Held' ? 'Server staff have put the business on hold.' : 'The business is suspended until its license is paid.' };
   const who = T(j.to, 40), u = who && q('SELECT id FROM users WHERE roblox_id = ? OR lower(roblox_name) = lower(?) ORDER BY id DESC LIMIT 1').get(who, who);
   if (!u) return { error: 'Nobody with that Roblox name has an Oversite account.' }; if (u.id === user.id) return { error: 'You cannot bill yourself.' };
   const amount = Math.round(+j.amount); if (!Number.isFinite(amount) || amount <= 0 || amount > 1e7) return { error: 'Enter an amount.' };
@@ -334,6 +338,11 @@ export const invoice = (c, user, j) => { const cf = conf(c), z = biz(c.id, j.id)
 export const bizAdmin = (c, j) => { const z = biz(c.id, j.id); if (!z) return { error: 'That business is gone.' };
   if (j.remove) { for (const w of q('SELECT user_id FROM civ_staff WHERE biz_id = ?').all(z.id)) note(c.id, w.user_id, `${z.name} was closed by staff.`); note(c.id, z.owner_id, `${z.name} was closed by staff.`);
     q('DELETE FROM civ_biz WHERE id = ?').run(z.id); return { ok: true }; }
+  if (z.status === 'Pending') { if (j.suspend != null && !j.approve && !j.deny) return { error: 'Approve or deny it first.' };
+    if (j.deny) { if (z.fee) move(c.id, z.owner_id, z.fee, 'business', `${z.name} was not approved, fee returned`, true); note(c.id, z.owner_id, `${z.name} was not approved by staff.${z.fee ? ` Your ${money(z.fee)} is back in your account.` : ''}`); q('DELETE FROM civ_biz WHERE id = ?').run(z.id); return { ok: true }; }
+    if (j.approve) { const cf = conf(c); q("UPDATE civ_biz SET status = 'Active', created = ?, paid_wk = ?, paid_rw = ? WHERE id = ?").run(now(), weekNo(cf), weekNo(cf), z.id); note(c.id, z.owner_id, `${z.name} was approved by staff. It is open for business.`); return { ok: true }; }
+    return { error: 'Approve or deny it first.' }; }
+  if (j.approve || j.deny) return { error: 'That business is already approved.' };
   // a hold by staff is its own status, so paying the license does not lift it
   const st = j.suspend ? 'Held' : q("SELECT 1 FROM civ_bills WHERE community_id = ? AND kind = 'lic' AND ref LIKE ? AND status = 'Overdue'").get(c.id, `lic:${z.id}:%`) ? 'Suspended' : 'Active';
   q('UPDATE civ_biz SET status = ? WHERE id = ?').run(st, z.id); note(c.id, z.owner_id, `${z.name} was ${j.suspend ? 'put on hold' : 'released'} by staff.`); return { ok: true }; };

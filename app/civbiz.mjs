@@ -72,7 +72,7 @@ const staffRow = (zid, uid) => q('SELECT * FROM civ_staff WHERE biz_id = ? AND u
 const isManager = (c, user, z) => !!z && !!staffRow(z.id, user.id)?.manager && premOf(c, z);
 const runs = (c, user, id) => { const z = biz(c.id, id); return z && (z.owner_id === user.id || isManager(c, user, z)) ? z : null; };
 const owns = (c, user, id) => { const z = biz(c.id, id); return z && z.owner_id === user.id ? z : null; };
-const inactive = z => z.status === 'Active' ? null : { error: z.status === 'Held' ? 'Server staff have put the business on hold.' : 'The business is suspended until its license is paid.' };
+const inactive = z => z.status === 'Active' ? null : { error: z.status === 'Pending' ? 'The business is waiting for server staff to approve it.' : z.status === 'Held' ? 'Server staff have put the business on hold.' : 'The business is suspended until its license is paid.' };
 const openShifts = zid => q('SELECT * FROM civ_shifts WHERE biz_id = ? AND end IS NULL').all(zid);
 const myShift = (cid, uid) => q('SELECT s.*, b.name FROM civ_shifts s JOIN civ_biz b ON b.id = s.biz_id WHERE b.community_id = ? AND s.user_id = ? AND s.end IS NULL').get(cid, uid);
 const places = z => { try { const p = JSON.parse(z.places || '[]'); return Array.isArray(p) ? p.slice(0, LIMITS.places) : []; } catch (e) { return []; } };
