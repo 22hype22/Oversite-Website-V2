@@ -865,7 +865,7 @@ const botApi = async (req, res, rest) => { const M = req.method, key = String(re
   // changing things
   if (rest === 'calls' && M === 'POST') { if (need('calls')) return; const dept = ['pd', 'fd', 'dot'].includes(J.department) ? J.department : 'pd', where = String(J.location || '').trim(), text = String(J.details || '').trim();
     if (!where || !text) return bad('Send a location and details, like { "department": "pd", "location": "Postal 214", "details": "Shots fired" }.');
-    const id = civ.autoCall(c, dept, where, `${text}`).lastInsertRowid; return ok({ ok: true, key: `CIV${id}@${Math.floor(Date.now() / 1000)}` }); }
+    const id = civ.autoCall(c, dept, where, `${text}`).lastInsertRowid; return ok({ ok: true, key: `CIV${id}@${Math.floor(_hdb.prepare('SELECT at FROM civ_calls WHERE id = ?').get(id).at / 1000)}` }); }   // the key the board gives it, from its stored time
   if (rest === 'calls/clear' && M === 'POST') { if (need('calls') || off('clearcall')) return; const r = clearCall(c, String(J.key || ''), by); return r.error ? bad(r.error) : ok(r); }
   // a unit put on a call by the bot (dispatch attached them on the radio): the first is the call's unit, the rest are extra units
   if (rest === 'calls/assign' && M === 'POST') { if (need('calls') || off('assign')) return; const k = String(J.key || ''); if (!/^[\w .:@#-]{1,120}$/.test(k)) return bad('Send the call\'s key, from GET calls.');
