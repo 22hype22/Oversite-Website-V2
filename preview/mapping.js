@@ -7,7 +7,7 @@
 // Points are ER:LC map coordinates. Staff can look; admins and up change Boundaries and Safe zones; Fire AOP is staff and Premium.
 (() => {
   const box = document.getElementById('stMapping'), OV = window.OVERSITE; if (!box || !OV) return;
-  const API = OV.api, SIZE = 5355, NS = 'http://www.w3.org/2000/svg', ALL = '*';
+  const API = OV.api, ERAM = window.OVERSITE?.game === 'era', OX = ERAM ? -2650 : 0, OZ = ERAM ? -3324 : 0, SIZE = ERAM ? 5400 : 5355, NS = 'http://www.w3.org/2000/svg', ALL = '*';
   const RK = { mod: 2, staff: 3, admin: 3, co_owner: 4, owner: 5 }[OV.role] || 0;
   const COL = { pd: '#4C8DFF', fd: '#E24B4B', dot: '#E9C24C', '': '#46D07C', [ALL]: '#F0F2F5' }, SAFE = '#5AB8F0', AOP = '#46D07C', OFF = '#C9CDD3';
   const CSS = `.mp{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:18px;height:100%;min-height:0}
@@ -59,7 +59,7 @@
       <div class="mp-bar"><button type="button" class="st-go" id="mpDraw">Draw area</button><button type="button" class="st-btn" id="mpUndo" hidden>Undo corner</button><button type="button" class="st-btn danger" id="mpDel" disabled>Delete area</button><p class="mp-hint" id="mpHint"></p></div></div></div>`;
   const $ = id => document.getElementById(id), svg = $('mpSvg'), side = $('mpSide');
   let mode = 'bounds'; try { mode = localStorage.getItem('ov.mapping') || 'bounds'; } catch (e) {} if (!['bounds', 'safe', 'fire', 'cams'].includes(mode)) mode = 'bounds';
-  let sel = -1, draft = null, hover = null, vb = [0, 0, SIZE, SIZE];
+  let sel = -1, draft = null, hover = null, vb = [OX, OZ, SIZE, SIZE];
   const D = { bounds: null, safe: null, fire: null, cams: null }, dirty = { bounds: false, safe: false, fire: false, cams: false }, errs = {};
   const CAM = '#B98CFF', CAM_R = { short: 35, normal: 55, long: 90 }, CAM_M = { short: 15, normal: 25, long: 40 };   // plate cameras, and how far each sees (ER:LC map pixels)
   let camLog = [], camAlpr = true;
@@ -67,11 +67,11 @@
 
   // ── the map layers ──
   const el = (tag, at = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; };
-  const img = el('image', { href: 'liberty-county.jpg', width: SIZE, height: SIZE, preserveAspectRatio: 'none' }, svg);
+  const img = el('image', { href: ERAM ? 'era-map.jpg' : 'liberty-county.jpg', width: SIZE, height: SIZE, preserveAspectRatio: 'none', x: OX, y: OZ }, svg);
   const gO = el('g', {}, svg), gA = el('g', {}, svg), gD = el('g', {}, svg), gP = el('g', { 'pointer-events': 'none' }, svg);
   const setVB = () => { const w = Math.min(SIZE, vb[2]), cw = svg.clientWidth || 1, ch = svg.clientHeight || 1;   // never past the edge of the map:
-    const sx = w * (1 - Math.min(1, cw / ch)) / 2, sy = w * (1 - Math.min(1, ch / cw)) / 2, lim = (v, s) => Math.max(-s, Math.min(SIZE - w + s, v));   // (the box is cropped to the panel's shape)
-    vb = [lim(vb[0], sx), lim(vb[1], sy), w, w];
+    const sx = w * (1 - Math.min(1, cw / ch)) / 2, sy = w * (1 - Math.min(1, ch / cw)) / 2, lim = (v, s, o) => Math.max(o - s, Math.min(o + SIZE - w + s, v));   // (the box is cropped to the panel's shape)
+    vb = [lim(vb[0], sx, OX), lim(vb[1], sy, OZ), w, w];
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' ')); }; setVB();
   const px = () => vb[2] / (svg.clientWidth || 600);
   const toMap = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]; };
@@ -123,7 +123,7 @@
   // the cameras are the game's own, in fixed places: nothing to add, move or delete
   const bar = () => { $('mpDraw').hidden = $('mpDel').hidden = mode === 'cams';
     if (mode === 'cams') { $('mpUndo').hidden = true; svg.classList.remove('drawing');
-      $('mpHint').textContent = !ready() ? (errs.cams || 'Loading…') : 'These are the cameras in ER:LC, where the game has them. Click one to see it.'; return; }
+      $('mpHint').textContent = !ready() ? (errs.cams || 'Loading…') : (ERAM ? 'ERA has no plate cameras on its map. The plate reader watches the whole map instead.' : 'These are the cameras in ER:LC, where the game has them. Click one to see it.'); return; }
     $('mpDel').textContent = 'Delete area'; const n = ready() ? M().items().length : 0, ok = can() && ready();
     $('mpDraw').disabled = !ok; $('mpDel').disabled = !ok || sel < 0 || !!draft; $('mpUndo').hidden = !draft; $('mpDraw').textContent = draft ? 'Finish area' : 'Draw area'; svg.classList.toggle('drawing', !!draft);
     $('mpHint').textContent = !ready() ? (errs[mode] || 'Loading…') : !can() ? (mode === 'fire' && !OV.premium ? 'Fire AOP comes with Premium.' : 'You can look. Admins and up change these.')
@@ -148,7 +148,7 @@
     if (!ready()) { side.innerHTML = `<p class="mp-note">${esc(errs[mode] || 'Loading…')}</p>`; return; }
     if (mode === 'bounds') { const b = D.bounds, P = preset(), z = P.zones;
       side.innerHTML = `<div class="mp-head"><div><h2>Boundaries</h2><small>Where people may go: one area for the whole server, and one per team if you want. Anyone who leaves theirs is told in game, and respawned if they aren't back in time.</small></div>${sw('mpOn', b.on, 'Enforce the live preset')}</div>
-        ${B.connected ? '' : '<p class="mp-note mp-warn">Connect the ER:LC server in Settings first. Boundaries need in-game positions and commands.</p>'}
+        ${B.connected ? '' : '<p class="mp-note mp-warn">Connect the ' + (ERAM ? 'ERA' : 'ER:LC') + ' server in Settings first. Boundaries need in-game positions and commands.</p>'}
         <div class="mp-sec"><b>Presets</b><div class="mp-chips" id="mpSlots">${b.presets.map(p => `<button type="button" class="mp-chip${p.id === P.id ? ' on' : ''}" data-p="${p.id}">${esc(p.name)}${p.id === b.active ? '<i>Live</i>' : ''}</button>`).join('')}${can() && b.presets.length < 8 ? '<button type="button" class="mp-chip add" data-p="+">New preset</button>' : ''}</div>
           ${can() ? `<div class="mp-pre"><input id="mpName" class="mp-in" maxlength="32" value="${esc(P.name)}" aria-label="Preset name"><button type="button" class="st-btn" id="mpLive"${P.id === b.active ? ' disabled' : ''}>${P.id === b.active ? 'Live' : 'Make live'}</button><button type="button" class="st-btn" id="mpCopy">Duplicate</button><button type="button" class="st-btn" id="mpRmP"${b.presets.length < 2 ? ' disabled' : ''}>Delete</button></div>` : ''}</div>
         <div class="mp-sec"><b>Area for</b><div class="mp-chips" id="mpScope">${[ALL, ...B.teams].map(s => { const n = (z[s] || []).length; return `<button type="button" class="mp-chip${s === B.scope ? ' on' : ''}" data-s="${esc(s)}"><b style="background:${colorOf(s)}"></b>${esc(scopeName(s))}${n ? '<small>' + n + '</small>' : ''}</button>`; }).join('')}</div></div>
@@ -162,7 +162,7 @@
           <input id="mpEnterMsg" class="mp-in" maxlength="150" value="${esc(s.enterMsg)}" aria-label="Message"${can() ? '' : ' readonly'}${s.enter ? '' : ' hidden'}></div>
         <div class="mp-sec"><b>When someone kills inside one</b><div class="mp-seg" id="mpKill" role="group" aria-label="What happens to the killer">${[['warn', 'Warn them'], ['load', 'Warn and respawn'], ['kick', 'Warn and kick']].map(([k, t]) => `<button type="button" data-v="${k}" aria-pressed="${s.kill === k}"${can() ? '' : ' disabled'}>${t}</button>`).join('')}</div>
           <p class="mp-note">The killer gets a message in game explaining why. Every kill in a safe zone shows below.</p></div>
-        ${saveRow()}${recent(safeLog, x => `<b>${esc(x.killer)}</b> killed ${esc(x.victim)}<small${x.failed ? ' class="bad"' : ''}>In ${esc(x.zone)} · ${x.failed ? 'ER:LC refused: ' + esc(x.failed) : { warn: 'Warned', load: 'Warned and respawned', kick: 'Warned and kicked' }[x.action] || 'Warned'}</small>`)}`; }
+        ${saveRow()}${recent(safeLog, x => `<b>${esc(x.killer)}</b> killed ${esc(x.victim)}<small${x.failed ? ' class="bad"' : ''}>In ${esc(x.zone)} · ${x.failed ? (ERAM ? 'ERA' : 'ER:LC') + ' refused: ' + esc(x.failed) : { warn: 'Warned', load: 'Warned and respawned', kick: 'Warned and kicked' }[x.action] || 'Warned'}</small>`)}`; }
     if (mode === 'fire') { const f = D.fire;
       side.innerHTML = `<div class="mp-head"><div><h2>Fire AOP</h2><small>Keep fires and fire calls inside your AOP. Tick the areas that are today's AOP.</small></div>${sw('mpOn', f.on, 'Fire AOP on')}</div>
         <div class="mp-sec"><b>Areas</b><div id="mpAreas">${areaRows(f.areas, a => `<label class="mp-aop" title="Part of the AOP"><input type="checkbox" data-k="on"${a.on ? ' checked' : ''}${can() ? '' : ' disabled'}>AOP</label>`)}</div></div>
@@ -170,10 +170,10 @@
           <label class="mp-chk"><input type="checkbox" id="mpHide"${f.hide ? ' checked' : ''}${can() ? '' : ' disabled'}><span>Take the call off the fire board<small>Firefighters only see calls inside the AOP</small></span></label>
           <label class="mp-chk"><input type="checkbox" id="mpStop"${f.stop ? ' checked' : ''}${can() ? '' : ' disabled'}><span>Put the fire out in game<small>Runs <code>${esc(f.command || ':stopfire')}</code>, which puts out every fire, so it waits while one burns inside the AOP</small></span></label>
           <div class="mp-seg" id="mpScopeF" role="group" aria-label="Which calls"><button type="button" data-v="fires" aria-pressed="${f.scope === 'fires'}"${can() ? '' : ' disabled'}>Fires and alarms</button><button type="button" data-v="all" aria-pressed="${f.scope === 'all'}"${can() ? '' : ' disabled'}>Every fire department call</button></div></div>
-        ${saveRow()}${recent(fireRecent, x => `${esc(x.what)}${x.where ? ' · ' + esc(x.where) : ''}<small${x.stop === 'refused' ? ' class="bad"' : ''}>${[x.hidden ? 'Taken off the fire board' : '', { sent: 'Put out in game', refused: 'ER:LC refused to put it out', kept: 'Left burning: a fire is burning inside the AOP', sending: 'Putting it out…' }[x.stop] || ''].filter(Boolean).join(' · ')}${x.msg ? ': ' + esc(x.msg) : ''}</small>`)}
+        ${saveRow()}${recent(fireRecent, x => `${esc(x.what)}${x.where ? ' · ' + esc(x.where) : ''}<small${x.stop === 'refused' ? ' class="bad"' : ''}>${[x.hidden ? 'Taken off the fire board' : '', { sent: 'Put out in game', refused: (ERAM ? 'ERA' : 'ER:LC') + ' refused to put it out', kept: 'Left burning: a fire is burning inside the AOP', sending: 'Putting it out…' }[x.stop] || ''].filter(Boolean).join(' · ')}${x.msg ? ': ' + esc(x.msg) : ''}</small>`)}
         ${can() ? '<div><button type="button" class="st-btn" id="mpFireOut">Put out every fire now</button></div>' : ''}`; }
     if (mode === 'cams') { const k = D.cams;
-      side.innerHTML = `<div class="mp-head"><div><h2>Plate cameras</h2><small>The Flock cameras in ER:LC, in the places the game has them. When a flagged car (stolen, a BOLO, its owner wanted, bad papers) drives past one, police and dispatch get an alert that says which camera saw it.</small></div>${sw('mpOn', k.on, 'Cameras on')}</div>
+      side.innerHTML = `<div class="mp-head"><div><h2>Plate cameras</h2><small>${ERAM ? 'ERA has no plate cameras on its map, so there are none here. The plate reader watches the whole map instead.' : 'The Flock cameras in ER:LC, in the places the game has them. When a flagged car (stolen, a BOLO, its owner wanted, bad papers) drives past one, police and dispatch get an alert that says which camera saw it.'}</small></div>${ERAM ? '' : sw('mpOn', k.on, 'Cameras on')}</div>
         ${camAlpr ? '' : '<p class="mp-note mp-warn">The plate reader is switched off in Settings, Features, so cameras won’t alert until it’s on.</p>'}
         <p class="mp-note">While cameras are on, the plate reader only watches at cameras instead of the whole map.</p>
         <div class="mp-sec"><b>How far each sees</b><div class="mp-seg" id="mpRange" role="group" aria-label="Range">${[['short', 'Short, 15 m'], ['normal', 'Normal, 25 m'], ['long', 'Long, 40 m']].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${k.range === v}"${can() ? '' : ' disabled'}>${t}</button>`).join('')}</div></div>
@@ -212,7 +212,7 @@
     catch (x) { if (b) b.disabled = false; say(x.message, 'err'); } };
 
   // ── data from the server; while something is unsaved, only the live parts (players, calls, recent activity) update ──
-  const off = j => { if (Array.isArray(j.off)) { img.setAttribute('x', -j.off[0]); img.setAttribute('y', -j.off[1]); } };
+  const off = j => { if (Array.isArray(j.off)) { img.setAttribute('x', OX - j.off[0]); img.setAttribute('y', OZ - j.off[1]); } };
   const takeBounds = j => { off(j); B.players = j.players || []; B.log = j.log || []; B.connected = j.connected !== false;
     if (!dirty.bounds) { D.bounds = j.bounds; B.teams = j.teams || []; B.depts = j.depts || {}; if (!B.cur || !D.bounds.presets.some(p => p.id === B.cur)) B.cur = D.bounds.active; if (B.scope !== ALL && !B.teams.includes(B.scope)) B.scope = ALL; } };
   const takeSafe = (j, force) => { off(j); safeLog = j.log || []; if (!dirty.safe || force) D.safe = { on: j.on, zones: (j.zones || []).map(z => ({ ...z, pts: z.pts.map(q => q.slice()) })), enter: j.enter, enterMsg: j.enterMsg, kill: j.kill }; };
@@ -234,7 +234,7 @@
     if (draft) return finish(); if (M().items().length >= M().max) return say('That’s the most areas there can be here.', 'err'); draft = []; sel = -1; drawSide(); draw(); });
   $('mpUndo').addEventListener('click', () => { if (draft) { draft.pop(); draw(); } });
   $('mpDel').addEventListener('click', () => { if (sel >= 0 && mode !== 'cams') removeArea(sel); });
-  $('mpIn').addEventListener('click', () => zoom(.7)); $('mpOut').addEventListener('click', () => zoom(1 / .7)); $('mpFit').addEventListener('click', () => { vb = [0, 0, SIZE, SIZE]; setVB(); draw(); });
+  $('mpIn').addEventListener('click', () => zoom(.7)); $('mpOut').addEventListener('click', () => zoom(1 / .7)); $('mpFit').addEventListener('click', () => { vb = [OX, OZ, SIZE, SIZE]; setVB(); draw(); });
   document.addEventListener('keydown', e => { if (!draft || !box.offsetParent || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
     if (e.key === 'Escape') { draft = null; hover = null; draw(); } else if (e.key === 'Enter') { e.preventDefault(); finish(); } else if (e.key === 'Backspace') { e.preventDefault(); draft.pop(); draw(); } });
   let down = null, space = false;

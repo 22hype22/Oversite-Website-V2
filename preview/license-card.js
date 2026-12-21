@@ -58,7 +58,7 @@
   const iss = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[2]}/${m[3]}/${m[1]}` : ''; };
   const own = u => /^\/[\w\/.?=-]+$/.test(u || '') ? u : '';   // a picture on this site only, like the seal
   const html = (d = {}) => { add(); const photo = /^\d+$/.test(String(d.rid || '')) ? `<img src="/rbx/bust/${esc(d.rid)}" alt="" onerror="this.remove()">` : '';
-    const col = /^#[0-9a-fA-F]{6}$/.test(d.color || '') ? d.color : '', ttl = d.title || 'Liberty County', seal = /^\/[\w\/.?=-]+$/.test(d.seal || '') ? `<span class="lc-seal own"><img src="${esc(d.seal)}" alt="" onerror="this.parentNode.className='lc-seal'"></span>` : '<span class="lc-seal"></span>';
+    const col = /^#[0-9a-fA-F]{6}$/.test(d.color || '') ? d.color : '', era = window.OVERSITE?.game === 'era', ttl = d.title || (era ? 'Redgum' : 'Liberty County'), seal = /^\/[\w\/.?=-]+$/.test(d.seal || '') ? `<span class="lc-seal own"><img src="${esc(d.seal)}" alt="" onerror="this.parentNode.className='lc-seal'"></span>` : era ? '<span class="lc-seal own"></span>' : '<span class="lc-seal"></span>';   // an ERA server's card is Redgum's, without Liberty County's seal
     // the front picture sits behind the text under a light wash, so the card's text stays readable on any picture; obsidian is a dark card, so it gives way to the picture
     const front = own(d.front), back = own(d.back), fin = ['gold', 'holo', 'obsidian'].includes(d.finish) && !(front && d.finish === 'obsidian') ? ' f-' + d.finish : '';
     const bg = front ? `background:linear-gradient(rgba(247,248,245,.42),rgba(247,248,245,.42)),url(${esc(front)}) center/cover no-repeat #EEF0EB;` : '';

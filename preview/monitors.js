@@ -4,7 +4,7 @@
 // Mapping: click to place corners, click the first corner (or Finish area) to close it, drag a corner to move it; drag the map to
 // move around, scroll to zoom.
 (() => { const OV = window.OVERSITE; if (!OV || !OV.api || (OV.features || {}).monitors === false) return;
-  const API = OV.api + '/monitors', SIZE = 5355, NS = 'http://www.w3.org/2000/svg', OK = '#46D07C', BAD = '#E24B4B';
+  const API = OV.api + '/monitors', ERAM = window.OVERSITE?.game === 'era', OX = ERAM ? -2650 : 0, OZ = ERAM ? -3324 : 0, SIZE = ERAM ? 5400 : 5355, NS = 'http://www.w3.org/2000/svg', OK = '#46D07C', BAD = '#E24B4B';
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const call = async (p, b) => { const r = await fetch(API + p, b ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify(b) } : { cache: 'no-store' });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Something went wrong (' + r.status + ')'); return j; };
@@ -41,17 +41,17 @@
     <div class="hint" id="monHint"></div></div></div>`;
   const $ = id => dlg.querySelector('#' + id), svg = $('monSvg'), side = $('monSide');
   const el = (tag, at = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; };
-  el('image', { href: '/liberty-county.jpg', width: SIZE, height: SIZE, preserveAspectRatio: 'none' }, svg);
+  el('image', { href: ERAM ? '/era-map.jpg' : '/liberty-county.jpg', width: SIZE, height: SIZE, preserveAspectRatio: 'none', x: OX, y: OZ }, svg);
   const gA = el('g', {}, svg), gD = el('g', {}, svg), gP = el('g', {}, svg);
-  let vb = [0, 0, SIZE, SIZE]; const setVB = () => { const w = Math.min(SIZE, vb[2]), cw = svg.clientWidth || 1, ch = svg.clientHeight || 1;   // never past the edge of the map:
-    const sx = w * (1 - Math.min(1, cw / ch)) / 2, sy = w * (1 - Math.min(1, ch / cw)) / 2, lim = (v, s) => Math.max(-s, Math.min(SIZE - w + s, v));   // (the box is cropped to the panel's shape)
-    vb = [lim(vb[0], sx), lim(vb[1], sy), w, w];
+  let vb = [OX, OZ, SIZE, SIZE]; const setVB = () => { const w = Math.min(SIZE, vb[2]), cw = svg.clientWidth || 1, ch = svg.clientHeight || 1;   // never past the edge of the map:
+    const sx = w * (1 - Math.min(1, cw / ch)) / 2, sy = w * (1 - Math.min(1, ch / cw)) / 2, lim = (v, s, o) => Math.max(o - s, Math.min(o + SIZE - w + s, v));   // (the box is cropped to the panel's shape)
+    vb = [lim(vb[0], sx, OX), lim(vb[1], sy, OZ), w, w];
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' ')); }; setVB();
   const px = () => vb[2] / (svg.clientWidth || 600);
   const toMap = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]; };
   const zoom = (f, at) => { const [cx, cy] = at || [vb[0] + vb[2] / 2, vb[1] + vb[3] / 2], w = Math.min(SIZE, Math.max(200, vb[2] * f));
     vb = [cx - (cx - vb[0]) * w / vb[2], cy - (cy - vb[1]) * w / vb[3], w, w]; setVB(); draw(); };
-  const fitTo = pts => { if (!pts.length) { vb = [0, 0, SIZE, SIZE]; setVB(); draw(); return; } const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
+  const fitTo = pts => { if (!pts.length) { vb = [OX, OZ, SIZE, SIZE]; setVB(); draw(); return; } const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
     const w = Math.max(500, Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) * 1.5, cx = (Math.max(...xs) + Math.min(...xs)) / 2, cz = (Math.max(...zs) + Math.min(...zs)) / 2;
     vb = [cx - w / 2, cz - w / 2, w, w]; setVB(); draw(); };
 

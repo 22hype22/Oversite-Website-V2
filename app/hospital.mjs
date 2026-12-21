@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS hospital_msgs (id INTEGER PRIMARY KEY, inbound_id INT
 CREATE INDEX IF NOT EXISTS hospital_msgs_i ON hospital_msgs (inbound_id, id);`);
 const q = sql => db.prepare(sql);
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f<>]/g, '').trim().slice(0, n);
-const SIZE = 5355, num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.2, +v || 0)) * 10) / 10;
+const SIZE = 5355, num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.7, +v || 0)) * 10) / 10;
 export const CONDITIONS = { stable: 'Stable', serious: 'Serious', critical: 'Critical', deceased: 'Deceased' }, CODES = { 1: 'Code 1: no lights', 2: 'Code 2: urgent', 3: 'Code 3: lights and sirens' };
 export const STATUS = { enroute: 'On the way', arrived: 'Arrived', handed: 'Handed over', cancelled: 'Cancelled' };
 

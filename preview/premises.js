@@ -4,7 +4,7 @@
 // place the note and its points. A note covers a circle around its pin or an area drawn by dragging around it on the map (a whole
 // town). When a 911 call comes in inside it, the units get an alert that opens it.
 (() => { const OV = window.OVERSITE; if (!OV || !OV.api || (OV.features || {}).premises === false) return;
-  const API = OV.api + '/premises', SIZE = 5355, G2M = 2000 / 5355, NS = 'http://www.w3.org/2000/svg';
+  const API = OV.api + '/premises', ERAM = window.OVERSITE?.game === 'era', OX = ERAM ? -2650 : 0, OZ = ERAM ? -3324 : 0, SIZE = ERAM ? 5400 : 5355, G2M = 2000 / 5355, NS = 'http://www.w3.org/2000/svg';
   const DC = { fd: '#E24B4B', pd: '#4C8DFF', all: '#B98CFF' }, DN = { fd: 'Fire', pd: 'Police', all: 'Everyone' };
   const PT = { exit: ['EX', '#46D07C'], entry: ['EN', '#46D07C'], hydrant: ['H', '#E24B4B'], fdc: ['FDC', '#E24B4B'], staging: ['P', '#4C8DFF'], knox: ['K', '#E9C24C'], shutoff: ['U', '#F2994A'], hazard: ['!', '#F2994A'], stairs: ['S', '#C9CDD3'], camera: ['C', '#C9CDD3'], note: ['N', '#C9CDD3'] };
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,15 +41,15 @@
     <div class="hint" id="preHint"></div></div></div>`;
   const $ = id => dlg.querySelector('#' + id), svg = $('preSvg'), side = $('preSide');
   const el = (tag, at = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; };
-  const img = el('image', { href: '/liberty-county.jpg', width: SIZE, height: SIZE, preserveAspectRatio: 'none' }, svg), gN = el('g', {}, svg), gP = el('g', {}, svg);
-  let vb = [0, 0, SIZE, SIZE];
+  const img = el('image', { href: ERAM ? '/era-map.jpg' : '/liberty-county.jpg', width: SIZE, height: SIZE, preserveAspectRatio: 'none', x: OX, y: OZ }, svg), gN = el('g', {}, svg), gP = el('g', {}, svg);
+  let vb = [OX, OZ, SIZE, SIZE];
   const setVB = () => { const w = Math.min(SIZE, vb[2]), cw = svg.clientWidth || 1, ch = svg.clientHeight || 1;   // never past the edge of the map (cropped to the panel's shape)
-    const sx = w * (1 - Math.min(1, cw / ch)) / 2, sy = w * (1 - Math.min(1, ch / cw)) / 2, lim = (v, s) => Math.max(-s, Math.min(SIZE - w + s, v));
-    vb = [lim(vb[0], sx), lim(vb[1], sy), w, w]; svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' ')); }; setVB();
+    const sx = w * (1 - Math.min(1, cw / ch)) / 2, sy = w * (1 - Math.min(1, ch / cw)) / 2, lim = (v, s, o) => Math.max(o - s, Math.min(o + SIZE - w + s, v));
+    vb = [lim(vb[0], sx, OX), lim(vb[1], sy, OZ), w, w]; svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' ')); }; setVB();
   const px = () => vb[2] / (svg.clientWidth || 600);
   const toMap = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]; };
   const zoom = (f, at) => { const [cx, cy] = at || [vb[0] + vb[2] / 2, vb[1] + vb[3] / 2], w = Math.min(SIZE, Math.max(160, vb[2] * f)); vb = [cx - (cx - vb[0]) * w / vb[2], cy - (cy - vb[1]) * w / vb[3], w, w]; setVB(); draw(); };
-  const fitTo = (x, z, w) => { if (x == null) vb = [0, 0, SIZE, SIZE]; else vb = [x - w / 2, z - w / 2, w, w]; setVB(); draw(); };
+  const fitTo = (x, z, w) => { if (x == null) vb = [OX, OZ, SIZE, SIZE]; else vb = [x - w / 2, z - w / 2, w, w]; setVB(); draw(); };
 
   // D: { notes, may, kinds, points, radii }. sel: the note shown. ed: the note being made or changed. placing: 'centre' | 'area' | a point type | null
   let D = null, sel = 0, ed = null, placing = null, filter = '', q = '', flash = null;
@@ -118,7 +118,7 @@
       ${deps.length > 1 ? `<div class="seg"><button type="button" class="bt" data-f="" aria-pressed="${!filter}">All</button>${deps.map(d => `<button type="button" class="bt" data-f="${d}" aria-pressed="${filter === d}">${DN[d]}</button>`).join('')}</div>` : ''}
       <div class="list" id="preList">${L.length ? L.map(row).join('') : `<p class="empty">${D.notes.length ? 'No note matches that.' : 'No location notes yet. Press New note, then click the map.'}</p>`}</div>`; };
   const editor = () => `<h3>${ed.id ? 'Change the note' : 'New location note'}</h3>
-    <label>Name<input id="preTitle" maxlength="60" placeholder="Liberty County Bank" value="${esc(ed.title)}"></label>
+    <label>Name<input id="preTitle" maxlength="60" placeholder="${ERAM ? 'Redgum Bank' : 'Liberty County Bank'}" value="${esc(ed.title)}"></label>
     <label>Address or postal<input id="preAddr" maxlength="80" placeholder="Postal 221, Main Street" value="${esc(ed.address)}"></label>
     <div class="two"><label>For<select id="preDept">${deptOpts(ed.dept)}</select></label><label>Type<select id="preKind">${Object.entries(D.kinds).map(([k, t]) => `<option value="${k}"${k === ed.kind ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
     <label>What to know<textarea id="preBody" maxlength="3000" placeholder="Two floors, vault at the back. Alarm panel by the front door. Sprinklers on both floors.">${esc(ed.body)}</textarea></label>
@@ -131,7 +131,7 @@
   const drawSide = () => { side.innerHTML = `<div class="wt-top"><h2>Location notes</h2><button type="button" class="wt-x" data-act="close" aria-label="Close">&times;</button></div>${ed ? editor() : overview()}`;
     if (flash) { const m = $('preMsg'); if (m) { m.textContent = flash.t; m.className = 'msg ' + flash.k; } } };
 
-  const take = j => { D = j; if (Array.isArray(j.off)) { img.setAttribute('x', -j.off[0]); img.setAttribute('y', -j.off[1]); } if (sel && !cur()) sel = 0; watchCalls(); };
+  const take = j => { D = j; if (Array.isArray(j.off)) { img.setAttribute('x', OX - j.off[0]); img.setAttribute('y', OZ - j.off[1]); } if (sel && !cur()) sel = 0; watchCalls(); };
   const load = async () => { try { take(await call('')); return true; } catch (x) { side.innerHTML = `<div class="wt-top"><h2>Location notes</h2><button type="button" class="wt-x" data-act="close" aria-label="Close">&times;</button></div><p class="sub">${esc(x.message)}</p>`; return false; } };
   window.ovPremises = async id => { ed = null; placing = null; flash = null; if (!dlg.open) dlg.showModal(); side.innerHTML = '<p class="sub">Loading…</p>'; if (!await load()) return;
     sel = id && D.notes.some(n => n.id === id) ? id : 0; drawSide(); const n = cur(); n ? fitNote(n) : fitTo(); };

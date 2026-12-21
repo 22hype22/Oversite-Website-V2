@@ -3,7 +3,7 @@
 // (a camera that caught one in the last ten minutes glows red). The cameras are the game's own, in fixed places (app/cameras.mjs);
 // admins can switch them off and pick how far they see, here or in Server Staff, Mapping. Drag the map to move around, scroll to zoom.
 (() => { const OV = window.OVERSITE; if (!OV || !OV.api || (OV.features || {}).alpr === false) return;
-  const API = OV.api + '/flock', METRES = { short: 15, normal: 25, long: 40 }, SIZE = 5355, NS = 'http://www.w3.org/2000/svg', CAM = '#B98CFF', HOT = '#E24B4B';
+  const API = OV.api + '/flock', METRES = { short: 15, normal: 25, long: 40 }, ERAM = window.OVERSITE?.game === 'era', OX = ERAM ? -2650 : 0, OZ = ERAM ? -3324 : 0, SIZE = ERAM ? 5400 : 5355, NS = 'http://www.w3.org/2000/svg', CAM = '#B98CFF', HOT = '#E24B4B';
   const ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.4 4.9 21.9 9.95Q22.9 10.5 22 11.15L19.2 12.75Q18.9 12.9 18.6 12.8L5.6 8.4Q4.5 8 4.75 6.95L5.15 5.7Q5.5 4.65 6.4 4.9Z"/><path d="M5.2 8.95 19.85 13.3 19.05 15.25Q18.6 16 17.9 15.75L5.75 11.6Q4.5 11.1 4.75 10.2Z"/><path d="M20.55 12.05 22.6 12.4Q23 12.55 22.85 12.95L21.5 16.1Q21.35 16.35 21.05 16.25L20.1 15.95Q19.6 15.7 19.75 15.2Z"/><path d="M9.95 13.05 11.5 13.45 10.35 15.6 8.85 15.1Z"/><circle cx="9.25" cy="16.25" r="1.35"/><rect x="2.6" y="15.75" width="5.9" height="1.1"/><rect x="1" y="12.9" width="1.95" height="6.3" rx=".5"/></svg>';
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const call = async (p, b) => { const r = await fetch(API + p, b ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify(b) } : { cache: 'no-store' });
@@ -39,16 +39,16 @@
     <div class="hint" id="flkHint"></div></div></div>`;
   const $ = id => dlg.querySelector('#' + id), svg = $('flkSvg'), side = $('flkSide');
   const el = (tag, at = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; };
-  const img = el('image', { href: '/liberty-county.jpg', width: SIZE, height: SIZE, preserveAspectRatio: 'none' }, svg), gC = el('g', {}, svg);
-  let vb = [0, 0, SIZE, SIZE]; const setVB = () => { const w = Math.min(SIZE, vb[2]), cw = svg.clientWidth || 1, ch = svg.clientHeight || 1;   // never past the edge of the map:
-    const sx = w * (1 - Math.min(1, cw / ch)) / 2, sy = w * (1 - Math.min(1, ch / cw)) / 2, lim = (v, s) => Math.max(-s, Math.min(SIZE - w + s, v));   // (the box is cropped to the panel's shape)
-    vb = [lim(vb[0], sx), lim(vb[1], sy), w, w];
+  const img = el('image', { href: ERAM ? '/era-map.jpg' : '/liberty-county.jpg', width: SIZE, height: SIZE, preserveAspectRatio: 'none', x: OX, y: OZ }, svg), gC = el('g', {}, svg);
+  let vb = [OX, OZ, SIZE, SIZE]; const setVB = () => { const w = Math.min(SIZE, vb[2]), cw = svg.clientWidth || 1, ch = svg.clientHeight || 1;   // never past the edge of the map:
+    const sx = w * (1 - Math.min(1, cw / ch)) / 2, sy = w * (1 - Math.min(1, ch / cw)) / 2, lim = (v, s, o) => Math.max(o - s, Math.min(o + SIZE - w + s, v));   // (the box is cropped to the panel's shape)
+    vb = [lim(vb[0], sx, OX), lim(vb[1], sy, OZ), w, w];
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' ')); }; setVB();
   const px = () => vb[2] / (svg.clientWidth || 600);
   const toMap = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]; };
   const zoom = (f, at) => { const [cx, cy] = at || [vb[0] + vb[2] / 2, vb[1] + vb[3] / 2], w = Math.min(SIZE, Math.max(200, vb[2] * f));
     vb = [cx - (cx - vb[0]) * w / vb[2], cy - (cy - vb[1]) * w / vb[3], w, w]; setVB(); draw(); };
-  const fitTo = pts => { if (!pts.length) { vb = [0, 0, SIZE, SIZE]; setVB(); draw(); return; } const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
+  const fitTo = pts => { if (!pts.length) { vb = [OX, OZ, SIZE, SIZE]; setVB(); draw(); return; } const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
     const w = Math.max(700, Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) * 1.4, cx = (Math.max(...xs) + Math.min(...xs)) / 2, cz = (Math.max(...zs) + Math.min(...zs)) / 2;
     vb = [cx - w / 2, cz - w / 2, w, w]; setVB(); draw(); };
 
@@ -83,9 +83,9 @@
   const camRow = k => { const h = lastHit(k.id); return `<div class="it${k.id === sel ? ' sel' : ''}" data-cam="${esc(k.id)}"><i class="${hot(k.id) ? 'hot' : ''}"></i><div><b>${esc(k.name)}</b><small>${h ? 'Caught ' + esc(h.plate) + ' at ' + hhmm(h.at) : 'Nothing caught lately'}</small></div>${hot(k.id) ? '<span class="tag bad">Hit</span>' : '<span></span>'}</div>`; };
   const hits = () => { const L = (D.log || []).filter(h => !sel || h.cam === sel); return L.length ? `<div class="log">${L.map(h => `<div><time>${when(h.at)}</time><span><b>${esc(h.plate)}</b>${h.vehicle ? ' · ' + esc(h.vehicle) : ''}<small>${esc(h.camera)} · ${esc(h.reasons)}${h.owner ? ' · ' + esc(h.owner) : ''}</small></span></div>`).join('')}</div>`
     : `<p class="empty">${sel ? 'This camera hasn’t caught a flagged car lately.' : 'No flagged cars caught lately.'}</p>`; };
-  const view = () => `<p class="sub">The Flock cameras in ER:LC, where the game has them. When a stolen car, a car matching a BOLO, one whose owner has a warrant or one with bad papers drives past, police and dispatch get an alert that names the camera.</p>
-    ${D.on ? '' : `<p class="warn">Cameras are switched off. ${D.edit ? 'Press Camera settings to switch them on.' : 'An admin can switch them on here or in Server Staff, Mapping.'}</p>`}
-    ${D.edit ? '<div class="acts"><button type="button" class="bt" data-act="edit">Camera settings</button><span class="msg" id="flkMsg" role="status"></span></div>' : ''}
+  const view = () => `<p class="sub">${D.none ? 'ERA has no plate cameras on its map, so there are none to show here. The plate reader watches the whole map instead: a stolen car, a car matching a BOLO, one whose owner has a warrant or one with bad papers still alerts police and dispatch.' : 'The Flock cameras in ER:LC, where the game has them. When a stolen car, a car matching a BOLO, one whose owner has a warrant or one with bad papers drives past, police and dispatch get an alert that names the camera.'}</p>
+    ${D.on || D.none ? '' : `<p class="warn">Cameras are switched off. ${D.edit ? 'Press Camera settings to switch them on.' : 'An admin can switch them on here or in Server Staff, Mapping.'}</p>`}
+    ${D.edit && !D.none ? '<div class="acts"><button type="button" class="bt" data-act="edit">Camera settings</button><span class="msg" id="flkMsg" role="status"></span></div>' : ''}
     <h3>Cameras${D.list.length ? ' · ' + D.list.length : ''}</h3><div class="list">${D.list.length ? D.list.map(camRow).join('') : '<p class="empty">No cameras yet.</p>'}</div>
     <h3>${sel ? 'Caught by ' + esc(D.list.find(k => k.id === sel)?.name || 'this camera') : 'Lately'}</h3>${hits()}${sel ? '<div><button type="button" class="bt" data-act="all">Show every camera</button></div>' : ''}`;
   const editor = () => `<label class="sw"><input type="checkbox" id="flkOn"${ed.on ? ' checked' : ''}>Cameras on<small style="color:#9A9EA6">While they’re on, the plate reader only alerts at cameras</small></label>
@@ -95,7 +95,7 @@
     if (flash) { const m = $('flkMsg'); if (m) { m.textContent = flash.t; m.className = 'msg ' + flash.k; } } };
 
   // ── loading, and keeping hits fresh while it's open ──
-  const load = async () => { try { D = await call(''); if (Array.isArray(D.off)) { img.setAttribute('x', -D.off[0]); img.setAttribute('y', -D.off[1]); } if (sel && !cams().some(k => k.id === sel)) sel = ''; return true; }
+  const load = async () => { try { D = await call(''); if (Array.isArray(D.off)) { img.setAttribute('x', OX - D.off[0]); img.setAttribute('y', OZ - D.off[1]); } if (sel && !cams().some(k => k.id === sel)) sel = ''; return true; }
     catch (x) { side.innerHTML = `<div class="wt-top"><h2>Flock cameras</h2><button type="button" class="wt-x" data-act="close" aria-label="Close">&times;</button></div><p class="sub">${esc(x.message)}</p>`; return false; } };
   const tick = async () => { if (!dlg.open) return; if (!ed && !drag && await load()) { drawSide(); draw(); } timer = setTimeout(tick, 10000); };
   window.ovFlock = async () => { ed = null; flash = null; sel = ''; if (!dlg.open) dlg.showModal(); side.innerHTML = '<p class="sub">Loading…</p>'; if (!await load()) return;

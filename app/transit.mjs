@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS transit_reports (id INTEGER PRIMARY KEY, community_id
 CREATE INDEX IF NOT EXISTS transit_reports_c ON transit_reports (community_id, id);`);
 const q = sql => db.prepare(sql);
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f<>]/g, '').trim().slice(0, n);
-const SIZE = 5355, num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.2, +v || 0)) * 10) / 10;
+const SIZE = 5355, num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.7, +v || 0)) * 10) / 10;
 export const KINDS = { incident: 'Incident', crash: 'Crash', lost: 'Lost property', complaint: 'Passenger complaint', other: 'Other' };
 export const STATUSES = ['in service', 'out of service', 'on break', 'emergency'];
 export const MAX_ROUTES = 20, MAX_PATH = 400, MAX_STOPS = 40, OFF = { strict: 50, normal: 100, loose: 200 };
