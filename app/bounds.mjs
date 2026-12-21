@@ -14,7 +14,7 @@ export const of = c => { const b = communities.byId(c.id)?.settings.bounds || {}
   return { on: !!b.on, grace: GRACE.includes(+b.grace) ? +b.grace : 60, exemptStaff: b.exemptStaff !== false, active: presets.some(p => p.id === b.active) ? b.active : presets[0].id, presets }; };
 
 // everything the editor sends is checked and trimmed here: names, team keys, point counts, coordinates inside the map
-const num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.2, +v || 0)) * 10) / 10;
+const num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.7, +v || 0)) * 10) / 10;
 const cleanZones = z => { const out = {}; if (!z || typeof z !== 'object') return out;
   for (const [k, polys] of Object.entries(z).slice(0, 40)) { const key = k === ALL ? ALL : String(k).trim().slice(0, 40); if (!key || !Array.isArray(polys)) continue;
     const list = polys.slice(0, MAX_ZONES).filter(Array.isArray).map(p => p.slice(0, MAX_POINTS).filter(q => Array.isArray(q) && q.length >= 2).map(q => [num(q[0]), num(q[1])])).filter(p => p.length >= 3);

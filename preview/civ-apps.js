@@ -87,7 +87,7 @@
   listBadge(); setInterval(() => { if (!document.hidden) listBadge(); }, 20000);
 
   // ── Maps ──
-  const SIZE = 5355, NS = 'http://www.w3.org/2000/svg';
+  const ERAM = window.OVERSITE?.game === 'era', OX = ERAM ? -2650 : 0, OZ = ERAM ? -3324 : 0, SIZE = ERAM ? 5400 : 5355, NS = 'http://www.w3.org/2000/svg';
   let G = null;
   const maps = addApp({ id: 'maps', name: 'Maps', color: 'linear-gradient(180deg,#7FE0A0,#35B46B)',
     icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/></svg>',
@@ -98,8 +98,8 @@
       <div class="ap-mbtns"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="me" aria-label="Show where I am"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2 2 7.5Z"/></svg></button></div>
       <div class="ap-card" id="apCard">Finding you…</div></div></div>`;
     const svg = sec.querySelector('#apSvg'), el = (tag, at, p) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (p) p.appendChild(e); return e; };
-    el('image', { href: '/liberty-county.jpg', width: SIZE, height: SIZE, preserveAspectRatio: 'none' }, svg); const g = el('g', {}, svg);
-    G = { svg, g, el, vb: [SIZE * .3, SIZE * .45, 1800, 1800], me: null, pin: null, follow: true, timer: 0, postals: null };
+    el('image', { href: ERAM ? '/era-map.jpg' : '/liberty-county.jpg', width: SIZE, height: SIZE, preserveAspectRatio: 'none', x: OX, y: OZ }, svg); const g = el('g', {}, svg);
+    G = { svg, g, el, vb: [OX + SIZE * .3, OZ + SIZE * .45, 1800, 1800], me: null, pin: null, follow: true, timer: 0, postals: null };
     const setVB = () => svg.setAttribute('viewBox', G.vb.map(v => v.toFixed(1)).join(' ')); G.setVB = setVB; setVB();
     const px = () => G.vb[2] / (svg.clientWidth || 360), toMap = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
     G.zoom = (f, at) => { const [cx, cy] = at || [G.vb[0] + G.vb[2] / 2, G.vb[1] + G.vb[3] / 2], w = Math.min(SIZE * 1.1, Math.max(250, G.vb[2] * f)); G.vb = [cx - (cx - G.vb[0]) * w / G.vb[2], cy - (cy - G.vb[1]) * w / G.vb[3], w, w]; setVB(); drawDots(); };

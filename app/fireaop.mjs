@@ -7,7 +7,7 @@ import { communities } from './db.mjs';
 
 export const MAX_AREAS = 12, MAX_POINTS = 200, STOP = ':stopfire';
 const SIZE = 5355, id = () => Math.random().toString(36).slice(2, 9);
-const num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.2, +v || 0)) * 10) / 10;
+const num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.7, +v || 0)) * 10) / 10;
 export const of = c => { const f = (communities.byId(c.id) || c).settings.fireaop || {};
   return { on: !!f.on, hide: f.hide !== false, stop: f.stop !== false, scope: f.scope === 'all' ? 'all' : 'fires', areas: Array.isArray(f.areas) ? f.areas : [] }; };
 

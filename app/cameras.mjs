@@ -4,6 +4,7 @@
 // doesn't say where a car is, so a car is where its owner is (the same as the plate reader). Checked on every live reading, so a
 // car driving past isn't missed. Settings: c.settings.cameras = { on, range: 'short' | 'normal' | 'long' } (on unless switched off)
 import { communities } from './db.mjs';
+import { gameOf } from './game.mjs';
 import { flagReasons, postalNear, G2M, PLATE } from './police.mjs';
 
 export const MAX = 60, RANGES = { short: 35, normal: 55, long: 90 };   // ER:LC map pixels (about 0.45 m each): roughly 15, 25 and 40 metres
@@ -61,6 +62,7 @@ export const FIXED = SPOTS.map(([x, z], i) => { const p = /(\d+)$/.exec(postalNe
 // they're placed on the map picture; a server whose map is calibrated (off: how far the picture sits from ER:LC's positions) gets
 // them moved by the same amount, so they stand where the game has them
 export const of = (c, off = [0, 0]) => { const s = (communities.byId(c.id) || c).settings.cameras || {};
+  if (gameOf(communities.byId(c.id) || c) === 'era') return { on: false, range: 'normal', list: [], fixed: true, none: true };   // these are Liberty County's cameras: an ERA server has none, so its plate reader watches the whole map
   return { on: s.on !== false, range: RANGES[s.range] ? s.range : 'normal', list: off[0] || off[1] ? FIXED.map(k => ({ ...k, x: k.x - off[0], z: k.z - off[1] })) : FIXED, fixed: true }; };
 export const active = c => of(c).on;
 // only whether they're on and how far they see can change; the cameras themselves are the game's

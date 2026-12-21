@@ -18,7 +18,7 @@ export const KINDS = { preplan: 'Pre-incident plan', premise: 'Premise note', ha
 export const POINTS = { exit: 'Exit', entry: 'Entry', hydrant: 'Hydrant', fdc: 'Fire dept. connection', staging: 'Staging / parking', knox: 'Key box', shutoff: 'Utility shutoff', hazard: 'Hazard', stairs: 'Stairs', camera: 'Camera', note: 'Note' };
 export const RADII = { small: 40, medium: 80, large: 150 };
 export const MAX = 200, MAX_POINTS = 40, MAX_AREA = 120;
-const SIZE = 5355, num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.2, +v || 0)) * 10) / 10;
+const SIZE = 5355, num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.7, +v || 0)) * 10) / 10;
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f<>]/g, '').trim().slice(0, n);
 const row = r => ({ id: r.id, dept: r.dept, kind: r.kind, title: r.title, address: r.address || '', x: r.x, z: r.z, radius: r.radius, area: r.area ? JSON.parse(r.area) : null, body: r.body || '', points: JSON.parse(r.points || '[]'),
   by: r.by_name || '', created: r.created, updated: r.updated, updated_by: r.updated_by || '' });

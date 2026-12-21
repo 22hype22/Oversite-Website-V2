@@ -8,7 +8,7 @@ import { commandAs } from './staff.mjs';
 
 export const MAX_ZONES = 16, MAX_POINTS = 200, KILL = ['warn', 'load', 'kick'];
 const SIZE = 5355, id = () => Math.random().toString(36).slice(2, 9);
-const num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.2, +v || 0)) * 10) / 10;
+const num = v => Math.round(Math.min(SIZE * 1.2, Math.max(-SIZE * 0.7, +v || 0)) * 10) / 10;
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 export const of = c => { const s = (communities.byId(c.id) || c).settings.safezones || {};
   return { on: !!s.on, zones: Array.isArray(s.zones) ? s.zones : [], enter: s.enter !== false, enterMsg: s.enterMsg || 'You are in a safe zone. No crime here.', kill: KILL.includes(s.kill) ? s.kill : 'warn' }; };
