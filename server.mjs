@@ -895,6 +895,20 @@ const botApi = async (req, res, rest) => { const M = req.method, key = String(re
     let st; if (!was.unit || N(was.unit) === N(unit)) st = { unit, dept: dept || was.dept || '', stage, more: (was.more || []).filter(m => N(m.name) !== N(unit)), at: Date.now() };
     else st = { ...was, more: [...(was.more || []).filter(m => N(m.name) !== N(unit)), { name: unit, dept }].slice(0, 8), at: Date.now() };
     saveCallState(c, k, st, by); return ok({ ok: true, key: k, unit, stage: ['assigned', 'en route', 'on scene'][stage] }); }
+  // a unit that tells dispatch it is on duty (or off) starts (or ends) its MDT duty shift: the person by Discord or Roblox, the
+  // department the one sent, or the one their team in game is on
+  if ((rest === 'duty/start' || rest === 'duty/end') && M === 'POST') { if (need('units')) return; const u = person({ discord_id: J.discord_id }) || person({ roblox_id: J.roblox_id, roblox_name: J.roblox_name }), role = u && members.role(c.id, u.id);
+    if (!u || !role) return bad('Nobody on this server\'s CAD matches that person. They need to have joined the CAD with that Discord or Roblox account.');
+    const was = duty.open(c, u), view = s => s && { id: s.id, department: s.dept, department_name: duty.deptName(c, s.dept), started: s.started, ended: s.ended ?? null };
+    if (rest === 'duty/end') { if (!was) return ok({ ok: true, already: true, shift: null }); const r = duty.end(c, u); return r.error ? bad(r.error) : ok({ ok: true, shift: view(r.shift) }); }
+    if (was) return ok({ ok: true, already: true, shift: view(was) });
+    let dept = duty.DEPTS.includes(J.department) ? J.department : '';
+    if (!dept) { let v = null; try { v = await liveView(c); } catch (e) {} const N = x => String(x || '').toLowerCase(), rn = N(u.roblox_name), rid = String(u.roblox_id || '');
+      const p = (v?.players || []).find(p => { const [n, id] = String(p.Player || '').split(':'); return (rid && id === rid) || (rn && N(n) === rn); }); dept = (p && divisions.teams(c)[p.Team]) || ''; }
+    if (!duty.DEPTS.includes(dept)) return bad('They are not on a department team in game, so there is no department to start a shift with.');
+    if (!features.on(c, 'dept_' + dept)) return bad('That department is switched off.');
+    const no = await lockedOutAll(c, u, role, dept); if (no) return bad(no);
+    const r = duty.start(c, u, dept); return r.error ? bad(r.error) : ok({ ok: true, shift: view(r.shift) }); }
   if (rest === 'units/status' && M === 'POST') { if (need('units') || off('unitstatus')) return; const r = setUnitStatus(c, await boardUnit(c, J.unit, J.roblox_name), String(J.status || ''), by); return r.error ? bad(r.error + ` Codes: ${police.STATUS_CODES.join(', ')}.`) : ok(r); }
   if (rest === 'records' && M === 'POST') { if (need('records') || off('dept_pd')) return; const k = features.RECORD[String(J.kind || '')]; if (k && off(k)) return;
     const unknown = (Array.isArray(J.charges) ? J.charges : []).find(x => !(x && typeof x === 'object' && x.custom) && !police.chargeFor(x, police.penalOf(c))); if (unknown) return bad(`Unknown charge: ${JSON.stringify(unknown).slice(0, 60)}. Use a code like "T-101" from GET penal, or { "custom": "…", "fine": 0, "jail": 0 } for one that isn't listed.`);

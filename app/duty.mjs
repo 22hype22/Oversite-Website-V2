@@ -42,6 +42,9 @@ export const start = (c, user, dept) => { if (!DEPTS.includes(dept)) return { er
   const id = q('INSERT INTO duty_shifts (community_id, user_id, dept, started, updated) VALUES (?, ?, ?, ?, ?)').run(c.id, user.id, dept, now, now).lastInsertRowid;
   const s = get(c, id); note(c, s, 'start', null, s, user); return { ok: true, shift: s }; };
 
+/** their shift running now, or nothing */
+export const open = (c, user) => { settle(c); return openOf(c.id, user.id) || null; };
+
 export const end = (c, user) => { settle(c); const o = openOf(c.id, user.id); if (!o) return { error: 'You’re not on shift.' };
   const now = Date.now(); q('UPDATE duty_shifts SET ended = ?, updated = ? WHERE id = ?').run(now, now, o.id); const s = get(c, o.id); note(c, s, 'end', o, s, user); return { ok: true, shift: s }; };
 
