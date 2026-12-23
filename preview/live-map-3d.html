@@ -2847,9 +2847,22 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const sentSt = {};
   const syncStatus = () => { const u = myUnitStrict(), api = window.OVERSITE?.api; if (!u || !api) return; const st = unitStatus[u.name]; if (!st || sentSt[u.name] === st) return; sentSt[u.name] = st;
     fetch(api + '/status', { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify({ unit: u.name, st }) }).catch(() => { delete sentSt[u.name]; }); };
-  const takeStatus = (unit, st) => { sentSt[unit] = st; unitStatus[unit] = st; const u = myUnitStrict(); if (u && u.name === unit) myStatus = st; };
+  // A bot (dispatch on the radio) knows a unit by its callsign or its player, not by the name the board gives it
+  // ("LE 2L-14"): its status is put on the unit it means, now or as soon as that unit is on the board
+  const NK = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''), heard = {};
+  const boardName = k => { const L = UN(); if (L.some(u => u.name === k)) return k; const n = NK(k); if (!n) return null;
+    const u = L.find(u => NK(String(u.name).split(' ').slice(1).join(' ')) === n) || L.find(u => (u.crew || []).some(c => NK(c) === n)); return u ? u.name : null; };
+  const putStatus = (unit, st) => { unitStatus[unit] = st; const u = myUnitStrict(); if (u && u.name === unit) myStatus = st; else sentSt[unit] = st; };   // your own goes back to the server under the board's name
+  const takeStatus = (unit, st, all) => { const name = boardName(unit);
+    if (name === unit) { delete heard[unit]; sentSt[unit] = st; unitStatus[unit] = st; const u = myUnitStrict(); if (u && u.name === unit) myStatus = st; return; }
+    if (name === null) { heard[unit] = { st, old: !!all }; return; }
+    delete heard[unit]; if (all && all[name]) return;   // on connect, the status kept under the board's own name is the newer one
+    putStatus(name, st); };
+  addEventListener('units', () => { let ch = false; for (const [k, h] of Object.entries(heard)) { const name = boardName(k); if (name === null) continue; delete heard[k];
+    if (name === k) { sentSt[k] = h.st; unitStatus[k] = h.st; ch = true; } else if (!(h.old && unitStatus[name])) { putStatus(name, h.st); ch = true; } }
+    if (ch) dispatchEvent(new CustomEvent('calls')); });
   addEventListener('ov:unitstatus', e => { const d = e.detail || {}; if (!d.unit) return; takeStatus(d.unit, d.st); dispatchEvent(new CustomEvent('calls')); });
-  addEventListener('ov:unitstatuses', e => { for (const [k, v] of Object.entries(e.detail || {})) takeStatus(k, v); dispatchEvent(new CustomEvent('calls')); });
+  addEventListener('ov:unitstatuses', e => { const all = e.detail || {}; for (const [k, v] of Object.entries(all)) takeStatus(k, v, all); dispatchEvent(new CustomEvent('calls')); });
   window.mdtMe = myUnitStrict;
   window.mdtSetStatus = st => { myStatus = st; const u = me(); if (u) unitStatus[u.name] = st; logIt(`Status ${st}`); renderUnit(); renderApp(); };
   const LOG = []; const logTime = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
