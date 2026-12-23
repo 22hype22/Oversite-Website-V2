@@ -33,6 +33,7 @@ import * as fines from './app/fines.mjs';
 import * as markers from './app/markers.mjs';
 import * as joincheck from './app/joincheck.mjs';
 import * as callhist from './app/callhist.mjs';
+import * as calllink from './app/calllink.mjs';
 import * as vision from './app/vision.mjs';
 import * as transit from './app/transit.mjs';
 import * as hospital from './app/hospital.mjs';
@@ -117,8 +118,24 @@ const callStates = (c, s = c.settings) => (s.callstate && typeof s.callstate ===
 const saveCallState = (c, k, st, by) => { const s = communities.byId(c.id).settings, now = Date.now(); s.callstate = Object.fromEntries(Object.entries(callStates(c, s)).filter(([, v]) => now - (v.at || 0) < 12 * 3600000).slice(-300)); s.callstate[k] = st; try { callhist.state(c.id, k, st); } catch (e) {}
   communities.saveSettings(c.id, s); c.settings.callstate = s.callstate; feedFor(c).bcast('callstate', JSON.stringify({ key: k, ...st }));
   bots.emit(c, 'call.updated', { key: k, unit: st.unit, department: st.dept, stage: ['assigned', 'en route', 'on scene'][st.stage], more: st.more, by }); };
+// how the board handles calls: link ones that are the same incident, and how long a call nobody was sent to stays
+// (60 minutes is the board as it always was: the game and the Civilian tab drop their own calls)
+const callOpts = (c, s = c.settings) => { const o = s.callopts && typeof s.callopts === 'object' ? s.callopts : {};
+  return { link: o.link !== false, link_sec: [30, 60, 120, 300].includes(o.link_sec) ? o.link_sec : 60, clear_min: [5, 10, 15, 30, 60].includes(o.clear_min) ? o.clear_min : 60 }; };
 // a priority a dispatcher gave a call by hand (key -> { pri, by, at }); it wins over the one the call came with
 const callPris = (c, s = c.settings) => (s.callpri && typeof s.callpri === 'object' ? s.callpri : {});
+// calls that are one incident, folded into the first (app/calllink.mjs). The same answer is asked for several times
+// a second (the stream, the bots, call history), so the last one is kept
+const linkCalls = (f, cc, body) => { const o = callOpts(cc); if (!o.link) { f.callLinks = {}; return body; }
+  const cl = clearedCalls(cc), ks = Object.keys(cl), sig = `${o.link_sec}:${ks.length}:${ks[ks.length - 1] || ''}`;
+  if (f.linkIn === body && f.linkSig === sig) return f.linkOut;
+  const r = calllink.fold(body, { sec: o.link_sec, cleared: cl, keyOf: callKey }); f.linkIn = body; f.linkSig = sig; f.linkOut = r.body; f.callLinks = r.links; return r.body; };
+// a call nobody was sent to comes off the board by itself after the time the server chose
+const autoClear = (c, body) => { const min = callOpts(c).clear_min; if (min >= 60) return; let j; try { j = JSON.parse(body); } catch (e) { return; }
+  const cl = clearedCalls(c), st = callStates(c), cut = Date.now() / 1000 - min * 60;
+  for (const k of Array.isArray(j.EmergencyCalls) ? j.EmergencyCalls : []) { const key = callKey(k), at = +(k.LinkedLast || k.StartedAt) || 0;
+    if (!at || at > cut || cl[key] || st[key]?.unit || /\bPANIC\b/.test(k.Description || '')) continue;
+    clearCall(communities.byId(c.id) || c, key, 'Auto clear'); } };
 const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () => communities.key(c.id), () => isSiteAdmin(users.byId(communities.byId(c.id)?.owner_id))); feeds.set(c.id, f);
   f.onSnap = body => { const cc = communities.byId(c.id) || c, read = police.observe(c.id, body, cc.settings.teams) || [];
     // the plate reader's hits go to every CAD and to automations; automations also watch for players joining and new calls.
@@ -127,6 +144,7 @@ const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () 
     if (features.on(cc, 'alpr')) for (const h of hits) { f.bcast('alpr', JSON.stringify(h)); if (features.on(cc, 'automations')) automations.fire(cc, 'alpr', h); bots.emit(cc, 'alpr', h); }
     try { bots.observe(cc, f.withExtra(body), callKey); } catch (e) {}
     try { callhist.observe(c.id, f.withExtra(body)); } catch (e) { console.log('callhist observe:', e.message); }   // every call, kept for Call history
+    try { autoClear(cc, f.withExtra(body)); } catch (e) { console.log('auto clear:', e.message); }
     monitorRead(cc, body);
     if (premium.isPremium(cc) && features.on(cc, 'staff')) try { fireaop.observe(cc, body, fireHands); } catch (e) {}
     if (features.on(cc, 'transit')) try { transit.observe(cc, communities.key(c.id), body); } catch (e) { console.log('transit observe:', e.message); }
@@ -136,7 +154,7 @@ const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () 
   f.wantKills = () => { const cc = communities.byId(c.id) || c; return safezones.wantsKills(cc) || rdm.wantsKills(cc); };   // safe zones and RDM watch need the kill log
   f.wantHelpLogs = () => helpspam.wantsLogs(communities.byId(c.id) || c);
   f.synth = () => { const cc = communities.byId(c.id) || c; return aiView(cc) && !communities.key(c.id) ? vision.snapshotBody(cc) : null; };   // a public server: the picture from players' screens (app/vision.mjs)   // help spam limits need the mod calls and command log
-  f.withExtra = body => { const cc = communities.byId(c.id) || c, b = civ.withCalls(c.id, body, clearedCalls(cc)); return communities.key(c.id) && aiView(cc) ? vision.merge(cc, b) : b; };   // + players only screen shares have seen                                                                   // 911 calls made from the Civilian tab                                                          // plates, owners and players for the PD lookups
+  f.withExtra = body => { const cc = communities.byId(c.id) || c, b = linkCalls(f, cc, civ.withCalls(c.id, body, clearedCalls(cc))); return communities.key(c.id) && aiView(cc) ? vision.merge(cc, b) : b; };   // + players only screen shares have seen                                                                   // 911 calls made from the Civilian tab                                                          // plates, owners and players for the PD lookups
   f.onStream = res => { res.write(`event: unitstatuses\ndata: ${JSON.stringify(police.statuses(c.id))}\n\n`); res.write(`event: callnotes\ndata: ${JSON.stringify(callhist.openNotes(c.id))}\n\n`); res.write(`event: callstates\ndata: ${JSON.stringify(callStates(communities.byId(c.id) || c))}\n\n`); res.write(`event: callpris\ndata: ${JSON.stringify(callPris(communities.byId(c.id) || c))}\n\n`); }; } return f; };   // everyone's 10-code on connect
 const calOf = c => ({ auto: {}, manual: c.settings.cal || [] });
 // which side someone is playing right now, from the server's latest ER:LC snapshot: 'pd' | 'fd' | 'dot' | 'civ', null when they
@@ -416,6 +434,9 @@ const communityApi = async (req, res, slug, rest) => {
     if (!user.roblox_id) return json(res, { error: 'Link your Roblox account first.' }, 403); return voice.join(req, res, c, user, f); }
   if (rest === 'voice/signal' && M === 'POST') { const j = await jsonBody(req), r = voice.signal(c, user, j.to, j.data); return json(res, r, r.error ? 400 : 200); }
   if (rest === 'voice/mute' && M === 'POST') return json(res, voice.setMuted(c, user, (await jsonBody(req)).muted));
+  if (rest === 'calls/settings' && M === 'POST') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change this.' }, 403);
+    const j = await jsonBody(req), s = communities.byId(c.id).settings; s.callopts = callOpts(c, { callopts: { link: j.link !== false, link_sec: +j.link_sec, clear_min: +j.clear_min } });
+    communities.saveSettings(c.id, s); console.log(`calls: ${c.slug} settings by ${user.roblox_name || user.name}`); return json(res, { ok: true }); }
   if (rest === 'voice/settings' && M === 'POST') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change this.' }, 403);
     const j = await jsonBody(req), s = communities.byId(c.id).settings; s.voice = { on: !!j.on, range: ['short', 'normal', 'long'].includes(j.range) ? j.range : 'normal', muffle: j.muffle !== false };
     communities.saveSettings(c.id, s); return json(res, { ok: true }); }
@@ -1423,6 +1444,7 @@ const unitsView = (c, s) => { const teams = c.settings.teams || {}, D = c.settin
 // clearing a call off the board for everyone, and a unit's 10-code: from the CAD and from bots
 const clearCall = (c, k, by) => { if (!/^[\w .:@#-]{1,120}$/.test(k)) return { error: 'Bad call.' };
     const s = communities.byId(c.id).settings, now = Date.now(); s.cleared = Object.fromEntries(Object.entries(clearedCalls(c, s)).filter(([, t]) => now - t < 12 * 3600000).slice(-300)); s.cleared[k] = now;
+    for (const d of feeds.get(c.id)?.callLinks?.[k] || []) { s.cleared[d] = now; if (s.callstate) delete s.callstate[d]; }   // the calls linked into it go with it
     if (s.callstate) delete s.callstate[k]; try { callhist.cleared(c.id, k, by); } catch (e) {}
     communities.saveSettings(c.id, s); c.settings.cleared = s.cleared; feedFor(c).bcast('callclear', JSON.stringify({ key: k, by })); bots.emit(c, 'call.cleared', { key: k, by }); return { ok: true }; };
 // the unit a bot means, as the board knows it: a callsign said on the radio ("D 319") is the one a player has in game or typed in the

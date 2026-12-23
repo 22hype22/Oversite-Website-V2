@@ -2517,7 +2517,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   let openK = null;
   const drawRows = () => window.keepNotes(calls, () => { calls.innerHTML = [...CALLS].sort((a, b) => a.pri - b.pri || b.startedAt - a.startedAt).map(c => { const nn = c.key ? window.noteCount(c.key) : 0; return `<div class="row p${c.pri}${c.key ? ' cn-row' : ''}" role="listitem" style="--acc:${COL[c.dept] || '#C9CDD3'}"${c.key ? ` data-ck="${esc(c.key)}" tabindex="0" aria-expanded="${openK === c.key}"` : ''}>
     <span class="prail"></span><span class="code">${c.code}</span>
-    <div class="what"><b>${esc(c.type)}${nn ? ` <small class="cn-cnt">${nn} note${nn === 1 ? '' : 's'}</small>` : ''}</b><span>${pin}${esc(c.where)}</span></div>
+    <div class="what"><b>${esc(c.type)}${c.linked ? ` <small class="cn-cnt">${c.linked + 1} calls linked</small>` : ''}${nn ? ` <small class="cn-cnt">${nn} note${nn === 1 ? '' : 's'}</small>` : ''}</b><span>${pin}${esc(c.where)}</span></div>
     <div class="asg"><span class="unit${c.unit ? '' : ' none'}">${c.unit ? esc(c.unit) + (c.more && c.more.length ? ` <small>+${c.more.length}</small>` : '') : 'Unassigned'}</span>
       <span class="cstage">${[0, 1, 2].map(i => `<i class="${c.unit && i <= c.stage ? 'on' : ''}"></i>`).join('')}<small>${c.unit ? STAGES[c.stage] : 'Pending'}</small></span></div>
     <span class="age" data-start="${c.startedAt}"></span></div>${openK && openK === c.key ? `<div class="cn-open">${window.OVERSITE?.api ? `<div class="cp" data-cpk="${esc(c.key)}"><small>Priority</small>${[1, 2, 3].map(n => `<button type="button" class="p${n}" data-p="${n}" aria-pressed="${c.pri === n}">P${n}${n === 1 ? ' Urgent' : ''}</button>`).join('')}</div>` : ''}${window.noteBlock(c, 'dispatch')}</div>` : ''}`; }).join(''); });
@@ -4470,13 +4470,15 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   // (after two updates in a row without it, so one odd answer can't wipe the board)
   const heldPri = new Map();                                            // call key -> the priority dispatch gave it by hand
   const gameCalls = new Map();                                          // ER:LC call key -> { call on the board, updates missing }
-  const pushCalls = calls => { if (!Array.isArray(calls)) return; const now = new Set();
-    for (const c of calls) { const k = String(`${c.CallNumber ?? c.Description ?? ''}@${c.StartedAt ?? ''}`).replace(/[^\w .:@#-]/g, '').slice(0, 120); now.add(k); if (seenCalls.has(k)) continue; seenCalls.add(k);
+  const pushCalls = calls => { if (!Array.isArray(calls)) return; const now = new Set(); let relinked = false;
+    for (const c of calls) { const k = String(`${c.CallNumber ?? c.Description ?? ''}@${c.StartedAt ?? ''}`).replace(/[^\w .:@#-]/g, '').slice(0, 120); now.add(k); const had = gameCalls.get(k); if (had && (had.call.linked || 0) !== (+c.Linked || 0)) { had.call.linked = +c.Linked || 0; relinked = true; }   // another call joined this one
+      if (seenCalls.has(k)) continue; seenCalls.add(k);
       const [x, y] = Array.isArray(c.Position) && c.Position.length >= 2 ? toWorld(c.Position[0], c.Position[1]) : [1000, 1000];
       const dept = teamDept(c.Team) || 'pd';
       const call = { pri: heldPri.get(k) || ([1, 2, 3].includes(c.Priority) ? c.Priority : /\bPANIC\b/.test(c.Description || '') ? 1 : 2), code: window.OVERSITE && window.OVERSITE.game === 'era' ? '000' : '911', type: c.Description || 'Emergency call',   // a panic (a bus driver's, say) is priority 1
-        where: c.PositionDescriptor || 'Unknown location', unit: '', dept, team: String(c.Team || ''), key: k, stage: 0, startedAt: (c.StartedAt || Date.now() / 1000) * 1000, x, y, live: true };
+        where: c.PositionDescriptor || 'Unknown location', unit: '', dept, team: String(c.Team || ''), key: k, stage: 0, startedAt: (c.StartedAt || Date.now() / 1000) * 1000, x, y, live: true, linked: +c.Linked || 0 };
       gameCalls.set(k, { call, gone: 0 }); window.addCall?.(call); }
+    if (relinked) window.callsChanged?.();
     for (const [k, g] of gameCalls) { if (now.has(k)) { g.gone = 0; continue; } if (++g.gone < 2) continue;
       gameCalls.delete(k); if (window.removeCall?.(g.call)) console.log(`911 call ${k} cleared in game: removed from dispatch`); } };
   // cleared in the CAD (dispatch, or a unit's MDT): tell the server, which clears it on everyone's board

@@ -1,6 +1,8 @@
 // What's new in Oversite, newest first: shown under Updates on every server's Status & Updates tab.
 // tag: new (a feature), change (works differently), fix (a bug fixed), notice (heads-up)
 export const CHANGELOG = [
+  { v: '4.10', date: '2026-12-23', tag: 'new', title: 'Linked calls, and calls that clear themselves',
+    body: 'Two things that keep the dispatch board readable when nobody is dispatching.', items: ['Calls for the same team, at the same place, seconds apart and with much the same description are now one call that says how many it stands for. Clearing it clears them all', 'Settings → General → Calls: choose how close together calls have to be to link, or turn linking off', 'In the same place, choose how long a call nobody was sent to stays on the board: 5, 10, 15 or 30 minutes, or an hour', 'A call with a unit on it stays until someone clears it, and panic buttons are never cleared this way'] },
   { v: '4.9.1', date: '2026-12-03', tag: 'new', title: 'A 3D map for Emergency Response Australia servers',
     body: 'Set your game to Emergency Response: Australia and the 3D live map shows Redgum, built from the map itself.', items: ['Every building, roof, road marking and tree in its real shape and colour', 'The real hills, riverbanks, river and lake, with the 2D map drawn on the ground', 'Units and calls sit on the ground where they are'] },
   { v: '4.9', date: '2026-12-03', tag: 'change', title: 'The economy runs on real weeks, and you choose which cars are yours',
