@@ -56,6 +56,8 @@ import * as premises from './app/premises.mjs';
 import { POSTALS } from './app/postals.mjs';
 import * as replay from './app/replay.mjs';
 import * as city from './app/city.mjs';
+import * as cases from './app/cases.mjs';
+import { casePage } from './app/casepage.mjs';
 import { replayPage } from './app/replaypage.mjs';
 import * as push from './app/push.mjs';
 import { appPage } from './app/phone.mjs';
@@ -156,6 +158,7 @@ const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () 
     if (features.on(cc, 'replay')) try { replay.observe(cc, body); if (features.on(cc, 'replay') && f.kills) replay.kills(c.id, f.kills); } catch (e) { console.log('replay:', e.message); }
     try { push.observe(cc, f.withExtra(body), callKey); } catch (e) { console.log('push:', e.message); }
     if (features.on(cc, 'city')) try { city.observe(cc, body); } catch (e) { console.log('city:', e.message); }
+    if (features.on(cc, 'cases')) try { cases.observe(cc, body); } catch (e) { console.log('cases:', e.message); }
     monitorRead(cc, body);
     if (premium.isPremium(cc) && features.on(cc, 'staff')) try { fireaop.observe(cc, body, fireHands); } catch (e) {}
     if (features.on(cc, 'transit')) try { transit.observe(cc, communities.key(c.id), body); } catch (e) { console.log('transit observe:', e.message); }
@@ -174,6 +177,8 @@ const calOf = c => ({ auto: {}, manual: c.settings.cal || [] });
 // servers have none) and doesn't get in the way. aiViewMissing says what's still needed, for admins whose CAD shows the button greyed out.
 const aiViewMissing = c => [!vision.status().ready && 'Oversite to switch on its AI (not something your server sets up)', !features.on(c, 'aiview') && 'AI view switched on in Settings → Features'].filter(Boolean);
 const aiView = c => !!c && !aiViewMissing(c).length;
+// who may see the case board: staff, and anyone let into a department who isn't playing a civilian right now
+const caseNo = async (c, user, role) => { if (can(role, 'mod')) return null; if (liveSide(c, user) === 'civ') return 'You’re on the civilian team in game. The case board is for department members.'; let no = null; for (const k of ['pd', 'fd', 'dot']) { const x = await lockedOutAll(c, user, role, k); if (!x) return null; no = no || x; } return no; };
 const liveSide = (c, user) => { const sn = feeds.get(c.id)?.snap; if (!sn || Date.now() - sn.t > 180000 || !user.roblox_id) return undefined;
   let j; try { j = JSON.parse(sn.body); } catch (e) { return undefined; }
   // the AI view's picture only has the players someone's screen has caught: anyone else is unknown there, not out of the game
@@ -198,7 +203,7 @@ const licenseCfg = c => { const S = c.settings.licenseStyle, art = artOf(c); ret
 // View as: while an admin previews the CAD as a Discord role, the page's own API requests say so, and get that role's answers
 const VIEWAS_FETCH = `(()=>{const f=window.fetch,v=(OVERSITE.viewAs.role&&OVERSITE.viewAs.role.id)||'';window.fetch=(u,o={})=>{try{const x=new URL(typeof u==='string'?u:u.url,location.href);if(x.origin===location.origin&&x.pathname.includes('/api/')){o={...o,headers:new Headers(o.headers||{})};o.headers.set('x-ov-viewas',v)}}catch(e){}return f(u,o)}})();`;
 const mapPage = (c, user, role, oversight = false, locks = {}, viewAs = null) => { const f = join(ROOT, 'live-map-3d.html'), m = statSync(f).mtimeMs; if (!mapHtml || m !== mapMtime) { mapHtml = readFileSync(f, 'utf8'); mapMtime = m; mapHtmlEra = null; }
-  const prem = premium.isPremium(c), cfg = { currency: c.settings.currency || '$', premium: prem, city: features.on(c, 'city'), replay: features.on(c, 'replay') && (can(role, 'mod') || replay.cfg(c).who === 'dispatch'), logo: prem && profile.iconSource(c) && features.on(c, 'serverlogo') ? `/c/${c.slug}/icon` : '', license: prem ? licenseCfg(c) : null, slug: c.slug, name: c.name, game: gameOf(c), units: unitsOf(c), eraCal: gameOf(c) === 'era' ? ERA_CAL : null, api: `/c/${c.slug}/api`, role, me: user.roblox_name || '', rid: user.roblox_id || '', user: user.name, signed: !!user.roblox_name, depts: c.settings.depts, teams: divisions.teams(c), divs: divisions.list(c), teamDiv: divisions.teamDiv(c), unitOf: unitMembers.all(c.id), rideWith: rideWith.all(c.id), voice: voice.voiceSettings(c).on && prem, radioBot: bots.hasOversite(c, 'dispatch'), aiView: aiView(c) ? { every: vision.EVERY_MS, teams: Object.keys(c.settings.teams || {}) } : (ROLE_RANK[role] || 0) >= ROLE_RANK.admin && features.on(c, 'aiview') ? { missing: aiViewMissing(c) } : null, roads: c.settings.roads || null, mdt: mdtSignin.mine(c.id, user.id), ranks: features.on(c, 'mdtsignin') ? ranksFor(c, prem) : null, features: features.all(c), gold: features.on(c, 'goldchecks') ? users.premiumRoblox() : [], setup: premium.userInfo(user).on ? mdtprefs.get(user.id) : null, locks, discord: !!user.discord_id, beta: premium.isBeta(user), canEdit: (ROLE_RANK[role] || 0) >= ROLE_RANK.co_owner, viewAs };
+  const prem = premium.isPremium(c), cfg = { currency: c.settings.currency || '$', premium: prem, city: features.on(c, 'city') || features.on(c, 'cases'), cases: features.on(c, 'cases') && (can(role, 'mod') || ['pd', 'fd', 'dot'].some(k => !locks?.[k])), replay: features.on(c, 'replay') && (can(role, 'mod') || replay.cfg(c).who === 'dispatch'), logo: prem && profile.iconSource(c) && features.on(c, 'serverlogo') ? `/c/${c.slug}/icon` : '', license: prem ? licenseCfg(c) : null, slug: c.slug, name: c.name, game: gameOf(c), units: unitsOf(c), eraCal: gameOf(c) === 'era' ? ERA_CAL : null, api: `/c/${c.slug}/api`, role, me: user.roblox_name || '', rid: user.roblox_id || '', user: user.name, signed: !!user.roblox_name, depts: c.settings.depts, teams: divisions.teams(c), divs: divisions.list(c), teamDiv: divisions.teamDiv(c), unitOf: unitMembers.all(c.id), rideWith: rideWith.all(c.id), voice: voice.voiceSettings(c).on && prem, radioBot: bots.hasOversite(c, 'dispatch'), aiView: aiView(c) ? { every: vision.EVERY_MS, teams: Object.keys(c.settings.teams || {}) } : (ROLE_RANK[role] || 0) >= ROLE_RANK.admin && features.on(c, 'aiview') ? { missing: aiViewMissing(c) } : null, roads: c.settings.roads || null, mdt: mdtSignin.mine(c.id, user.id), ranks: features.on(c, 'mdtsignin') ? ranksFor(c, prem) : null, features: features.all(c), gold: features.on(c, 'goldchecks') ? users.premiumRoblox() : [], setup: premium.userInfo(user).on ? mdtprefs.get(user.id) : null, locks, discord: !!user.discord_id, beta: premium.isBeta(user), canEdit: (ROLE_RANK[role] || 0) >= ROLE_RANK.co_owner, viewAs };
   const inject = `<base href="/"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"><link rel="manifest" href="/manifest.webmanifest?v=4"><meta name="apple-mobile-web-app-title" content="Oversite"><meta name="application-name" content="Oversite"><meta name="theme-color" content="#0D1416"><script>window.OVERSITE=${JSON.stringify(cfg).replace(/</g, '\\u003c')};${mapPref(cfg.setup)}${viewAs ? VIEWAS_FETCH : ''}</script><style>${features.css(c)}</style>`;
   const era = gameOf(c) === 'era';   // an ERA server gets ERA's Redgum map in place of every Liberty County picture
   const html = (era ? (mapHtmlEra ||= auText(mapHtml.replace(/liberty-county-(dark|darkmode)\.jpg/g, 'era-map-dark.jpg').replace(/liberty-county(-4k|-hd|-mini)?\.jpg/g, 'era-map.jpg').replace(/(<script src="\/[\w-]+\.js\?v=\d+)"/g, '$1&au=1"'))) : mapHtml).replace(/<head>/i, () => `<head>${inject}`).replace(/<title>[^<]*<\/title>/i, () => `<title>${pages.esc(c.name)} · Oversite</title>`);
@@ -361,12 +366,21 @@ const communityApi = async (req, res, slug, rest) => {
     const T = v => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40), D = v => ['pd', 'fd', 'dot'].includes(v) ? v : '';
     const st = { unit: T(j.unit), dept: D(j.dept), stage: Math.max(0, Math.min(2, Math.round(+j.stage || 0))), more: (Array.isArray(j.more) ? j.more : []).slice(0, 8).map(m => ({ name: T(m?.name), dept: D(m?.dept) })).filter(m => m.name), at: Date.now() };
     saveCallState(c, k, st, user.roblox_name || user.name || ''); return json(res, { ok: true }); }
+  // Investigations (app/cases.mjs): the case board, and the owner's settings
+  if (rest === 'case' || rest.startsWith('case/')) { const sub = rest.slice(5), prem = premium.isPremium(c);
+    if (sub) { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change this.' }, 403); if (M !== 'POST') return json(res, { error: 'Not found' }, 404); const j = await jsonBody(req);
+      if (sub === 'settings') { if (typeof j.on === 'boolean') { const r = features.setMany(c, ['cases'], j.on, prem); if (r.error) return json(res, r, 400); } return json(res, cases.setCfg(c, j)); }
+      if (!features.on(c, 'cases')) return json(res, { error: 'Turn Investigations on first.' }, 400); const r = sub === 'start' ? cases.start(c, prem) : sub === 'skip' ? cases.skip(c) : { error: 'Not found' }; return json(res, r, r.error ? 400 : 200); }
+    if (!features.on(c, 'cases')) return json(res, { error: 'Investigations are switched off on this server.' }, 403); const no = await caseNo(c, user, role); if (no) return json(res, { error: no }, 403);
+    if (M === 'GET') return json(res, cases.board(c, user, can(role, 'mod'))); if (M !== 'POST') return json(res, { error: 'Not found' }, 404); if (auth.limited(req, 'caseedit', 40, 60000)) return json(res, { error: 'Slow down a little.' }, 429);
+    const r = cases.edit(c, user, await jsonBody(req), can(role, 'mod')); return json(res, r, r.error ? 400 : 200); }
   // Living City (app/city.mjs): the scene you're standing in, what you do about it, and the owner's settings
   if (rest.startsWith('city/')) { const sub = rest.slice(5), prem = premium.isPremium(c); if ((sub === 'settings' || sub === 'test') && !can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change this.' }, 403);
     if (sub === 'settings' && M === 'POST') { const j = await jsonBody(req); if (typeof j.on === 'boolean') { const r = features.setMany(c, ['city'], j.on, prem); if (r.error) return json(res, r, 400); } return json(res, city.setCfg(c, j)); }
-    if (!features.on(c, 'city')) return json(res, { error: 'Living City is switched off on this server.' }, 403);
-    if (sub === 'mine' && M === 'GET') return json(res, { scene: city.mine(c, user, prem) });
+    const cy = features.on(c, 'city'), cs = features.on(c, 'cases'); if (!cy && !cs) return json(res, { error: 'Living City is switched off on this server.' }, 403);   // the same card shows a stop on a case
+    if (sub === 'mine' && M === 'GET') return json(res, { scene: cy && city.mine(c, user, prem) || cs && cases.mine(c, user) || null });
     if (M !== 'POST') return json(res, { error: 'Not found' }, 404); const j = await jsonBody(req); let r = { error: 'Not found' };
+    if (sub === 'act' && cases.isCase(j.id)) { r = cs ? cases.act(c, user, j) : { error: 'Investigations are switched off on this server.' }; return json(res, r, r.error ? 400 : 200); } if (!cy) return json(res, { error: 'Living City is switched off on this server.' }, 403);
     if (sub === 'act') r = city.act(c, user, j, prem); if (sub === 'test') r = city.test(c, String(j.dept || ''));
     if (sub === 'ask') { if (auth.limited(req, 'cityask', 12, 60000)) return json(res, { error: 'Give them a second to answer.' }, 429); r = await city.ask(c, user, j, prem); }
     return json(res, r, r.error ? 400 : 200); }
@@ -388,7 +402,7 @@ const communityApi = async (req, res, slug, rest) => {
   // the phone app (/app): everything its screens need to start on this server
   if (rest === 'app' && M === 'GET') { const L = oversight ? {} : await discordlink.locksFor(c, user, role), D = ['pd', 'fd', 'dot'].filter(d => features.on(c, 'dept_' + d));
     return json(res, { id: c.id, slug: c.slug, name: c.name, game: gameOf(c), units: unitsOf(c), off: gameOf(c) === 'era' ? [0, 0] : mapOff(c), world: gameOf(c) === 'era' ? [ERA_CAL.a, ERA_CAL.bx, ERA_CAL.bz] : [2000 / 5355, ...mapOff(c).map(v => v * 2000 / 5355)], role, me: user.roblox_name || '', rid: String(user.roblox_id || ''), ...replay.look(c), on: D, locks: L, connected: !!communities.key(c.id) || aiView(c), codes: police.STATUS_CODES.map(k => [k, police.STATUS_LABELS[k] || k]),
-      can: Object.fromEntries(['calls', 'panic', 'unitstatus', 'assign', 'clearcall', 'pd_lookup', 'dept_pd', 'mdtmap', 'replay'].map(k => [k, features.on(c, k)])), replay: features.on(c, 'replay') && (can(role, 'mod') || replay.cfg(c).who === 'dispatch'), city: features.on(c, 'city'), muted: push.prefs(user.id).off.includes(c.id) }); }
+      can: Object.fromEntries(['calls', 'panic', 'unitstatus', 'assign', 'clearcall', 'pd_lookup', 'dept_pd', 'mdtmap', 'replay'].map(k => [k, features.on(c, k)])), replay: features.on(c, 'replay') && (can(role, 'mod') || replay.cfg(c).who === 'dispatch'), city: features.on(c, 'city') || features.on(c, 'cases'), cases: features.on(c, 'cases') && !(await caseNo(c, user, role)), muted: push.prefs(user.id).off.includes(c.id) }); }
   if (rest.startsWith('v2/server') && M === 'GET') { const s = await f.snapshot(); res.writeHead(s.status || 502, { 'content-type': 'application/json', 'cache-control': 'no-store', ...s.headers }); return res.end(s.body); }
   if (rest === 'cal') { if (M === 'GET') return json(res, calOf(c)); if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner can move the map calibration.' }, 403);
     const j = await jsonBody(req), num = v => typeof v === 'number' && Number.isFinite(v);
@@ -1200,7 +1214,7 @@ const route = async (req, res) => {
   if (vl && (vs !== vl[1] || !communities.bySlug(vs) || RESERVED.has(vs))) { const bySlug = !RESERVED.has(vs) && communities.bySlug(vs), hit = bySlug ? { c: bySlug } : auth.inviteByCode(req, vl[1]);
     if (hit?.c) return redirect(res, `/${hit.c.slug}/vote`, { 'cache-control': 'no-store' });
     return msg(res, auth.currentUser(req), hit?.error ? 'Too many tries' : 'Server not found', hit?.error || 'Check the vote link, or find the server on Explore.', { href: '/explore', label: 'Explore servers' }, hit?.error ? 429 : 404); }
-  const short = path.match(/^\/([a-z0-9-]{3,32})(\/(?:settings|prox|about|vote|staff|replay|apply\/\d{1,9}|course\/\d{1,9}))?\/?$/), sc = short && !RESERVED.has(short[1]) && communities.bySlug(short[1]);
+  const short = path.match(/^\/([a-z0-9-]{3,32})(\/(?:settings|prox|about|vote|staff|replay|case|apply\/\d{1,9}|course\/\d{1,9}))?\/?$/), sc = short && !RESERVED.has(short[1]) && communities.bySlug(short[1]);
   if (sc) { const sub = short[2] || '', u = auth.currentUser(req); if (u) staffRole(sc, u);
     if (sub === '/vote') { path = `/s/${sc.slug}`; aboutPage = true; req.votePrompt = true; }
     else if (sub === '/about' || (!sub && !(u && (members.role(sc.id, u.id) || (isSiteMod(u) && (url.searchParams.has('watch') || auth.cookies(req).ov_watch === sc.slug)))) && visible(sc.slug))) { path = `/s/${sc.slug}`; aboutPage = true; }
@@ -1374,6 +1388,8 @@ const route = async (req, res) => {
     if (sub === '/replay') { if (!features.on(c, 'replay')) return msg(res, user, 'Replay is switched off', 'The server’s owner can turn it on in Settings, under Features.', { href: `/${c.slug}`, label: 'Open CAD' }, 403);
       const no = can(role, 'mod') ? null : replay.cfg(c).who !== 'dispatch' ? 'Replay is for this server’s staff.' : await lockedOut(c, user, role, 'dispatch'); if (no) return msg(res, user, 'Staff only', no, { href: `/${c.slug}`, label: 'Open CAD' }, 403);
       return page(res, watched(replayPage({ logo: LOGO, user, c, off: gameOf(c) === 'era' ? [0, 0] : mapOff(c), game: gameOf(c), units: unitsOf(c), base: `/c/${c.slug}/api/replay`, au: gameOf(c) === 'era' }), c, oversight)); }
+    if (sub === '/case') { if (!features.on(c, 'cases')) return msg(res, user, 'Investigations are switched off', 'The server’s owner can turn them on in Settings, under Investigations.', { href: `/${c.slug}`, label: 'Open CAD' }, 403); const no = await caseNo(c, user, role); if (no) return msg(res, user, 'Department members only', no, { href: `/${c.slug}`, label: 'Open CAD' }, 403);
+      return page(res, watched(casePage({ logo: LOGO, user, c, off: gameOf(c) === 'era' ? [0, 0] : mapOff(c), game: gameOf(c) }), c, oversight)); }
     if (sub === '/staff') return can(role, 'mod') ? page(res, watched(staffHub({ logo: LOGO, user, c }), c, oversight)) : msg(res, user, 'Staff only', 'The staff page is for Mods and up.', { href: `/${c.slug}`, label: 'Open CAD' }, 403);
     if (sub === '/settings') { if (!can(role, 'co_owner')) return msg(res, user, 'Owners only', 'Only the owner and co-owners can change its settings.', { href: `/${c.slug}`, label: 'Open CAD' }, 403);
       const key = communities.key(c.id), f = feeds.get(c.id), snapName = (() => { try { return f?.snap ? JSON.parse(f.snap.body).Name : ''; } catch (e) { return ''; } })();
@@ -1506,8 +1522,8 @@ bots.tap((c, ev, d) => push.heard(c, ev, d, k => callhist.get(c.id, k)));
 push.wire({ snapOf: id => { const s = feeds.get(id)?.snap; return s && Date.now() - s.t < 60000 ? s.body : null; }, locked: (c, u, role, k) => k === 'dispatch' ? lockedOut(c, u, role, k) : lockedOutAll(c, u, role, k) });
 onEvent((cid, e) => { if ((e.type === 'leave.decided' || e.type === 'application.decided') && e.user) { const c = communities.byId(cid); if (c) push.answered(c, e).catch(() => {}); } });
 setInterval(() => { try { for (const id of push.awake()) { const c = communities.byId(id); if (c && !c.suspended && communities.key(id) && !(feeds.get(id)?.clients.size)) feedFor(c).snapshot().catch(() => {}); } } catch (e) { console.log('push awake:', e.message); } }, 10000);
-city.wire({ call: civ.cityCall, clear: (c, key, by) => clearCall(c, key, by), note: (c, key, by, text) => { const r = callhist.addNote(c.id, key, by, text); if (r?.notes) feedFor(c).bcast('callnote', JSON.stringify({ key, notes: r.notes })); }, off: mapOff,
-  command: (c, cmd) => staff.commandAs(c, communities.key(c.id), cmd, 'Oversite Living City'), cast: (c, d) => feedFor(c).bcast('city', JSON.stringify(d)), isClear: (c, key) => !!clearedCalls(communities.byId(c.id) || c)[key] });
+const cityHands = { call: civ.cityCall, clear: (c, key, by) => clearCall(c, key, by), note: (c, key, by, text) => { const r = callhist.addNote(c.id, key, by, text); if (r?.notes) feedFor(c).bcast('callnote', JSON.stringify({ key, notes: r.notes })); }, off: mapOff,
+  command: (c, cmd) => staff.commandAs(c, communities.key(c.id), cmd, 'Oversite Living City'), cast: (c, d) => feedFor(c).bcast('city', JSON.stringify(d)), isClear: (c, key) => !!clearedCalls(communities.byId(c.id) || c)[key] }; city.wire(cityHands); cases.wire({ ...cityHands, command: (c, cmd) => staff.commandAs(c, communities.key(c.id), cmd, 'Oversite Investigations') });
 setInterval(() => { try { city.prune(); } catch (e) { console.log('city prune:', e.message); } }, 6 * 3600000);
 const pruneReplay = () => { try { replay.prune(premium.isPremium); } catch (e) { console.log('replay prune:', e.message); } }; setTimeout(pruneReplay, 60000); setInterval(pruneReplay, 1800000);
 process.once('SIGTERM', () => { try { replay.flush(); } catch (e) {} process.exit(0); });

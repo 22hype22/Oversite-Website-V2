@@ -35,9 +35,9 @@ const SPOTS = { home: HOMES.map(([n, x, z]) => ({ x, z, label: `House, Postal ${
   town: P('209 212 217 218 221 222 230 309 310 314 315 320 321 322 325 327 806 1100 1002'), road: P('204 213 216 219 225 304 307 311 318 322 402 403 407 409 504 600 602 605 607 701 704 805 807 809 901 908 909 1003 1007 1100 1103 1107 1210'),
   trail: P('1200 1201 1205 1206 1208 1212 1213'), beach: P('200 201 202'), farm: P('704 705'), airport: P('903') };
 const REACH = { home: 130, shop: 190, town: 210, road: 230, trail: 280, beach: 270, farm: 280, airport: 300 };
-const NEAR = { home: 'a house at ', shop: 'a store at ', trail: 'the trail by ', beach: 'the beach at ', farm: 'the farm at ', airport: 'the airport, ' };
+export const reachOf = place => REACH[place] || 220;
 // Redgum has no list of houses: homes are the cul-de-sacs and farm houses, everything else a known postal or junction. off: the server's map offset
-const spotsFor = (c, place, off) => { if (gameOf(c) !== 'era') return SPOTS[place].map(s => ({ label: s.label, x: s.x * G - off[0], z: s.z * G - off[1] }));
+export const spotsFor = (c, place, off) => { if (gameOf(c) !== 'era') return SPOTS[place].map(s => ({ label: s.label, x: s.x * G - off[0], z: s.z * G - off[1] }));
   const S = eramap.spots(), H = [[1325, 901, 'Northern cul-de-sac'], [1325, 1228, 'Southern cul-de-sac'], [521, 937, 'Farm houses']].map(([x, z, label]) => ({ ...toStud(x, z), label })); return place === 'home' ? H : S; };
 const toStud = (px, pz) => { const [a, b] = [eramap.toWorld(0, 0), eramap.toWorld(1, 1)]; return { x: (px - a[0]) / (b[0] - a[0]), z: (pz - a[1]) / (b[1] - a[1]) }; };
 const ERA_NO = new Set(['trail', 'beach', 'airport']);
@@ -56,7 +56,7 @@ const open = cid => q("SELECT * FROM city_scenes WHERE cid = ? AND state IN ('op
 const next = new Map(), near = new Map(), here = new Map(), last = new Map();   // when each department's next call is due; who is at each scene; when each server was looked at
 const wait = c => cfg(c).every * 60000 * (.7 + Math.random() * .6);
 const whoIs = p => { const [name, rid] = String(p.Player || '').split(':'); return { name, rid }; };
-const unitsOf = (c, j) => { const TM = c.settings.teams || {}; return (Array.isArray(j.Players) ? j.Players : []).map(p => ({ ...whoIs(p), dept: TM[p.Team] || '', cs: String(p.Callsign || '').trim(), x: +p.Location?.LocationX, z: +p.Location?.LocationZ })).filter(u => D.includes(u.dept) && u.rid); };
+export const unitsOf = (c, j) => { const TM = c.settings.teams || {}; return (Array.isArray(j.Players) ? j.Players : []).map(p => ({ ...whoIs(p), dept: TM[p.Team] || '', cs: String(p.Callsign || '').trim(), x: +p.Location?.LocationX, z: +p.Location?.LocationZ })).filter(u => D.includes(u.dept) && u.rid); };
 
 const start = (c, dept, o = {}) => { const L = SCENES[dept], off = H.off(c), used = new Set(q('SELECT sid FROM city_scenes WHERE cid = ? AND dept = ? ORDER BY id DESC LIMIT 60').all(c.id, dept).map(r => r.sid)), busy = open(c.id);
   let sid = o.sid; if (sid == null) { const can = L.map((_, i) => i).filter(i => !used.has(i) && !(gameOf(c) === 'era' && ERA_NO.has(L[i].place))); sid = rnd(can.length ? can : L.map((_, i) => i)); } const s = L[sid]; if (!s) return null;

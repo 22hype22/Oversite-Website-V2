@@ -27,6 +27,7 @@ export const GROUPS = [
     F('availability', 'Availability and stats', 'The unit availability chart and the online and active call counts.', { parent: 'dispatch_board', hide: ['#avail', '.rail .stats'] }),
     F('replay', 'Replay', 'Records where units go, their calls and statuses, so staff can watch any moment again on the map: the last hour, or 30 days with Premium. Switched off, nothing is recorded.', { hide: ['[data-replay]'] }),
     F('city', 'Living City', 'People in need who aren’t players: welfare checks, fires, breakdowns and more, over 300 calls. When a unit gets there, the scene opens on their CAD and phone and they decide what to do. Set how often in Settings → General.', { tag: 'New' }),
+    F('cases', 'Investigations', 'One long case your whole server solves over days. Follow a burglar across the map, collect evidence, question suspects and name who did it. Start it in Settings → General.', { tag: 'New', hide: ['[data-case]'] }),
     F('duty', 'On duty roster', 'Who is on duty, by department.', { parent: 'dispatch_board', hide: ['#dutyCard'] }),
     F('calls', 'Active calls board', 'Every open call with its priority, under the map.', { parent: 'dispatch_board', hide: ['#callsCard'] }),
     F('callalerts', 'Call alerts', 'The panel that pops up for new calls, with suggested units.', { parent: 'dispatch_board', hide: ['#warn'] }),
@@ -159,7 +160,7 @@ export const GROUPS = [
 const ALL = GROUPS.flatMap(g => g.items), BY = Object.fromEntries(ALL.map(i => [i.key, i]));
 export const KEYS = ALL.map(i => i.key);
 // new extras a server opts into, so switching Oversite to a new version never changes how an existing server runs
-const DEFAULT_OFF = new Set(['biztax', 'city']);
+const DEFAULT_OFF = new Set(['biztax', 'city', 'cases']);
 
 // the feature's own switch
 const raw = (c, k) => {
@@ -213,6 +214,7 @@ export const setMany = (c, keys, v, prem) => { keys = [...new Set(keys)]; if (!k
 export const WORDS = {
   dispatch_board: 'dispatcher board left panel sidebar calls units overview', dept_pd: 'police cops law sheriff officers lspd pd mdt', dept_fd: 'fire firefighters ems ambulance medics paramedics fd',
   dept_dot: 'dot tow trucks road crew transportation', civ: 'civilian civ economy money citizens roleplay rp', staff: 'staff moderation mods admins moderators', status: 'status updates news changelog outage',
+  cases: 'investigations case board detective burglar mystery suspects evidence clues story',
   city: 'living city ai npc people welfare check house calls scenarios callouts random calls ambient',
   unitlist: 'units cards officers list roster', unitfilter: 'filter chips departments tabs', availability: 'availability chart graph stats statistics online count', duty: 'on duty roster who is working shift',
   calls: 'calls 911 emergencies board list', callalerts: 'alerts popup new call notification suggested units', callsound: 'sound tone beep ding audio noise alert sound', assign: 'assign send attach respond units to calls dispatch units',
