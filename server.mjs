@@ -6,6 +6,7 @@ import { db as _hdb, DB_FILE } from './app/db.mjs';
 import http from 'node:http';
 import { createReadStream, statSync, existsSync, readFileSync, renameSync } from 'node:fs';
 import { join, extname, normalize, sep, dirname } from 'node:path';
+import { gzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { users, communities, communityPhotos, licenseArt, members, invites, roblox, codes, reports, reviews, stats, voteDays, unitMembers, rideWith, mdtSignin, support, staffGrants, siteSettings, seal, RESERVED, token } from './app/db.mjs';
@@ -53,6 +54,10 @@ import * as court from './app/court.mjs';
 import * as cmdq from './app/cmdqueue.mjs';
 import * as premises from './app/premises.mjs';
 import { POSTALS } from './app/postals.mjs';
+import * as replay from './app/replay.mjs';
+import { replayPage } from './app/replaypage.mjs';
+import * as push from './app/push.mjs';
+import { appPage } from './app/phone.mjs';
 import * as mdtprefs from './app/mdtprefs.mjs';
 import * as supporter from './app/supporter.mjs';
 import * as staffhub from './app/staffhub.mjs';
@@ -86,6 +91,7 @@ const LEGACY_KEY = join(DATA, existsSync('/data') ? 'erlc.key' : '.erlc.key');  
 // ── small helpers ──
 const html = (res, body, status = 200, extra = {}) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'SAMEORIGIN', ...extra }); res.end(body); };
 const json = (res, obj, status = 200, extra = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra }); res.end(JSON.stringify(res.au && obj && typeof obj.error === 'string' ? { ...obj, error: auText(obj.error) } : obj)); };
+const jsonGz = (req, res, obj) => { const s = JSON.stringify(obj); if (s.length < 2000 || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return json(res, obj); gzip(s, (e, b) => { if (e) return json(res, obj); res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-encoding': 'gzip', 'content-length': b.length }); res.end(b); }); };   // recordings are big and squash well
 const redirect = (res, to, extra = {}, code = 303) => { res.writeHead(code, { location: to, 'cache-control': 'no-store', ...extra }); res.end(); };
 // bytes are joined before decoding, so a character split across two chunks (and the Stripe signature over it) stays intact
 const body = (req, limit = 1e5) => new Promise(resolve => { const parts = []; let n = 0; req.on('data', c => { n += c.length; if (n > limit) return req.destroy(); parts.push(c); }); req.on('end', () => resolve(Buffer.concat(parts).toString('utf8'))); req.on('error', () => resolve('')); req.on('close', () => { if (n > limit) resolve(''); }); });
@@ -146,6 +152,8 @@ const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () 
     try { bots.observe(cc, f.withExtra(body), callKey); } catch (e) {}
     try { callhist.observe(c.id, f.withExtra(body)); } catch (e) { console.log('callhist observe:', e.message); }   // every call, kept for Call history
     try { autoClear(cc, f.withExtra(body)); } catch (e) { console.log('auto clear:', e.message); }
+    if (features.on(cc, 'replay')) try { replay.observe(cc, body); if (features.on(cc, 'replay') && f.kills) replay.kills(c.id, f.kills); } catch (e) { console.log('replay:', e.message); }
+    try { push.observe(cc, f.withExtra(body), callKey); } catch (e) { console.log('push:', e.message); }
     monitorRead(cc, body);
     if (premium.isPremium(cc) && features.on(cc, 'staff')) try { fireaop.observe(cc, body, fireHands); } catch (e) {}
     if (features.on(cc, 'transit')) try { transit.observe(cc, communities.key(c.id), body); } catch (e) { console.log('transit observe:', e.message); }
@@ -188,7 +196,7 @@ const licenseCfg = c => { const S = c.settings.licenseStyle, art = artOf(c); ret
 // View as: while an admin previews the CAD as a Discord role, the page's own API requests say so, and get that role's answers
 const VIEWAS_FETCH = `(()=>{const f=window.fetch,v=(OVERSITE.viewAs.role&&OVERSITE.viewAs.role.id)||'';window.fetch=(u,o={})=>{try{const x=new URL(typeof u==='string'?u:u.url,location.href);if(x.origin===location.origin&&x.pathname.includes('/api/')){o={...o,headers:new Headers(o.headers||{})};o.headers.set('x-ov-viewas',v)}}catch(e){}return f(u,o)}})();`;
 const mapPage = (c, user, role, oversight = false, locks = {}, viewAs = null) => { const f = join(ROOT, 'live-map-3d.html'), m = statSync(f).mtimeMs; if (!mapHtml || m !== mapMtime) { mapHtml = readFileSync(f, 'utf8'); mapMtime = m; mapHtmlEra = null; }
-  const prem = premium.isPremium(c), cfg = { currency: c.settings.currency || '$', premium: prem, logo: prem && profile.iconSource(c) && features.on(c, 'serverlogo') ? `/c/${c.slug}/icon` : '', license: prem ? licenseCfg(c) : null, slug: c.slug, name: c.name, game: gameOf(c), units: unitsOf(c), eraCal: gameOf(c) === 'era' ? ERA_CAL : null, api: `/c/${c.slug}/api`, role, me: user.roblox_name || '', rid: user.roblox_id || '', user: user.name, signed: !!user.roblox_name, depts: c.settings.depts, teams: divisions.teams(c), divs: divisions.list(c), teamDiv: divisions.teamDiv(c), unitOf: unitMembers.all(c.id), rideWith: rideWith.all(c.id), voice: voice.voiceSettings(c).on && prem, radioBot: bots.hasOversite(c, 'dispatch'), aiView: aiView(c) ? { every: vision.EVERY_MS, teams: Object.keys(c.settings.teams || {}) } : (ROLE_RANK[role] || 0) >= ROLE_RANK.admin && features.on(c, 'aiview') ? { missing: aiViewMissing(c) } : null, roads: c.settings.roads || null, mdt: mdtSignin.mine(c.id, user.id), ranks: features.on(c, 'mdtsignin') ? ranksFor(c, prem) : null, features: features.all(c), gold: features.on(c, 'goldchecks') ? users.premiumRoblox() : [], setup: premium.userInfo(user).on ? mdtprefs.get(user.id) : null, locks, discord: !!user.discord_id, beta: premium.isBeta(user), canEdit: (ROLE_RANK[role] || 0) >= ROLE_RANK.co_owner, viewAs };
+  const prem = premium.isPremium(c), cfg = { currency: c.settings.currency || '$', premium: prem, replay: features.on(c, 'replay') && (can(role, 'mod') || replay.cfg(c).who === 'dispatch'), logo: prem && profile.iconSource(c) && features.on(c, 'serverlogo') ? `/c/${c.slug}/icon` : '', license: prem ? licenseCfg(c) : null, slug: c.slug, name: c.name, game: gameOf(c), units: unitsOf(c), eraCal: gameOf(c) === 'era' ? ERA_CAL : null, api: `/c/${c.slug}/api`, role, me: user.roblox_name || '', rid: user.roblox_id || '', user: user.name, signed: !!user.roblox_name, depts: c.settings.depts, teams: divisions.teams(c), divs: divisions.list(c), teamDiv: divisions.teamDiv(c), unitOf: unitMembers.all(c.id), rideWith: rideWith.all(c.id), voice: voice.voiceSettings(c).on && prem, radioBot: bots.hasOversite(c, 'dispatch'), aiView: aiView(c) ? { every: vision.EVERY_MS, teams: Object.keys(c.settings.teams || {}) } : (ROLE_RANK[role] || 0) >= ROLE_RANK.admin && features.on(c, 'aiview') ? { missing: aiViewMissing(c) } : null, roads: c.settings.roads || null, mdt: mdtSignin.mine(c.id, user.id), ranks: features.on(c, 'mdtsignin') ? ranksFor(c, prem) : null, features: features.all(c), gold: features.on(c, 'goldchecks') ? users.premiumRoblox() : [], setup: premium.userInfo(user).on ? mdtprefs.get(user.id) : null, locks, discord: !!user.discord_id, beta: premium.isBeta(user), canEdit: (ROLE_RANK[role] || 0) >= ROLE_RANK.co_owner, viewAs };
   const inject = `<base href="/"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"><link rel="manifest" href="/manifest.webmanifest?v=4"><meta name="apple-mobile-web-app-title" content="Oversite"><meta name="application-name" content="Oversite"><meta name="theme-color" content="#0D1416"><script>window.OVERSITE=${JSON.stringify(cfg).replace(/</g, '\\u003c')};${mapPref(cfg.setup)}${viewAs ? VIEWAS_FETCH : ''}</script><style>${features.css(c)}</style>`;
   const era = gameOf(c) === 'era';   // an ERA server gets ERA's Redgum map in place of every Liberty County picture
   const html = (era ? (mapHtmlEra ||= auText(mapHtml.replace(/liberty-county-(dark|darkmode)\.jpg/g, 'era-map-dark.jpg').replace(/liberty-county(-4k|-hd|-mini)?\.jpg/g, 'era-map.jpg').replace(/(<script src="\/[\w-]+\.js\?v=\d+)"/g, '$1&au=1"'))) : mapHtml).replace(/<head>/i, () => `<head>${inject}`).replace(/<title>[^<]*<\/title>/i, () => `<title>${pages.esc(c.name)} · Oversite</title>`);
@@ -351,6 +359,25 @@ const communityApi = async (req, res, slug, rest) => {
     const T = v => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40), D = v => ['pd', 'fd', 'dot'].includes(v) ? v : '';
     const st = { unit: T(j.unit), dept: D(j.dept), stage: Math.max(0, Math.min(2, Math.round(+j.stage || 0))), more: (Array.isArray(j.more) ? j.more : []).slice(0, 8).map(m => ({ name: T(m?.name), dept: D(m?.dept) })).filter(m => m.name), at: Date.now() };
     saveCallState(c, k, st, user.roblox_name || user.name || ''); return json(res, { ok: true }); }
+  // Replay (app/replay.mjs): what happened on the server, watched again on the map. Staff, or everyone who can open Dispatch if the owner says so
+  if (rest.startsWith('replay/')) { const sub = rest.slice(7), staffer = can(role, 'mod'), prem = premium.isPremium(c), cut = Date.now() - replay.keepMs(prem), qs = new URL(req.url, 'http://x').searchParams, who = user.roblox_name || user.name || '';
+    if (!staffer) { const no = replay.cfg(c).who !== 'dispatch' ? 'Replay is for this server’s staff.' : liveSide(c, user) === 'civ' ? 'You’re on the civilian team in game. Replay is for department members and staff.' : await lockedOut(c, user, role, 'dispatch'); if (no) return json(res, { error: no }, 403); }
+    if (sub === 'info' && M === 'GET') return json(res, { spans: replay.spans(c.id, cut), from: cut, now: Date.now(), premium: prem, settings: replay.cfg(c), staff: staffer, owner: can(role, 'co_owner'), ai: replay.aiReady(), look: replay.look(c), scenes: replay.scenes(c.id), sceneMax: prem ? replay.PREM_SCENES : replay.FREE_SCENES });
+    const a = Math.max(cut, Math.round(+qs.get('from')) || 0), b = Math.min(Date.now(), Math.round(+qs.get('to')) || 0);
+    if (sub === 'data' && M === 'GET') return b > a && b - a <= replay.MAX_WINDOW ? jsonGz(req, res, replay.data(c, a, b, staffer)) : json(res, { chunks: [], events: [], from: a, to: b });
+    if (sub === 'incidents' && M === 'GET') return b > a && b - a <= 26 * 3600e3 ? jsonGz(req, res, replay.incidents(c, a, b, staffer)) : json(res, { calls: [], arrests: [], events: [] });
+    if (sub === 'scene' && M === 'GET') { const s = replay.scene(c, qs.get('id'), staffer); return s ? jsonGz(req, res, s) : json(res, { error: 'That scene is gone.' }, 404); }
+    if (M !== 'POST') return json(res, { error: 'Not found.' }, 404); const j = await jsonBody(req);
+    if (sub === 'settings') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change this.' }, 403); return json(res, replay.setCfg(c, j)); }
+    if (!staffer) return json(res, { error: 'Only staff can do that.' }, 403);
+    let r = { error: 'Not found.' };
+    if (sub === 'report') { if (!prem) return json(res, { error: 'AI incident reports come with Premium.' }, 403); if (auth.limited(req, 'replayai', 5, 60000)) return json(res, { error: 'Wait a minute before asking for another.' }, 429); r = await replay.report(c, j, cut); }
+    if (sub === 'save') r = replay.saveScene(c, who, j, prem, cut); if (sub === 'edit') r = replay.editScene(c, j.id, j); if (sub === 'delete') r = replay.dropScene(c, j.id); if (sub === 'share') r = replay.shareScene(c, j.id, !!j.on);
+    return json(res, r, r.error ? 400 : 200); }
+  // the phone app (/app): everything its screens need to start on this server
+  if (rest === 'app' && M === 'GET') { const L = oversight ? {} : await discordlink.locksFor(c, user, role), D = ['pd', 'fd', 'dot'].filter(d => features.on(c, 'dept_' + d));
+    return json(res, { id: c.id, slug: c.slug, name: c.name, game: gameOf(c), units: unitsOf(c), off: gameOf(c) === 'era' ? [0, 0] : mapOff(c), world: gameOf(c) === 'era' ? [ERA_CAL.a, ERA_CAL.bx, ERA_CAL.bz] : [2000 / 5355, ...mapOff(c).map(v => v * 2000 / 5355)], role, me: user.roblox_name || '', rid: String(user.roblox_id || ''), ...replay.look(c), on: D, locks: L, connected: !!communities.key(c.id) || aiView(c), codes: police.STATUS_CODES.map(k => [k, police.STATUS_LABELS[k] || k]),
+      can: Object.fromEntries(['calls', 'panic', 'unitstatus', 'assign', 'clearcall', 'pd_lookup', 'dept_pd', 'mdtmap', 'replay'].map(k => [k, features.on(c, k)])), replay: features.on(c, 'replay') && (can(role, 'mod') || replay.cfg(c).who === 'dispatch'), muted: push.prefs(user.id).off.includes(c.id) }); }
   if (rest.startsWith('v2/server') && M === 'GET') { const s = await f.snapshot(); res.writeHead(s.status || 502, { 'content-type': 'application/json', 'cache-control': 'no-store', ...s.headers }); return res.end(s.body); }
   if (rest === 'cal') { if (M === 'GET') return json(res, calOf(c)); if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner can move the map calibration.' }, 403);
     const j = await jsonBody(req), num = v => typeof v === 'number' && Number.isFinite(v);
@@ -709,7 +736,7 @@ const communityApi = async (req, res, slug, rest) => {
     if (rest === 'texts/unread' && M === 'GET') return json(res, { unread: texts.unread(c, user) });
     if (rest === 'texts/with' && M === 'GET') { const r = texts.thread(c, user, qs.get('id'), qs.get('after')); return json(res, r, r.error ? 404 : 200); }
     if (rest === 'texts/people' && M === 'GET') return json(res, { people: texts.people(c, user, qs.get('q')) });
-    if (rest === 'texts/send' && M === 'POST') { const j = await jsonBody(req), r = texts.send(c, user, j.to, j.body); return json(res, r, r.error ? 400 : 200); }
+    if (rest === 'texts/send' && M === 'POST') { const j = await jsonBody(req), r = texts.send(c, user, j.to, j.body); if (r.ok) push.text(c, user.roblox_name || user.name || 'Someone', +j.to, j.body).catch(() => {}); return json(res, r, r.error ? 400 : 200); }
     return json(res, { error: 'Not found.' }, 404); }
   // the Civilian phone's Maps: where you are in game right now (on the 2D map picture, 5355 across), and the postals
   if (rest === 'phone/where' && M === 'GET') { if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
@@ -805,7 +832,7 @@ const communityApi = async (req, res, slug, rest) => {
   if (rest === 'delete' && M === 'POST') { if (!can(role, 'owner')) return json(res, { error: 'Only the owner can delete the community.' }, 403);
     if ((await jsonBody(req)).confirm !== c.slug) return json(res, { error: 'Type the address to confirm.' }, 400);
     if (premium.renews(c)) return json(res, { error: 'This server has a Premium subscription that renews. Cancel it under Premium, Manage billing, then delete the server.' }, 400);
-    communities.remove(c.id); feeds.delete(c.id); return json(res, { ok: true }); }
+    communities.remove(c.id); feeds.delete(c.id); try { replay.wipe(c.id); } catch (e) {} return json(res, { ok: true }); }
   return json(res, { error: 'Not found.' }, 404); };
 const legacyKey = id => { if (existsSync(LEGACY_KEY) && !communities.all().some(c => c.erlc_key)) { try { const k = readFileSync(LEGACY_KEY, 'utf8').trim(); if (k) { communities.setKey(id, k); renameSync(LEGACY_KEY, LEGACY_KEY + '.migrated'); } } catch (e) {} } };   // the first server keeps the key the site already had
 const origin = req => (process.env.PUBLIC_URL || `${(req.headers['x-forwarded-proto'] || 'http').split(',')[0]}://${req.headers.host}`).replace(/\/$/, '');
@@ -831,7 +858,9 @@ const botApi = async (req, res, rest) => { const M = req.method, key = String(re
   const person = (o = {}) => { const did = String(o.discord_id || '').replace(/\D/g, ''), rid = String(o.roblox_id || '').replace(/\D/g, ''), rn = String(o.roblox_name || '').trim();
     return did ? users.byDiscord(did) : rid ? users.byRoblox(rid) : rn ? users.byRobloxName(rn) : null; };
   const who = u => u && { discord_id: u.discord_id || null, roblox_id: u.roblox_id ? String(u.roblox_id) : null, roblox_name: u.roblox_name || null, member: members.role(c.id, u.id) || null };
-  if (rest === 'me' && M === 'GET') return ok({ bot: { name: bot.name, permissions: bot.scopes }, server: { name: c.name, slug: c.slug, cad: `${PUBLIC()}/${c.slug}` } });
+  if (rest === 'me' && M === 'GET') return ok({ bot: { name: bot.name, permissions: bot.scopes }, server: { name: c.name, slug: c.slug, cad: `${PUBLIC()}/${c.slug}` }, replay_radio: features.on(c, 'replay') && replay.cfg(c).radio });
+  // what a dispatch bot heard and said on the radio, for Replay: taken only while the owner has it turned on
+  if (rest === 'radio' && M === 'POST') { if (need('calls') || off('replay')) return; if (!replay.cfg(c).radio) return bad('This server doesn’t keep its radio in Replay.', 403); const r = replay.radio(c, J); return r.error ? bad(r.error) : ok(r); }
   // reading the server
   // the game as ER:LC answers /v2/server?Players=true&Vehicles=true&EmergencyCalls=true: players with their place, vehicles and calls,
   // the CAD's own (Civilian tab, AI view) included. For a bot with no ER:LC key of its own, like one on a public server the AI view reads
@@ -968,6 +997,11 @@ const globalApi = async (req, res, rest) => {
   if (!user) return json(res, { error: 'Sign in first.' }, 401);
   // the verification page; anyone else gets a plain not-found
   if (rest === 'me/ping') return json(res, { ok: true });   // open pages check in; a suspended account gets 403 before this and reloads
+  // the phone app's notifications (app/push.mjs)
+  if (rest === 'push' && req.method === 'GET') return json(res, push.info(user.id));
+  if (rest.startsWith('push/') && req.method === 'POST') { if (req.headers['x-oversite'] !== '1' || !sameOrigin(req)) return json(res, { error: 'Bad request.' }, 400); const j = await jsonBody(req);
+    if (rest === 'push/on') { const r = push.subscribe(user.id, j.sub, j.device); return json(res, r, r.error ? 400 : 200); } if (rest === 'push/off') return json(res, push.unsubscribe(user.id, j.endpoint)); if (rest === 'push/prefs') return json(res, push.setPrefs(user.id, j));
+    if (rest === 'push/test') { if (auth.limited(req, 'pushtest', 6, 60000)) return json(res, { error: 'Wait a minute before testing again.' }, 429); const n = await push.test(user.id); return json(res, n ? { ok: true } : { error: 'The notification didn’t go out. Turn notifications off and on again.' }, n ? 200 : 400); } }
   // your Liberty County license for the MDT card reader
   // Premium for your own account: buy it, manage it, see what it boosts
   if (rest === 'me/premium' && req.method === 'GET') return json(res, premium.userInfo(user));
@@ -1141,7 +1175,7 @@ const erlcAppStatus = async live => { const out = { hasKey: !!appKey(), fromEnv:
 const visible = slug => { const c = communities.bySlug(String(slug || '')); return c && !c.settings.profile?.unlisted && !c.hidden && !c.suspended ? c : null; };
 const reviewList = cid => reviews.forServer(cid).map(r => ({ id: r.id, user_id: r.user_id, rating: r.rating, body: r.body, created: r.created, updated: r.updated, reply: r.reply, reply_name: r.reply_name || '', reply_verified: !!r.reply_verified, reply_rid: r.reply_rid || '', roblox_name: r.roblox_name, roblox_id: r.roblox_id, verified: !!r.verified }));
 const runsServer = (cid, uid) => ['owner', 'co_owner'].includes(members.role(cid, uid));
-const SUSPENDED_OK = /^\/(privacy|terms|refunds|health|auth\/logout|liberty-county\.jpg|intro-splash\.js|dropdown\.js|favicon\.ico|icon-[a-z0-9-]+\.(png|svg)|apple-touch-icon(-precomposed)?\.png|manifest\.webmanifest|rbx\/(avatar|bust)\/\d+|support|api\/support)$/;
+const SUSPENDED_OK = /^\/(privacy|terms|refunds|health|auth\/logout|liberty-county\.jpg|intro-splash\.js|dropdown\.js|favicon\.ico|icon-[a-z0-9-]+\.(png|svg)|apple-touch-icon(-precomposed)?\.png|manifest\.webmanifest|app\.webmanifest|sw\.js|rbx\/(avatar|bust)\/\d+|support|api\/support)$/;
 // ── routes ──
 const route = async (req, res) => {
   const url = new URL(req.url, 'http://x'); let path = decodeURIComponent(url.pathname), m0, m0r, aboutPage = false;
@@ -1155,7 +1189,7 @@ const route = async (req, res) => {
   if (vl && (vs !== vl[1] || !communities.bySlug(vs) || RESERVED.has(vs))) { const bySlug = !RESERVED.has(vs) && communities.bySlug(vs), hit = bySlug ? { c: bySlug } : auth.inviteByCode(req, vl[1]);
     if (hit?.c) return redirect(res, `/${hit.c.slug}/vote`, { 'cache-control': 'no-store' });
     return msg(res, auth.currentUser(req), hit?.error ? 'Too many tries' : 'Server not found', hit?.error || 'Check the vote link, or find the server on Explore.', { href: '/explore', label: 'Explore servers' }, hit?.error ? 429 : 404); }
-  const short = path.match(/^\/([a-z0-9-]{3,32})(\/(?:settings|prox|about|vote|staff|apply\/\d{1,9}|course\/\d{1,9}))?\/?$/), sc = short && !RESERVED.has(short[1]) && communities.bySlug(short[1]);
+  const short = path.match(/^\/([a-z0-9-]{3,32})(\/(?:settings|prox|about|vote|staff|replay|apply\/\d{1,9}|course\/\d{1,9}))?\/?$/), sc = short && !RESERVED.has(short[1]) && communities.bySlug(short[1]);
   if (sc) { const sub = short[2] || '', u = auth.currentUser(req); if (u) staffRole(sc, u);
     if (sub === '/vote') { path = `/s/${sc.slug}`; aboutPage = true; req.votePrompt = true; }
     else if (sub === '/about' || (!sub && !(u && (members.role(sc.id, u.id) || (isSiteMod(u) && (url.searchParams.has('watch') || auth.cookies(req).ov_watch === sc.slug)))) && visible(sc.slug))) { path = `/s/${sc.slug}`; aboutPage = true; }
@@ -1326,6 +1360,9 @@ const route = async (req, res) => {
     if (sub === '/voice' && !req.prox) return redirect(res, `/${c.slug}/prox${url.search}`);   // the old address
     if (sub === '/voice' && !premium.isPremium(c)) return msg(res, user, 'Proximity chat is part of Premium', can(role, 'co_owner') ? 'Get Premium for this server to let players hear each other by distance in game.' : 'Ask your server owner to get Premium for proximity chat.', can(role, 'co_owner') ? { href: `/${c.slug}/settings#premium`, label: 'Get Premium' } : { href: `/${c.slug}`, label: 'Back to the CAD' });
     if (sub === '/voice') return page(res, voicePage({ logo: LOGO, user, c, settings: voice.voiceSettings(c), keyOk: !!communities.key(c.id), embed: url.searchParams.has('embed') }));
+    if (sub === '/replay') { if (!features.on(c, 'replay')) return msg(res, user, 'Replay is switched off', 'The server’s owner can turn it on in Settings, under Features.', { href: `/${c.slug}`, label: 'Open CAD' }, 403);
+      const no = can(role, 'mod') ? null : replay.cfg(c).who !== 'dispatch' ? 'Replay is for this server’s staff.' : await lockedOut(c, user, role, 'dispatch'); if (no) return msg(res, user, 'Staff only', no, { href: `/${c.slug}`, label: 'Open CAD' }, 403);
+      return page(res, watched(replayPage({ logo: LOGO, user, c, off: gameOf(c) === 'era' ? [0, 0] : mapOff(c), game: gameOf(c), units: unitsOf(c), base: `/c/${c.slug}/api/replay`, au: gameOf(c) === 'era' }), c, oversight)); }
     if (sub === '/staff') return can(role, 'mod') ? page(res, watched(staffHub({ logo: LOGO, user, c }), c, oversight)) : msg(res, user, 'Staff only', 'The staff page is for Mods and up.', { href: `/${c.slug}`, label: 'Open CAD' }, 403);
     if (sub === '/settings') { if (!can(role, 'co_owner')) return msg(res, user, 'Owners only', 'Only the owner and co-owners can change its settings.', { href: `/${c.slug}`, label: 'Open CAD' }, 403);
       const key = communities.key(c.id), f = feeds.get(c.id), snapName = (() => { try { return f?.snap ? JSON.parse(f.snap.body).Name : ''; } catch (e) { return ''; } })();
@@ -1346,6 +1383,13 @@ const route = async (req, res) => {
     const prio = user ? premium.userInfo(user).on || communities.forUser(user.id).some(x => (x.role === 'owner' || x.role === 'co_owner') && premium.isPremium(x)) : false;   // Premium people and owners of Premium servers go to the top of the inbox
     const id = support.add(user ? user.id : null, topic, email || null, body, String(j.page || '').slice(0, 200), prio); console.log(`support: #${id} ${topic} from ${user ? (user.roblox_name || user.name) : email}`);
     return json(res, { ok: true, id }); }
+  // a replay someone shared: anyone with the link can watch that one scene, without the radio, notes, callers or kills
+  if ((m0r = path.match(/^\/replay\/([0-9a-f]{24})$/))) { const user = auth.currentUser(req), x = auth.limited(req, 'replayshare', 40, 60000) ? null : replay.shared(m0r[1]); if (!x) return msg(res, user, 'Replay not found', 'This link was turned off, or the scene was deleted.', { href: '/', label: 'Home' }, 404);
+    return page(res, replayPage({ logo: LOGO, user, c: x.c, off: gameOf(x.c) === 'era' ? [0, 0] : mapOff(x.c), game: gameOf(x.c), units: unitsOf(x.c), scene: x.scene, au: gameOf(x.c) === 'era' })); }
+  // the phone app: one page, installed from the browser; it signs in like the rest of the site
+  if (path === '/app') { const user = auth.currentUser(req); if (!user) return redirect(res, `/?next=${encodeURIComponent(url.pathname + url.search)}`); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/app')}`);
+    return page(res, appPage({ logo: LOGO, user, servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ id: x.id, slug: x.slug, name: x.name, role: x.role })) })); }
+  if (path === '/sw.js') { const b = readFileSync(join(ROOT, 'sw.js')); res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache', 'content-length': b.length }); return res.end(b); }
   if (path.startsWith('/api/')) return globalApi(req, res, path.slice(5));
   return serve(req, res, path); };
 
@@ -1408,7 +1452,7 @@ const unlock = (req, res, code, next = '/') => { auth.prune(attempts); const ip 
   a.n++; if (a.n >= 5) { a.n = 0; a.until = Date.now() + 60000; } attempts.set(ip, a); return html(res, lockPage('That code is not right.'), 401); };
 const gate = async (req, res) => {
   const url = new URL(req.url, 'http://x'), path = url.pathname;
-  if (path === '/health' || path === '/liberty-county.jpg' || path === '/intro-splash.js' || /^\/(apple-touch-icon(-precomposed)?\.png|icon-(192|512|maskable-512|tab|search-192|search-48)\.png|icon-tab\.svg|manifest\.webmanifest|favicon\.ico)$/.test(path) || path === '/privacy' || path === '/terms' || path === '/refunds' || path === '/developers') return route(req, res);   // legal pages stay public so Roblox and Discord can link to them
+  if (path === '/health' || path === '/liberty-county.jpg' || path === '/intro-splash.js' || /^\/(apple-touch-icon(-precomposed)?\.png|icon-(192|512|maskable-512|tab|search-192|search-48)\.png|icon-tab\.svg|manifest\.webmanifest|app\.webmanifest|sw\.js|favicon\.ico)$/.test(path) || path === '/privacy' || path === '/terms' || path === '/refunds' || path === '/developers') return route(req, res);   // legal pages stay public so Roblox and Discord can link to them
   if (!CODE && (path === '/lock' || path === '/unlock')) return redirect(res, '/');   // the site is open: no code screen to show
   if (path === '/unlock' && req.method === 'POST') { const f = await formBody(req); return unlock(req, res, String(f.get('code') || '').trim()); }
   if (path === '/lock') return html(res, lockPage(), 200, { 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0` });
@@ -1444,6 +1488,15 @@ const probeStatus = c => { const f = feeds.get(c.id), t = Date.now(), watching =
   try { communities.byId(c.id); P.db = { s: 'ok' }; } catch (e) { P.db = { s: 'down', why: 'Oversite couldn’t read this server’s saved data.' }; }
   return P; };
 srvStatus.start(probeStatus);
+// Replay and the phone app hear what bots hear. A server with someone on shift who has the app on their phone keeps being read, so
+// their alerts come even when nobody has the CAD open
+bots.tap((c, ev, d) => { if (!features.on(c, 'replay')) return; if (ev === 'unit.status') replay.event(c.id, 'status', { unit: d.unit, st: d.status, label: d.label, by: d.by }); if (ev === 'panic') replay.event(c.id, 'panic', { unit: d.unit, by: d.player, where: d.where, x: d.x ?? null, z: d.z ?? null }); });
+bots.tap((c, ev, d) => push.heard(c, ev, d, k => callhist.get(c.id, k)));
+push.wire({ snapOf: id => { const s = feeds.get(id)?.snap; return s && Date.now() - s.t < 60000 ? s.body : null; }, locked: (c, u, role, k) => k === 'dispatch' ? lockedOut(c, u, role, k) : lockedOutAll(c, u, role, k) });
+onEvent((cid, e) => { if ((e.type === 'leave.decided' || e.type === 'application.decided') && e.user) { const c = communities.byId(cid); if (c) push.answered(c, e).catch(() => {}); } });
+setInterval(() => { try { for (const id of push.awake()) { const c = communities.byId(id); if (c && !c.suspended && communities.key(id) && !(feeds.get(id)?.clients.size)) feedFor(c).snapshot().catch(() => {}); } } catch (e) { console.log('push awake:', e.message); } }, 10000);
+const pruneReplay = () => { try { replay.prune(premium.isPremium); } catch (e) { console.log('replay prune:', e.message); } }; setTimeout(pruneReplay, 60000); setInterval(pruneReplay, 1800000);
+process.once('SIGTERM', () => { try { replay.flush(); } catch (e) {} process.exit(0); });
 // automations act through the CAD's live stream, the staff command queue and the dispatch board
 automations.wire({ alert: (c, depts, title, text) => feedFor(c).bcast('autoalert', JSON.stringify({ depts, title, text })), command: (c, cmd) => staff.commandAs(c, communities.key(c.id), cmd, 'Oversite Automations'),
   call: (c, dept, where, text) => civ.autoCall(c, dept, where, text) });

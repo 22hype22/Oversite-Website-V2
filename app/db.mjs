@@ -155,7 +155,7 @@ export const sessions = {
 export const DEFAULT_SETTINGS = { depts: { pd: { name: 'Law Enforcement', short: 'LE' }, fd: { name: 'Fire Department', short: 'FD' }, dot: { name: 'Department of Transportation', short: 'DOT' } },
   teams: { Police: 'pd', Sheriff: 'pd', Fire: 'fd', DOT: 'dot', Civilian: '' }, cal: [] };
 const withSettings = c => c && { ...c, settings: { ...DEFAULT_SETTINGS, ...JSON.parse(c.settings || '{}') } };
-export const RESERVED = new Set(['premium', 'api', 'app', 'admin', 'auth', 'c', 'dashboard', 'join', 'invite', 'login', 'logout', 'www', 'oversite', 'settings', 'account', 'help', 'support', 'status', 'new',
+export const RESERVED = new Set(['premium', 'api', 'app', 'replay', 'sw', 'admin', 'auth', 'c', 'dashboard', 'join', 'invite', 'login', 'logout', 'www', 'oversite', 'settings', 'account', 'help', 'support', 'status', 'new',
   // top-level pages and files: a server's address is oversitescad.com/<slug>, so it can't be any of these
   'explore', 's', 'about', 'privacy', 'terms', 'refunds', 'health', 'rbx', 'unlock', 'lock', 'preview', 'newmap', 'relay', 'vendor', 'dispatch', 'intro', 'voice', 'cad', 'server', 'servers', 'home', 'discord', 'roblox', 'docs', 'legal', 'pricing', 'shop', 'store', 'blog', 'static', 'assets', 'profile', 'user', 'users', 'moderation', 'reports', 'icon', 'photos']);
 export const communities = {

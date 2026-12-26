@@ -25,6 +25,7 @@ export const GROUPS = [
     F('unitlist', 'Unit list', 'The cards for every unit down the left side.', { parent: 'dispatch_board', hide: ['.fleet'] }),
     F('unitfilter', 'Department filters', 'The chips that filter units by department.', { parent: 'dispatch_board', hide: ['.rail .chips'] }),
     F('availability', 'Availability and stats', 'The unit availability chart and the online and active call counts.', { parent: 'dispatch_board', hide: ['#avail', '.rail .stats'] }),
+    F('replay', 'Replay', 'Records where units go, their calls and statuses, so staff can watch any moment again on the map: the last hour, or 30 days with Premium. Switched off, nothing is recorded.', { hide: ['[data-replay]'] }),
     F('duty', 'On duty roster', 'Who is on duty, by department.', { parent: 'dispatch_board', hide: ['#dutyCard'] }),
     F('calls', 'Active calls board', 'Every open call with its priority, under the map.', { parent: 'dispatch_board', hide: ['#callsCard'] }),
     F('callalerts', 'Call alerts', 'The panel that pops up for new calls, with suggested units.', { parent: 'dispatch_board', hide: ['#warn'] }),
@@ -178,7 +179,7 @@ export const css = c => ALL.filter(i => i.hide && !on(c, i.key)).flatMap(i => i.
 
 // the plain routes (under /c/<slug>/api/) and the feature each belongs to; routes that depend on what is posted are checked where they're handled
 const ROUTES = [
-  [/^panic(\/clear)?$/, 'panic'], [/^calls\/state$/, 'assign'], [/^reports(\/delete)?$/, 'reports'], [/^srvstatus/, 'status'], [/^radio\//, 'radio'], [/^status$/, 'unitstatus'], [/^units\/me$/, 'unitpick'], [/^units\/ride$/, 'ridewith'], [/^calls\/clear$/, 'clearcall'],
+  [/^panic(\/clear)?$/, 'panic'], [/^calls\/state$/, 'assign'], [/^reports(\/delete)?$/, 'reports'], [/^srvstatus/, 'status'], [/^radio\//, 'radio'], [/^status$/, 'unitstatus'], [/^units\/me$/, 'unitpick'], [/^units\/ride$/, 'ridewith'], [/^calls\/clear$/, 'clearcall'], [/^replay\//, 'replay'],
   [/^mdt\/sign(in|out)$/, 'mdtsignin'], [/^roads$/, 'roads'],
   [/^pd\//, 'dept_pd'], [/^pd\/search$/, 'pd_lookup'], [/^pd\/records\/delete$/, 'pd_delete'],
   [/^staff\/records/, 'st_records'], [/^staff\/logs$/, 'st_logs'], [/^staff\/rdm/, 'st_rdm'], [/^staff\/joincheck/, 'st_joincheck'], [/^staff\/helpspam/, 'st_modcalls'], [/^staff\/arrests/, 'st_arrests'],

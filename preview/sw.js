@@ -1,0 +1,10 @@
+// The phone app's helper in the background: shows notifications and opens the right screen when one is tapped. It keeps nothing but a
+// plain "you're offline" page, so the app is always the newest one.
+const OFF = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title><body style="margin:0;height:100dvh;display:grid;place-content:center;text-align:center;background:#0B0C0E;color:#F0F2F5;font:16px system-ui;padding:24px"><b style="font-size:19px">You’re offline</b><p style="color:#8C9098">Oversite needs the internet to show your server.</p><button onclick="location.reload()" style="font:inherit;font-weight:600;padding:12px 20px;border:0;border-radius:999px">Try again</button>';
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => { if (e.request.mode === 'navigate' && new URL(e.request.url).pathname === '/app') e.respondWith(fetch(e.request).catch(() => new Response(OFF, { headers: { 'content-type': 'text/html; charset=utf-8' } }))); });
+self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch (x) {} const loud = d.kind === 'panic';
+  e.waitUntil(self.registration.showNotification(d.title || 'Oversite', { body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, icon: '/icon-192.png?v=4', badge: '/icon-tab.png?v=5', requireInteraction: loud, vibrate: loud ? [300, 100, 300, 100, 600] : [200], data: { url: d.url || '/app' } })); });
+self.addEventListener('notificationclick', e => { e.notification.close(); const u = new URL(e.notification.data?.url || '/app', self.location.origin); if (u.origin !== self.location.origin) return;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async L => { const w = L.find(c => new URL(c.url).pathname === '/app'); if (w && u.pathname === '/app') { await w.focus().catch(() => {}); w.postMessage({ open: u.href }); return; } return self.clients.openWindow(u.href); })); });

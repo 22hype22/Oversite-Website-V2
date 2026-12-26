@@ -196,7 +196,9 @@ const deliver = async (c, b, event, data, test = false, retry = false) => {
 export const test = (c, id) => { const b = list0(c).find(x => x.id === id); if (!b?.hook) return { error: 'This bot has no events link.' }; return deliver(c, b, 'test', { message: 'Oversite can reach your bot.' }, true); };
 // something happened: every bot that asked for this event, and may see it, gets it
 let enabled = () => true; export const gate = fn => { enabled = fn; };
-export const emit = (c, event, data) => { if (!enabled(c)) return; const need = EVENTS[event]?.[1]; const L = list0(c);
+// the site's own listeners (Replay, the phone app) hear every event, whatever bots are connected
+const taps = []; export const tap = fn => { taps.push(fn); };
+export const emit = (c, event, data) => { for (const f of taps) { try { Promise.resolve(f(c, event, data)).catch(e => console.log('tap:', e.message)); } catch (e) { console.log('tap:', e.message); } } if (!enabled(c)) return; const need = EVENTS[event]?.[1]; const L = list0(c);
   L.forEach(b => { if (!b.hook?.events.includes(event) || !can(b, need) || !within(c, rankOf(L, b))) return; if ((stat.get(b.id)?.fails || 0) >= 50 && Math.random() > 0.05) return;   // a dead link is tried now and then, not every time
     deliver(c, b, event, data).catch(() => {}); }); };
 let within = () => true; export const limit = fn => { within = fn; };
