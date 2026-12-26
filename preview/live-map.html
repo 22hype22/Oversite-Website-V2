@@ -1399,7 +1399,7 @@
 <script src="/map3d.js?v=7" defer></script>
 <script src="/dropdown.js?v=1" defer></script>
 <script src="/license-card.js?v=7" defer></script>
-<script src="/mdt-setup.js?v=3" defer></script><script src="/mapping.js?v=5" defer></script><script src="/loa.js?v=2" defer></script><script src="/duty.js?v=1" defer></script><script src="/monitors.js?v=3" defer></script><script src="/flock.js?v=3" defer></script><script src="/premises.js?v=3" defer></script><script src="/minimap.js?v=1" defer></script><script src="/hospital.js?v=1" defer></script><script src="/transit.js?v=1" defer></script><script src="/boats.js?v=1" defer></script><script src="/civ-phone.js?v=15" defer></script><script src="/civ-apps.js?v=1" defer></script>
+<script src="/mdt-setup.js?v=3" defer></script><script src="/mapping.js?v=5" defer></script><script src="/loa.js?v=2" defer></script><script src="/duty.js?v=1" defer></script><script src="/city.js?v=1" defer></script><script src="/monitors.js?v=3" defer></script><script src="/flock.js?v=3" defer></script><script src="/premises.js?v=3" defer></script><script src="/minimap.js?v=1" defer></script><script src="/hospital.js?v=1" defer></script><script src="/transit.js?v=1" defer></script><script src="/boats.js?v=1" defer></script><script src="/civ-phone.js?v=15" defer></script><script src="/civ-apps.js?v=1" defer></script>
 <script src="/court.js?v=1" defer></script>
 <style id="phone">
   /* ───────── phones: the map fills the screen and the panels live in a bottom sheet with tabs ───────── */
@@ -4520,7 +4520,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     es.addEventListener('panics', e => { try { for (const p of JSON.parse(e.data) || []) dispatchEvent(new CustomEvent('panic', { detail: p })); } catch (x) {} });
     es.addEventListener('panicclear', e => { try { dispatchEvent(new CustomEvent('panicclear', { detail: JSON.parse(e.data) })); } catch (x) {} });   // suspended (you or this server): reload straight into the notice
     // the law enforcement MDT: 10-codes, and records (warrants, BOLOs, stops and backup calls) as officers write them
-    for (const ev of ['callnote', 'callnotes', 'unitstatus', 'unitstatuses', 'pdrec', 'deptreports', 'alpr', 'autoalert', 'monitor', 'hospital']) es.addEventListener(ev, e => { try { dispatchEvent(new CustomEvent('ov:' + ev, { detail: JSON.parse(e.data) })); } catch (x) {} });
+    for (const ev of ['callnote', 'callnotes', 'unitstatus', 'unitstatuses', 'pdrec', 'deptreports', 'alpr', 'autoalert', 'monitor', 'hospital', 'city']) es.addEventListener(ev, e => { try { dispatchEvent(new CustomEvent('ov:' + ev, { detail: JSON.parse(e.data) })); } catch (x) {} });
     es.addEventListener('roads', e => { try { window.ROADNET?.setOv(JSON.parse(e.data).ov); } catch (x) {} });   // an owner fixed a road: re-route now
     es.addEventListener('err', e => { let j = {}; try { j = JSON.parse(e.data); } catch (x) {}
       if (j.code === 2000) { if (S.key) seedKey(); else status(ERR[2000], 'err'); return; }

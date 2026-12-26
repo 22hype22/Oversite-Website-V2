@@ -190,6 +190,8 @@ export const autoCall = (c, dept, location, details, pos = null) => { if (!civCa
   const xz = Array.isArray(pos) && pos.every(Number.isFinite) ? pos : [null, null];
   return q('INSERT INTO civ_calls (community_id, user_id, name, dept, location, details, at, x, z) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(c.id, 0, 'Oversite', DEPT_TEAM[dept] ? dept : 'pd', T(location, 80) || 'Unknown location', T(details, 300), now(), xz[0], xz[1]); };
+// a call from Living City (app/city.mjs): someone who isn't a player, at a place on the map. Gives back the call's key on the board
+export const cityCall = (c, dept, location, details, name, pri, pos) => { const key = dispatchCall(c, '', dept, location, details, pri), id = +/^CIV(\d+)/.exec(key)[1]; q('UPDATE civ_calls SET name = ?, x = ?, z = ? WHERE id = ?').run(T(name, 60), pos[0], pos[1], id); return key; };
 let civCallsXZ = false;
 // a call a dispatcher writes on the board by hand, with the priority they give it (1 urgent, 2 normal, 3 low)
 let civCallsPri = false;
