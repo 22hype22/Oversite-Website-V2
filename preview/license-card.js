@@ -55,7 +55,9 @@
   const add = () => { if (document.getElementById('lcardCss')) return; const st = document.createElement('style'); st.id = 'lcardCss'; st.textContent = CSS; document.head.appendChild(st);
     const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;800&family=Reenie+Beanie&display=swap'; document.head.appendChild(f); };
   const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const iss = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[2]}/${m[3]}/${m[1]}` : ''; };
+  const iss = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? (window.OVERSITE?.game === 'era' ? `${m[3]}/${m[2]}/${m[1]}` : `${m[2]}/${m[3]}/${m[1]}`) : ''; };
+  const AU = () => window.OVERSITE?.game === 'era';   // Australian: centimetres, kilograms, day before month
+  const size = t => { if (!AU()) return t || ''; let m = /^(\d)' (\d+)"$/.exec(t || ''); if (m) return Math.round((m[1] * 12 + +m[2]) * 2.54) + ' cm'; m = /^(\d+) lbs$/.exec(t || ''); return m ? Math.round(m[1] / 2.20462) + ' kg' : t || ''; };
   const own = u => /^\/[\w\/.?=-]+$/.test(u || '') ? u : '';   // a picture on this site only, like the seal
   const html = (d = {}) => { add(); const photo = /^\d+$/.test(String(d.rid || '')) ? `<img src="/rbx/bust/${esc(d.rid)}" alt="" onerror="this.remove()">` : '';
     const col = /^#[0-9a-fA-F]{6}$/.test(d.color || '') ? d.color : '', era = window.OVERSITE?.game === 'era', ttl = d.title || (era ? 'Redgum' : 'Liberty County'), seal = /^\/[\w\/.?=-]+$/.test(d.seal || '') ? `<span class="lc-seal own"><img src="${esc(d.seal)}" alt="" onerror="this.parentNode.className='lc-seal'"></span>` : era ? '<span class="lc-seal own"></span>' : '<span class="lc-seal"></span>';   // an ERA server's card is Redgum's, without Liberty County's seal
@@ -68,7 +70,7 @@
       <span class="lc-k lc-k1"><b>AGE</b><span>${esc(d.age)}</span></span><span class="lc-k lc-k2"><b>OCC</b><span>${esc(d.occ)}</span></span><span class="lc-addr">Address: ${esc(d.addr || 'N/A')}</span>
       <span class="lc-gh">${photo}</span>
       <span class="lc-row lc-r1"><span><b>GNDR</b>${esc(d.gndr)}</span><span><b>HAIR</b>${esc(d.hair)}</span><span><b>EYES</b>${esc(d.eyes)}</span></span>
-      <span class="lc-row lc-r2"><span><b>HGT</b>${esc(d.hgt)}</span><span><b>WGT</b>${esc(d.wgt)}</span></span>
+      <span class="lc-row lc-r2"><span><b>HGT</b>${esc(size(d.hgt))}</span><span><b>WGT</b>${esc(size(d.wgt))}</span></span>
       <span class="lc-scan"></span><span class="lc-stamp">VERIFIED</span>${back ? `<span class="lc-bk"><img src="${esc(back)}" alt="Back of the card" onerror="this.closest('.lcard').querySelector('.lc-fl')?.remove()"></span><button type="button" class="lc-fl" aria-pressed="false" aria-label="Show the back of the card">${FLIP}Flip</button>` : ''}</div>`; };
   // turning the card over: the class says which side shows, the animation turns it (added to whatever the page already does with the card,
   // such as dragging it onto the MDT reader); a click mid-turn is ignored so the picture always swaps at the edge-on moment
@@ -86,5 +88,5 @@
   document.addEventListener('click', e => { const b = e.target.closest?.('.lcard .lc-fl'); if (!b) return; e.preventDefault(); e.stopPropagation(); flip(b.closest('.lcard')); }, true);
   // what ER:LC calls you on the license: your team in game
   const OCC = { Fire: 'Firefighter', Police: 'Police Officer', Sheriff: 'Sheriff Deputy', DOT: 'DOT Worker', Civilian: 'Civilian', Jail: 'Inmate' };
-  window.LicenseCard = { html, occ: team => OCC[team] || team || '' };
+  window.LicenseCard = { size, html, occ: team => OCC[team] || team || '' };
 })();

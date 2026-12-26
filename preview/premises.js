@@ -160,7 +160,7 @@
 
   // ── a 911 call inside a note's circle or area: an alert for the units, opening the note ──
   const told = new Set(); let watching = false;
-  const W = (x, z) => window.ovToWorld ? window.ovToWorld(x, z) : [x * G2M, z * G2M];
+  const W = (x, z) => window.ovToWorld ? window.ovToWorld(x, z) : ERAM && OV.eraCal ? [x * OV.eraCal.a + OV.eraCal.bx, z * OV.eraCal.a + OV.eraCal.bz] : [x * G2M, z * G2M];
   const inside = (poly, x, y) => { let k = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) k = !k; } return k; };
   const near = (n, c) => { if (n.area) return inside(n.area.map(a => W(a[0], a[1])), c.x, c.y); const w = W(n.x, n.z); return Math.hypot(w[0] - c.x, w[1] - c.y) <= n.radius * G2M + 4; };
   const check = () => { if (!D) return; const now = Date.now();

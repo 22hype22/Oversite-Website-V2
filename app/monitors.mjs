@@ -4,6 +4,7 @@
 // Positions are ER:LC map coordinates, like Boundaries and Safe zones. Monitors and their logs are tables.
 import { db } from './db.mjs';
 import { postalNear } from './police.mjs';
+import { isEra, nearPostal } from './eramap.mjs';
 
 db.exec(`CREATE TABLE IF NOT EXISTS monitors (id INTEGER PRIMARY KEY, community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, rid TEXT NOT NULL, name TEXT NOT NULL,
   reason TEXT NOT NULL DEFAULT '', zones TEXT NOT NULL DEFAULT '[]', nogo TEXT NOT NULL DEFAULT '[]', by_name TEXT, created INTEGER NOT NULL, ends INTEGER, removed INTEGER,
@@ -23,11 +24,11 @@ const areas = a => (Array.isArray(a) ? a : []).slice(0, MAX_AREAS).map(p => (Arr
 const parse = t => { try { return JSON.parse(t || '[]'); } catch (e) { return []; } };
 const inside = (pts, x, z) => { let a = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, zi] = pts[i], [xj, zj] = pts[j];
   if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) a = !a; } return a; };
-const where = (x, z) => postalNear(x, z) || '';
+const where = (cid, x, z) => (isEra(cid) ? nearPostal : postalNear)(x, z) || '';
 
 // ── monitors ──
 const mon = m => m && { id: m.id, rid: m.rid, name: m.name, reason: m.reason, zones: parse(m.zones), nogo: parse(m.nogo), by: m.by_name, created: m.created, ends: m.ends, state: m.state || '',
-  state_at: m.state_at, x: m.x, z: m.z, seen: m.seen, where: m.x != null ? where(m.x, m.z) : '' };
+  state_at: m.state_at, x: m.x, z: m.z, seen: m.seen, where: m.x != null ? where(m.community_id, m.x, m.z) : '' };
 const active = cid => q('SELECT * FROM monitors WHERE community_id = ? AND removed IS NULL ORDER BY created DESC').all(cid);
 export const monitors = c => { expire(c); return active(c.id).map(mon); };
 const log = (cid, m, kind, text, x = null, z = null) => q('INSERT INTO monitor_log (community_id, monitor_id, kind, text, x, z, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(cid, m.id, kind, text, x, z, Date.now());
@@ -61,7 +62,7 @@ export const observe = (c, body, alert) => { const now = Date.now(); if (now - (
   for (const m of active(c.id)) { const p = byRid.get(m.rid), was = m.state || '';
     if (!p) { if (was && was !== 'offline') { q('UPDATE monitors SET state = ?, state_at = ? WHERE id = ?').run('offline', now, m.id); log(c.id, m, 'offline', 'Left the game'); } continue; }
     const zones = parse(m.zones), nogo = parse(m.nogo), bad = nogo.some(a => inside(a, p.x, p.z)), ok = !zones.length || zones.some(a => inside(a, p.x, p.z));
-    const st = bad ? 'nogo' : ok ? 'in' : 'out', w = where(p.x, p.z), back = was === 'out' || was === 'nogo';
+    const st = bad ? 'nogo' : ok ? 'in' : 'out', w = where(c.id, p.x, p.z), back = was === 'out' || was === 'nogo';
     if (st !== was) { q('UPDATE monitors SET state = ?, state_at = ?, x = ?, z = ?, seen = ? WHERE id = ?').run(st, now, p.x, p.z, now, m.id);
       const text = st === 'out' ? `Left their area${w ? ', ' + w : ''}` : st === 'nogo' ? `Went into a no-go zone${w ? ', ' + w : ''}` : back ? `Back in their area${w ? ', ' + w : ''}` : `In the game${w ? ', ' + w : ''}`;
       log(c.id, m, st === 'in' && !back ? 'online' : st, text, p.x, p.z);

@@ -1437,8 +1437,8 @@
 <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
 <script src="/map3d.js?v=7" defer></script>
 <script src="/dropdown.js?v=1" defer></script>
-<script src="/license-card.js?v=5" defer></script>
-<script src="/mdt-setup.js?v=3" defer></script><script src="/mapping.js?v=5" defer></script><script src="/loa.js?v=2" defer></script><script src="/duty.js?v=1" defer></script><script src="/monitors.js?v=3" defer></script><script src="/flock.js?v=3" defer></script><script src="/premises.js?v=2" defer></script><script src="/minimap.js?v=1" defer></script><script src="/hospital.js?v=1" defer></script><script src="/transit.js?v=1" defer></script><script src="/boats.js?v=1" defer></script><script src="/civ-phone.js?v=15" defer></script><script src="/civ-apps.js?v=1" defer></script>
+<script src="/license-card.js?v=6" defer></script>
+<script src="/mdt-setup.js?v=3" defer></script><script src="/mapping.js?v=5" defer></script><script src="/loa.js?v=2" defer></script><script src="/duty.js?v=1" defer></script><script src="/monitors.js?v=3" defer></script><script src="/flock.js?v=3" defer></script><script src="/premises.js?v=3" defer></script><script src="/minimap.js?v=1" defer></script><script src="/hospital.js?v=1" defer></script><script src="/transit.js?v=1" defer></script><script src="/boats.js?v=1" defer></script><script src="/civ-phone.js?v=15" defer></script><script src="/civ-apps.js?v=1" defer></script>
 <script src="/court.js?v=1" defer></script>
 <style id="phone">
   /* ───────── phones: the map fills the screen and the panels live in a bottom sheet with tabs ───────── */
@@ -1979,6 +1979,18 @@
 
 <script id="units" type="application/json">[{"id":"pd-6023","model":"Explorer PPV","dept":"pd","name":"PD 6023","crew":["22hype22","sppoklex","relukt"],"ranks":["Chief of Police","Sergeant","Officer"],"kind":"cruiser","uid":"45623","route":"R0","t":0.42,"dir":1,"speed":0.011,"since":6137},{"id":"fd-4120","model":"Pierce Engine","dept":"fd","name":"FD 4120","crew":["marlowe_j","ttx_ash"],"ranks":["Captain","Firefighter"],"kind":"engine","uid":"31564","route":"R1","t":0.28,"dir":1,"speed":0.008,"since":2711},{"id":"dot-2209","model":"F-350 Arrow Board","dept":"dot","name":"DOT 2209","crew":["cone_daddy"],"ranks":["Supervisor"],"kind":"dot","uid":"34654","route":"R2","t":0.88,"dir":-1,"speed":0.007,"since":10422},{"id":"pd-1207","model":"Charger Pursuit","dept":"pd","name":"PD 1207","crew":["nova.k","bryce_v"],"ranks":["Lieutenant","Officer"],"kind":"cruiser","uid":"34664","route":"R3","t":0.61,"dir":-1,"speed":0.01,"since":1503},{"id":"pd-3310","model":"Tahoe PPV","dept":"pd","name":"PD 3310","crew":["ghostrider44"],"ranks":["Corporal"],"kind":"cruiser","uid":"38812","route":"R4","t":0.12,"dir":1,"speed":0.012,"since":4290},{"id":"fd-2201","model":"Rescue 1","dept":"fd","name":"FD 2201","crew":["ember_lux","dan.holt","mk_ruiz"],"ranks":["Battalion Chief","Firefighter","Probationary"],"kind":"engine","uid":"29907","route":"R5","t":0.05,"dir":1,"speed":0.007,"since":8004},{"id":"dot-1180","model":"Plow Truck","dept":"dot","name":"DOT 1180","crew":["plow_king","ash_dot"],"ranks":["Operator","Operator"],"kind":"dot","uid":"36012","route":"R6","t":0.85,"dir":-1,"speed":0.006,"since":13355},{"id":"pd-4501","model":"Explorer PPV","dept":"pd","name":"PD 4501","crew":["kzz_mike"],"ranks":["Trainee"],"kind":"cruiser","uid":"41155","route":"R7","t":0.66,"dir":-1,"speed":0.011,"since":622}]</script>
 <script>
+/* ── speed and distance in the unit the server picked (Settings, General, Units): everything shown goes through here ── */
+(() => { const KM = window.OVERSITE?.units === 'metric', mi = m => m / 1609.344;
+  window.MEAS = { metric: KM, spd: KM ? 'km/h' : 'mph', dist: KM ? 'km' : 'mi',
+    speed: v => KM ? Math.round(v * 1.609344) : v,                                       // the CAD counts in mph
+    far: m => (KM ? m / 1000 : mi(m)).toFixed(1),                                         // metres, as a plain number of km or miles
+    near: m => { if (KM) return m < 1000 ? `${m < 300 ? Math.max(10, Math.round(m / 10) * 10) : Math.round(m / 50) * 50} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
+      const ft = m * 3.281; return ft < 1000 ? `${Math.max(50, Math.round(ft / 50) * 50)} ft` : `${(ft / 5280).toFixed(ft < 52800 ? 1 : 0)} mi`; },
+    exact: m => KM ? (m < 160 ? Math.round(m) + ' m' : (m / 1000).toFixed(2) + ' km') : mi(m) < 0.1 ? Math.round(mi(m) * 5280) + ' ft' : mi(m).toFixed(2) + ' mi',
+    aloud: t => t.replace(/(\d) km\b/g, '$1 kilometers').replace(/(\d) m\b/g, '$1 meters') };
+  document.querySelectorAll('.spd').forEach(e => { if (e.nextSibling && /^ mph/.test(e.nextSibling.nodeValue || '')) e.nextSibling.nodeValue = ' ' + window.MEAS.spd; }); })();
+</script>
+<script>
 /* a call's units: c.unit leads it, c.more lists the units sent to help (a big fire can need several) */
 window.onIt = (c, n) => !!n && !!c && (c.unit === n || (c.more || []).some(m => m.name === n));
 window.callUnits = c => c && c.unit ? [c.unit, ...(c.more || []).map(m => m.name)] : [];
@@ -2391,7 +2403,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
         el.style.backgroundSize = `${size2}px ${size2}px`; if (curMap && m.bg !== bgFor(m)) { m.bg = bgFor(m); el.style.backgroundImage = `url("${m.bg}")`; } const fx = m.cx ?? u.x, fy = m.cy ?? u.y; el.style.backgroundPosition = `${m.w/2 - fx*s2}px ${m.h/2 - fy*s2}px`; el.style.setProperty('--ox', ((u.x - fx) * s2).toFixed(1) + 'px'); el.style.setProperty('--oy', ((u.y - fy) * s2).toFixed(1) + 'px');
         el.querySelector('.pin').style.transform = `rotate(${u.heading + Math.PI/2}rad)`; const nh = !!u.live && !u.headingKnown; if (el.classList.contains('nohead') !== nh) el.classList.toggle('nohead', nh); } }
     if (ts - tick >= 1000) { tick = ts; const now = Date.now();
-      for (const { el, u } of spds) el.textContent = u.live ? u.mph : (u.task ? (u.task.i >= u.task.path.length - 1 ? 0 : Math.round(u.task.mps * 2.237)) : Math.round(u.speed * seg[u.route][seg[u.route].length-1] * 2.237 * (0.92 + 0.16 * Math.abs(Math.sin(ts / 4000 + u.t * 9)))));
+      for (const { el, u } of spds) el.textContent = MEAS.speed(u.live ? u.mph : (u.task ? (u.task.i >= u.task.path.length - 1 ? 0 : Math.round(u.task.mps * 2.237)) : Math.round(u.speed * seg[u.route][seg[u.route].length-1] * 2.237 * (0.92 + 0.16 * Math.abs(Math.sin(ts / 4000 + u.t * 9))))));
       for (const { el, u } of timers) { const s = Math.floor((now - u.startedAt) / 1000);
         el.textContent = `${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
       for (const { el, u } of bars) if (el) el.style.setProperty('--p', Math.min(100, (now - u.startedAt) / 36e5 / 8 * 100).toFixed(1) + '%'); }
@@ -2605,14 +2617,14 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
       if (!c.unit) {
         const dept = deptFor(c.code), all = nearest(c), free = all.filter(n => !CALLS.some(k => onIt(k, n.u.name))), pref = free.filter(n => n.u.dept === dept), rest = free.filter(n => n.u.dept !== dept);
         const list = [...pref.slice(0, 3), ...rest.slice(0, 2)];
-        extra += `<div class="pick"><div class="lbl">Send a unit${pref.length ? '' : ' (no ' + dept.toUpperCase() + ' units free)'}:</div>` + (list.length ? list.map((n, i) => `<button type="button" class="u${i === 0 && n.u.dept === dept ? ' best' : ''}" style="--acc:${COL[n.u.dept]}" data-send="${esc(n.u.id)}|${c.startedAt}"><i></i><b>${esc(n.u.name)}</b><small>${(n.d / 1609 * 1.2).toFixed(1)} mi</small><span class="go">${i === 0 && n.u.dept === dept ? 'Recommended' : 'Send'}</span></button>`).join('') : '<div class="r">No units available.</div>') + `</div>`;
+        extra += `<div class="pick"><div class="lbl">Send a unit${pref.length ? '' : ' (no ' + dept.toUpperCase() + ' units free)'}:</div>` + (list.length ? list.map((n, i) => `<button type="button" class="u${i === 0 && n.u.dept === dept ? ' best' : ''}" style="--acc:${COL[n.u.dept]}" data-send="${esc(n.u.id)}|${c.startedAt}"><i></i><b>${esc(n.u.name)}</b><small>${MEAS.far(n.d * 1.2)} ${MEAS.dist}</small><span class="go">${i === 0 && n.u.dept === dept ? 'Recommended' : 'Send'}</span></button>`).join('') : '<div class="r">No units available.</div>') + `</div>`;
         extra += `<div class="acts"><button type="button" class="clr" data-clear="${c.startedAt}" title="False alarm or no longer needed">Clear call</button></div>`;   // a false alarm can go without sending anyone
       } else {
-        const names = callUnits(c), dist = u => u ? (Math.hypot(u.x - c.x, u.y - c.y) / 1609 * 1.2).toFixed(1) + ' mi' : '';
+        const names = callUnits(c), dist = u => u ? MEAS.far(Math.hypot(u.x - c.x, u.y - c.y) * 1.2) + ' ' + MEAS.dist : '';
         extra += `<div class="asg2"><div class="lbl">On this call <b>${names.length}</b></div>` + names.map((name, i) => { const u = (window.UNITS || []).find(x => x.name === name), dept = (u && u.dept) || (i ? (c.more[i - 1] || {}).dept : c.dept);
           return `<div class="un" style="--acc:${COL[dept] || '#8C9098'}"><i></i><b>${esc(name)}</b><small>${i ? 'assisting' : STAGE_TXT[c.stage] || ''}${u ? ' · ' + dist(u) : ''}</small><button type="button" class="x" data-unassign="${esc(name)}|${c.startedAt}" aria-label="Take ${esc(name)} off this call" title="Take off this call">&times;</button></div>`; }).join('') + `</div>`;
         if (adding === c.startedAt) { const dept = deptFor(c.code), free = nearest(c).filter(n => !CALLS.some(k => onIt(k, n.u.name))), opts = [...free.filter(n => n.u.dept === dept), ...free.filter(n => n.u.dept !== dept)].slice(0, 5);
-          extra += `<div class="pick"><div class="lbl">Add a unit:</div>` + (opts.length ? opts.map(n => `<button type="button" class="u" style="--acc:${COL[n.u.dept]}" data-add="${esc(n.u.id)}|${c.startedAt}"><i></i><b>${esc(n.u.name)}</b><small>${(n.d / 1609 * 1.2).toFixed(1)} mi</small><span class="go">Add</span></button>`).join('') : '<div class="lbl">No free units right now.</div>') + `</div>`; }
+          extra += `<div class="pick"><div class="lbl">Add a unit:</div>` + (opts.length ? opts.map(n => `<button type="button" class="u" style="--acc:${COL[n.u.dept]}" data-add="${esc(n.u.id)}|${c.startedAt}"><i></i><b>${esc(n.u.name)}</b><small>${MEAS.far(n.d * 1.2)} ${MEAS.dist}</small><span class="go">Add</span></button>`).join('') : '<div class="lbl">No free units right now.</div>') + `</div>`; }
         extra += `<div class="acts"><button type="button" data-adding="${c.startedAt}">${adding === c.startedAt ? 'Done' : '+ Add unit'}</button><button type="button" class="clr" data-clear="${c.startedAt}">Clear call</button></div>`;
       }
       return alertRow(c, `${c.code} ${esc(c.type)}`, `<span>${esc(c.where)}</span> · <span data-start="${c.startedAt}">${fmtAge((now - c.startedAt) / 1000)}</span>`, extra); }).join('');
@@ -3027,7 +3039,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
     let msg = 'No action needed.';
     if (mine && mine.stage < 2) msg = `Responding to ${mine.code} at ${mine.where}. Mark 10-23 on arrival.`;
     else if (mine) msg = `On scene at ${mine.where}. Clear the call when finished.`;
-    else if (pend.length) { const c = pend.sort((a, b) => a.pri - b.pri)[0]; const d = Math.hypot(u.x - c.x, u.y - c.y) / 1609 * 1.2; msg = `Unassigned P${c.pri} ${c.code} at ${c.where}, ${d.toFixed(1)} mi away.`; }
+    else if (pend.length) { const c = pend.sort((a, b) => a.pri - b.pri)[0]; const d = Math.hypot(u.x - c.x, u.y - c.y) * 1.2; msg = `Unassigned P${c.pri} ${c.code} at ${c.where}, ${MEAS.far(d)} ${MEAS.dist} away.`; }
     $('fdAssistText').textContent = msg; const b = $('tnavCalls'); b.hidden = !pend.length; b.textContent = pend.length; };
   // ── signing in: the MDT stays locked until you tap your license, pick your rank and type a password (roleplay; never saved or sent) ──
   const licStyle = () => { const S = window.OVERSITE?.license; return S ? { title: S.title, color: S.color, seal: S.seal === 'icon' && window.OVERSITE.slug ? `/c/${window.OVERSITE.slug}/icon` : '', front: S.front || '', back: S.back || '' } : {}; };   // a Premium server's own license card, with its front and back pictures
@@ -3305,7 +3317,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
 /* community pages: the community's own department names on the tabs and filter chips, and the logo leads back to the dashboard */
 (() => { const O = window.OVERSITE; if (!O) return; const D = O.depts || {};
   for (const d of ['pd', 'fd', 'dot']) { const own = (window.DIVS || []).filter(x => x.kind === d), n = own.length ? { short: own.map(x => x.short).join(' / ') } : D[d]; if (!n) continue;   // with the server's own departments, the chip is theirs
-    const tab = document.querySelector(`.menu [data-view="mdt"][data-dept="${d}"]:not([data-div])`); if (tab && n.name) tab.textContent = n.name;
+    const tab = document.querySelector(`.menu [data-view="mdt"][data-dept="${d}"]:not([data-div])`); if (tab && n.name) { tab.textContent = tab.dataset.full = n.name; dispatchEvent(new Event("resize")); }
     const chip = document.querySelector(`[data-filter="${d}"]`); if (chip) { const b = chip.querySelector('b'); chip.textContent = ' ' + n.short; if (b) chip.prepend(b); } }
   // the round avatar top right is the person's own account: their Roblox headshot, opening their account page
   const avEl = document.querySelector('header .avatar');
@@ -3506,7 +3518,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
       ${markBlock(j, p)}
       ${actions(p.name, p.rid, '')}
       ${L && !L.none ? `<h4>Driver's license</h4><div class="pd-kv"><div><span>License no.</span><b>${esc(L.num)}</b></div><div><span>Age</span><b>${esc(L.age || '–')}</b></div><div><span>Sex</span><b>${esc(L.gndr || '–')}</b></div><div><span>Issued</span><b>${esc(L.iss || '–')}</b></div>
-        <div><span>Height</span><b>${esc(L.hgt || '–')}</b></div><div><span>Weight</span><b>${esc(L.wgt || '–')}</b></div><div><span>Hair / eyes</span><b>${esc([L.hair, L.eyes].filter(Boolean).join(' / ') || '–')}</b></div><div><span>Address</span><b title="${esc(L.addr)}">${esc(L.addr || '–')}</b></div></div>` : ''}
+        <div><span>Height</span><b>${esc(window.LicenseCard?.size(L.hgt) || L.hgt || '–')}</b></div><div><span>Weight</span><b>${esc(window.LicenseCard?.size(L.wgt) || L.wgt || '–')}</b></div><div><span>Hair / eyes</span><b>${esc([L.hair, L.eyes].filter(Boolean).join(' / ') || '–')}</b></div><div><span>Address</span><b title="${esc(L.addr)}">${esc(L.addr || '–')}</b></div></div>` : ''}
       ${licBlock(j)}${boatBlock(j)}
       ${j.character ? `<h4>Character</h4><div class="pd-kv"><div><span>Name</span><b>${esc([j.character.first, j.character.last].filter(Boolean).join(' ') || '–')}</b></div><div><span>Born</span><b>${esc(j.character.dob || '–')}</b></div><div><span>Phone</span><b>${esc(j.character.phone || '–')}</b></div><div><span>Occupation</span><b>${esc(j.character.occupation || '–')}</b></div><div><span>Address</span><b title="${esc(j.character.address || '')}">${esc(j.character.address || '–')}</b></div></div>` : ''}
       ${j.flags.length ? `<h4>Open warrants and BOLOs</h4><div class="pd-list">${j.flags.map(histRow).join('')}</div>` : ''}
@@ -3932,14 +3944,14 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   const el = document.createElement('div'); el.className = 'gpsnav'; el.id = 'navView'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Directions');
   el.innerHTML = '<canvas></canvas><div class="nav-top"><div class="nav-ic"></div><div><b></b><span></span></div></div><div class="nav-then" hidden></div>'
     + '<button type="button" class="nav-fs" title="Full screen" aria-label="Full screen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="g" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="s" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" style="display:none"/></svg></button><button type="button" class="nav-snd" aria-pressed="true" title="Spoken directions"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>'
-    + '<div class="nav-bot"><div class="eta"><b>--:--</b><small>arrival</small></div><div><b>0</b><small>min</small></div><div><b>0</b><small>mi</small></div><button type="button" class="nav-btn nav-arr" hidden>On scene</button><button type="button" class="nav-btn nav-end">End</button></div>';
+    + '<div class="nav-bot"><div class="eta"><b>--:--</b><small>arrival</small></div><div><b>0</b><small>min</small></div><div><b>0</b><small>' + MEAS.dist + '</small></div><button type="button" class="nav-btn nav-arr" hidden>On scene</button><button type="button" class="nav-btn nav-end">End</button></div>';
   screen.appendChild(el);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), Q = c => el.querySelector(c), snd = Q('.nav-snd');
   const img = new Image(); let imgSrc = '';
   const place = full => { el.classList.toggle('full', full); const fs = Q('.nav-fs'); fs.title = full ? 'Exit full screen' : 'Full screen'; fs.querySelector('.g').style.display = full ? 'none' : ''; fs.querySelector('.s').style.display = full ? '' : 'none';
     const to = full ? screen : (box() || screen); if (el.parentElement !== to) to.appendChild(el); };
-  const W2M = 1.2, FT = 3.281;                                    // map units to metres, as the rest of the CAD counts distance
-  const fmt = d => { const ft = d * W2M * FT; return ft < 1000 ? `${Math.max(50, Math.round(ft / 50) * 50)} ft` : `${(ft / 5280).toFixed(ft < 5280 * 10 ? 1 : 0)} mi`; };
+  const W2M = 1.2;                                                // map units to metres, as the rest of the CAD counts distance
+  const fmt = d => MEAS.near(d * W2M);
   const myUnit = () => { const n = (window.ME && window.ME.name || '').toLowerCase(), d = window.mdtDept || 'fd', U = window.UNITS || [];
     return (n && U.find(u => u.dept === d && (u.crew || []).some(c => c.toLowerCase() === n))) || (window.HOSTED ? null : U.find(u => u.dept === d)) || null; };
   let on = false, callT = 0, R = null, cum = null, man = [], rAt = 0, rot = null, spoke = {}, arrived = false, raf = 0;
@@ -3960,14 +3972,14 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     for (const m of M) { const a = Math.abs(m.d) * 180 / Math.PI, r = m.d > 0; m.k = a > 150 ? 'uturn' : a > 62 ? (r ? 'right' : 'left') : (r ? 'slight-right' : 'slight-left');
       m.t = a > 150 ? 'Make a U-turn' : a > 62 ? (r ? 'Turn right' : 'Turn left') : (r ? 'Bear right' : 'Bear left'); }
     M.push({ at: C[C.length - 1], k: 'arrive', t: 'Arrive at the call' }); return { P, C, M }; };
-  window.NAVKIT = { build, svg, fmt, W2M, FT };   // the civilian tab draws its task directions with these too
+  window.NAVKIT = { build, svg, fmt, W2M };   // the civilian tab draws its task directions with these too
   const route = (u, c) => { const pts = window.roadRoute ? window.roadRoute(u.x, u.y, c.x, c.y) : [[u.x, u.y], [c.x, c.y]]; const b = build(pts); R = b.P; cum = b.C; man = b.M; rAt = performance.now(); spoke = {}; };
   // where you are along the route: the nearest point on it, and how far along that is
   const along = (x, y) => { let best = Infinity, at = 0, px = R[0][0], py = R[0][1];
     for (let i = 0; i < R.length - 1; i++) { const [ax, ay] = R[i], [bx, by] = R[i + 1], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)), qx = ax + dx * t, qy = ay + dy * t, d = Math.hypot(x - qx, y - qy);
       if (d < best) { best = d; at = cum[i] + Math.sqrt(L) * t; px = qx; py = qy; } } return { off: best, at, px, py }; };
   const pointAt = s => { let i = 0; while (i < cum.length - 2 && cum[i + 1] < s) i++; const t = (s - cum[i]) / ((cum[i + 1] - cum[i]) || 1); return [R[i][0] + (R[i + 1][0] - R[i][0]) * t, R[i][1] + (R[i + 1][1] - R[i][1]) * t]; };
-  const say = t => { if (snd.getAttribute('aria-pressed') !== 'true' || !window.speechSynthesis) return; try { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(t), { rate: 1.05 })); } catch (e) {} };
+  const say = t => { if (snd.getAttribute('aria-pressed') !== 'true' || !window.speechSynthesis) return; try { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(MEAS.aloud(t)), { rate: 1.05 })); } catch (e) {} };
   const frame = () => { if (!on) return; raf = requestAnimationFrame(frame);
     const u = myUnit(), c = (window.CALLS || []).find(k => k.startedAt === callT);
     if (!c) { Q('.nav-ic').innerHTML = svg('arrive'); Q('.nav-top b').textContent = 'Call closed'; Q('.nav-top span').textContent = 'This call was cleared.'; return; }
@@ -3985,7 +3997,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     const th = Q('.nav-then'); th.hidden = arrived || !after || after.at - next.at > 120; if (!th.hidden) th.textContent = 'Then ' + after.t.toLowerCase().replace('arrive at the call', 'arrive');
     const mph = u.live && u.mph > 8 ? u.mph : 30, secs = left * W2M / (mph * 0.44704);
     Q('.nav-bot .eta b').textContent = new Date(Date.now() + secs * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    Q('.nav-bot div:nth-child(2) b').textContent = Math.max(1, Math.round(secs / 60)); Q('.nav-bot div:nth-child(3) b').textContent = (left * W2M * FT / 5280).toFixed(1);
+    Q('.nav-bot div:nth-child(2) b').textContent = Math.max(1, Math.round(secs / 60)); Q('.nav-bot div:nth-child(3) b').textContent = MEAS.far(left * W2M);
     // close enough to call yourself on scene: about 0.1 mi to go by road, or that near in a straight line (calls off the road, in a field or the woods)
     const near = left < 140 || Math.hypot(c.x - u.x, c.y - u.y) < 100;
     Q('.nav-arr').hidden = !near || c.stage >= 2;
@@ -4460,7 +4472,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   const cardHTML = (u, sel) => { const crew = esc(u.crew.join(', '));
     return `<button class="card veh dept-${u.dept}" role="listitem" data-unit="${u.id}" aria-pressed="${sel ? 'true' : 'false'}">
   <div class="hd"><div><b>${esc(u.name)}</b><small class="crew" title="${crew}">${crew}</small></div><span class="id"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/></svg>${esc(u.uid)}</span></div>
-  <div class="pic">${badge(u.kind)}<div class="vinfo"><b>${esc(u.model)}</b><small><span class="code">${esc(codeText(u))}</span> · <span class="spd" data-unit="${u.id}">0</span> mph</small></div></div>
+  <div class="pic">${badge(u.kind)}<div class="vinfo"><b>${esc(u.model)}</b><small><span class="code">${esc(codeText(u))}</span> · <span class="spd" data-unit="${u.id}">0</span> ${MEAS.spd}</small></div></div>
   <div class="meta"><span class="on">Online</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="5"/></svg>GPS</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h4v-4H2zM9 20h4v-8H9zM16 20h4V6h-4z"/></svg>LTE</span></div>
   <div class="mini live" data-unit="${u.id}" aria-label="Live position of ${esc(u.name)}"><span class="ring"></span><span class="pin"></span></div>
   <div class="tl"><span>Active</span><span class="bar2"></span><span class="timer" data-unit="${u.id}">0:00:00</span></div>
@@ -4893,7 +4905,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     catch (x) { clearTimeout(slow); m.className = 'msg err'; m.textContent = x.message; go.disabled = false; } });
   const toast = msg => { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); } t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2800); };
   // ── Map app: every player on the official map (ER:LC gives positions as pixels of the 5355 px map) ──
-  const MS = 1000, PX = 5355, wrap = $('stMapWrap'), inner = $('stMapIn'), dots = $('stDots'), img = $('stMapImg');
+  const MS = 1000, PX = 5355, EC = window.OVERSITE?.game === 'era' ? window.OVERSITE.eraCal : null, AT = (v, z) => EC ? (v * EC.a + (z ? EC.bz : EC.bx)) / 2000 : v / PX, wrap = $('stMapWrap'), inner = $('stMapIn'), dots = $('stDots'), img = $('stMapImg');
   const TEAMCOL = t => { const d = deptOf(t); if (d) return COL[d]; return /civil/i.test(t) ? '#A3A9B1' : /jail|prison/i.test(t) ? '#F2994A' : '#C9CDD3'; };
   const isCiv = t => !deptOf(t);
   let V = { k: 1, x: 0, y: 0 }, fitted = false, mf = 'all';
@@ -4923,7 +4935,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     for (const p of ps) { const key = p.id || p.name; seen.add(key); let d = dots.querySelector(`[data-key="${CSS.escape(key)}"]`);
       if (!d) { d = document.createElement('div'); d.className = 'st-dot'; d.dataset.key = key; d.innerHTML = '<i></i><b></b>'; dots.appendChild(d); }
       d.dataset.id = p.id || ''; d.dataset.name = p.name; d.style.setProperty('--c', TEAMCOL(p.team)); d.querySelector('b').textContent = p.name + (p.callsign ? ' · ' + p.callsign : '');
-      d.title = `${p.name} · ${p.team || 'No team'}`; d.style.setProperty('--ux', (p.x / PX * MS).toFixed(2)); d.style.setProperty('--uy', (p.z / PX * MS).toFixed(2));
+      d.title = `${p.name} · ${p.team || 'No team'}`; d.style.setProperty('--ux', (AT(p.x, 0) * MS).toFixed(2)); d.style.setProperty('--uy', (AT(p.z, 1) * MS).toFixed(2));
       d.classList.toggle('dim', mf === 'civ' ? !isCiv(p.team) : mf === 'resp' ? isCiv(p.team) : false); }
     dots.querySelectorAll('.st-dot').forEach(d => { if (!seen.has(d.dataset.key)) d.remove(); });
     const teams = [...new Set(ps.map(p => p.team || 'No team'))].sort(); $('stLegend').innerHTML = teams.map(t => `<span style="--c:${TEAMCOL(t)}"><i></i>${esc(t)}</span>`).join(''); };
@@ -4996,15 +5008,15 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   // My ID: your character on this server and your driver's license (one license for every server; the MDT card reader shows it)
   const SEL = (n, opts) => `<select name="${n}"><option value="">–</option>${opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`;
   const HAIR = [['BLK', 'Black'], ['BRN', 'Brown'], ['BLN', 'Blond'], ['RED', 'Red'], ['GRY', 'Grey'], ['WHT', 'White'], ['BLD', 'Bald']], EYES = [['BRN', 'Brown'], ['BLU', 'Blue'], ['GRN', 'Green'], ['HZL', 'Hazel'], ['GRY', 'Grey'], ['BLK', 'Black']];
-  let idShown = false, LIC = null;
-  const licVals = f => { const v = fields(f); return { age: (v.age || '').trim(), gndr: v.gndr || '', hair: v.hair || '', eyes: v.eyes || '', ft: v.ft || '', in: v.in || '', wgt: v.wgt || '', addr: (v.address || '').trim().slice(0, 34), iss: v.iss || '', finish: v.finish || '', occx: (v.occupation || '').trim().slice(0, 20), sig: (v.sig || '').trim() }; };
+  let idShown = false, LIC = null; const AUS = OV.game === 'era';   // Australian cards are in centimetres and kilograms; what is saved is the same everywhere
+  const licVals = f => { const v = fields(f); if (v.hcm) [v.ft, v.in] = v.hcm.split('-'); if (AUS && v.wgt) v.wgt = String(Math.round(+v.wgt * 2.20462)); return { age: (v.age || '').trim(), gndr: v.gndr || '', hair: v.hair || '', eyes: v.eyes || '', ft: v.ft || '', in: v.in || '', wgt: v.wgt || '', addr: (v.address || '').trim().slice(0, 34), iss: v.iss || '', finish: v.finish || '', occx: (v.occupation || '').trim().slice(0, 20), sig: (v.sig || '').trim() }; };
   const drawLic = () => { const w = $('cvLicW'), f = $('cvIdF'); if (!w || !LIC || !window.LicenseCard) return; const v = licVals(f), h = v.ft !== '' && v.in !== '' ? v.ft + "' " + v.in + '"' : '', S = OV.license;
     const nm = rpOn() ? [f.elements.first?.value, f.elements.last?.value].map(x => (x || '').trim()).filter(Boolean).join(' ') : '';
     w.innerHTML = window.LicenseCard.html({ ...LIC, ...(nm ? { display: nm } : {}), ...(S ? { title: S.title, color: S.color, seal: S.seal === 'icon' ? `/c/${OV.slug}/icon` : '', front: S.front || '', back: S.back || '' } : {}), age: v.age, gndr: v.gndr, hair: v.hair, eyes: v.eyes, hgt: h, wgt: v.wgt ? Math.round(v.wgt) + ' lbs' : '', addr: v.addr, iss: v.iss,
       finish: LIC.premium ? v.finish : '', sig: LIC.premium ? v.sig : '', occ: (LIC.premium && v.occx) || 'Civilian' });
     const c = w.querySelector('.lcard'); if (c) c.style.setProperty('--ls', (w.clientWidth / 400).toFixed(4)); };
   const fillLic = j => { LIC = j || {}; const f = $('cvIdF'); if (!f || !f.elements.age) return; const E = f.elements, m = /^(\d)' (\d+)"$/.exec(LIC.hgt || '');
-    E.age.value = LIC.age || ''; E.gndr.value = LIC.gndr || ''; E.hair.value = LIC.hair || ''; E.eyes.value = LIC.eyes || ''; E.ft.value = m ? m[1] : ''; E.in.value = m ? m[2] : ''; E.wgt.value = parseInt(LIC.wgt) || ''; E.iss.value = LIC.iss || '';
+    E.age.value = LIC.age || ''; E.gndr.value = LIC.gndr || ''; E.hair.value = LIC.hair || ''; E.eyes.value = LIC.eyes || ''; if (E.hcm) E.hcm.value = m ? m[1] + '-' + m[2] : ''; else { E.ft.value = m ? m[1] : ''; E.in.value = m ? m[2] : ''; } E.wgt.value = AUS ? Math.round(parseInt(LIC.wgt) / 2.20462) || '' : parseInt(LIC.wgt) || ''; E.iss.value = LIC.iss || '';
     E.finish.value = LIC.finish || ''; E.sig.value = LIC.sig || ''; if (!E.address.value && LIC.addr && LIC.addr !== 'N/A') E.address.value = LIC.addr;
     f.querySelectorAll('.cv-lprem select,.cv-lprem input').forEach(x => { x.disabled = !LIC.premium; }); $('cvLicP').innerHTML = LIC.premium ? 'Your occupation goes on the card too.' : 'Gold, holographic and obsidian cards and your own signature come with <a href="/account#premium" target="_blank" rel="noopener">Premium</a>.'; drawLic(); };
   // roleplay characters (when the server uses them): the ones you have, who you are playing, and which one the form below is editing (0: a new one)
@@ -5027,8 +5039,8 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
       + (D.linked ? `<div class="st-h"><span>License</span><span>The MDT card reader shows it on every server</span></div>
       <div class="grid2"><label>Age<input name="age" list="cvAges" maxlength="16" placeholder="Young Adult"><datalist id="cvAges"><option>Young Adult</option><option>Adult</option><option>Middle Aged</option><option>Senior</option></datalist></label>
       <label>Gender${SEL('gndr', [['M', 'M'], ['F', 'F'], ['O', 'O']])}</label><label>Hair${SEL('hair', HAIR)}</label><label>Eyes${SEL('eyes', EYES)}</label>
-      <label>Height<span class="cv-hgt"><select name="ft" aria-label="Feet"><option value="">ft</option>${[3, 4, 5, 6, 7, 8].map(n => `<option value="${n}">${n} ft</option>`).join('')}</select><select name="in" aria-label="Inches"><option value="">in</option>${Array.from({ length: 12 }, (_, n) => `<option value="${n}">${n} in</option>`).join('')}</select></span></label>
-      <label>Weight (lbs)<input name="wgt" type="number" min="50" max="600" step="1" placeholder="150"></label><label>Issued<input name="iss" type="date"></label></div>
+      ${AUS ? `<label>Height<select name="hcm"><option value="">cm</option>${Array.from({ length: 72 }, (_, n) => n + 36).map(n => `<option value="${Math.floor(n / 12)}-${n % 12}">${Math.round(n * 2.54)} cm</option>`).join('')}</select></label>` : `<label>Height<span class="cv-hgt"><select name="ft" aria-label="Feet"><option value="">ft</option>${[3, 4, 5, 6, 7, 8].map(n => `<option value="${n}">${n} ft</option>`).join('')}</select><select name="in" aria-label="Inches"><option value="">in</option>${Array.from({ length: 12 }, (_, n) => `<option value="${n}">${n} in</option>`).join('')}</select></span></label>`}
+      <label>Weight (${AUS ? 'kg' : 'lbs'})<input name="wgt" type="number" min="${AUS ? 23 : 50}" max="${AUS ? 272 : 600}" step="1" placeholder="${AUS ? 70 : 150}"></label><label>Issued<input name="iss" type="date"></label></div>
       <fieldset class="cv-lprem"><legend>Premium</legend><div class="grid2"><label>Finish${SEL('finish', [['gold', 'Gold'], ['holo', 'Holographic'], ['obsidian', 'Obsidian']]).replace('>–<', '>Standard<')}</label><label>Signature<input name="sig" maxlength="24" placeholder="Your display name"></label></div><p class="cv-note" id="cvLicP"></p></fieldset>`
       : '<p class="cv-note">Link your Roblox account on <a href="/account">your account page</a> to get a driver\'s license. It uses your Roblox photo and username.</p>')
       + '<div class="cv-msg" id="cvIdMsg"></div>';
@@ -5067,7 +5079,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     return L && Number.isFinite(+L.LocationX) ? [+L.LocationX, +L.LocationZ] : null; };
   const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
   // ── the satnav on the trip card: heading-up map, the road route in blue, the next turn on top ──
-  const G2M = 2000 / 5355, gImg = new Image(); let gKey = '', gR = null, gC = null, gM = [], gAt = 0, gRot = null, gRaf = 0, gSrc = '';
+  const EC = OV && OV.game === 'era' ? OV.eraCal : null, G2 = (x, z) => EC ? [x * EC.a + EC.bx, z * EC.a + EC.bz] : [x * 2000 / 5355, z * 2000 / 5355], gImg = new Image(); let gKey = '', gR = null, gC = null, gM = [], gAt = 0, gRot = null, gRaf = 0, gSrc = '';
   const gRoute = (ux, uy, tx, ty) => { const b = window.NAVKIT.build(window.roadRoute ? window.roadRoute(ux, uy, tx, ty) : [[ux, uy], [tx, ty]]); gR = b.P; gC = b.C; gM = b.M; gAt = performance.now(); };
   const gAlong = (x, y) => { let best = Infinity, at = 0, px = gR[0][0], py = gR[0][1];
     for (let i = 0; i < gR.length - 1; i++) { const [ax, ay] = gR[i], [bx, by] = gR[i + 1], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)), qx = ax + dx * t, qy = ay + dy * t, d = Math.hypot(x - qx, y - qy);
@@ -5078,19 +5090,19 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   const gpsFrame = () => { gRaf = 0; const K = window.NAVKIT, J = D?.job, boxes = [...page.querySelectorAll('.trip')].filter(b => b.offsetParent); if (!J || !boxes.length || !K) return; gRaf = requestAnimationFrame(gpsFrame);
     const st = J.steps[J.step] || {}, me = myPos(), key = J.id + ':' + J.step; if (key !== gKey) { gKey = key; gR = null; gRot = null; }
     let src = document.querySelector('#world img')?.currentSrc || document.querySelector('#world img')?.src || 'liberty-county.jpg'; if (/^https?:$/.test(location.protocol) && !/dark/.test(src)) src = 'liberty-county-hd.jpg'; if (src !== gSrc) { gSrc = src; gImg.src = src; }
-    const u = me && [me[0] * G2M, me[1] * G2M], last = J.steps.slice(0, J.step + 1).reverse().find(x => x.x != null), t = st.x != null ? [st.x * G2M, st.z * G2M] : null;
+    const u = me && G2(me[0], me[1]), last = J.steps.slice(0, J.step + 1).reverse().find(x => x.x != null), t = st.x != null ? G2(st.x, st.z) : null;
     let ic = 'arrive', big = st.what || '', sub = '', chip = '', eta = '–', mi = '–', pos = null, want = -Math.PI / 2;
     if (t && u) { if (!gR) gRoute(u[0], u[1], t[0], t[1]); pos = gAlong(u[0], u[1]); if (pos.off > 16 && performance.now() - gAt > 700) { gRoute(u[0], u[1], t[0], t[1]); pos = gAlong(u[0], u[1]); }
       const total = gC[gC.length - 1], left = Math.max(0, total - pos.at) + Math.min(pos.off, 30), next = gM.find(m => m.at > pos.at + 4) || gM[gM.length - 1], dist = Math.max(0, next.at - pos.at);
-      const here = Math.hypot(st.x - me[0], st.z - me[1]) <= (J.r || 45), wl = st.wait && J.arrived ? Math.max(0, J.arrived + st.wait - Date.now()) : 0, miles = (left * K.W2M * K.FT / 5280).toFixed(1);
-      if (J.arrived && st.wait) { big = mmss(wl); sub = 'Stay close until the timer runs out'; eta = 'You’re here'; mi = '0 mi'; }
-      else if (here) { big = 'You’re here'; sub = st.wait ? 'The timer starts in a moment' : 'Finishing up…'; eta = 'You’re here'; mi = '0 mi'; }
-      else { ic = next.k; big = K.fmt(dist); sub = next.k === 'arrive' ? st.label : dist > 450 ? 'Continue, then ' + next.t.toLowerCase() : next.t; eta = Math.max(1, Math.round(left * K.W2M / (30 * 0.44704) / 60)) + ' min'; mi = miles + ' mi'; chip = miles + ' mi left'; }
+      const here = Math.hypot(st.x - me[0], st.z - me[1]) <= (J.r || 45), wl = st.wait && J.arrived ? Math.max(0, J.arrived + st.wait - Date.now()) : 0, miles = MEAS.far(left * K.W2M);
+      if (J.arrived && st.wait) { big = mmss(wl); sub = 'Stay close until the timer runs out'; eta = 'You’re here'; mi = '0 ' + MEAS.dist; }
+      else if (here) { big = 'You’re here'; sub = st.wait ? 'The timer starts in a moment' : 'Finishing up…'; eta = 'You’re here'; mi = '0 ' + MEAS.dist; }
+      else { ic = next.k; big = K.fmt(dist); sub = next.k === 'arrive' ? st.label : dist > 450 ? 'Continue, then ' + next.t.toLowerCase() : next.t; eta = Math.max(1, Math.round(left * K.W2M / (30 * 0.44704) / 60)) + ' min'; mi = miles + ' ' + MEAS.dist; chip = mi + ' left'; }
       const ahead = gPoint(Math.min(total, pos.at + 25)); want = Math.atan2(ahead[1] - pos.py, ahead[0] - pos.px) || 0; }
     else if (t) { big = 'Not in game'; sub = 'Join the server to get directions'; }
     else { ic = 'arrive'; sub = 'Ready when you are'; }
     if (gRot == null) gRot = want; let dr = want - gRot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); gRot += dr * 0.25;
-    const cx = u || t || (last ? [last.x * G2M, last.z * G2M] : [1000, 1000]);
+    const cx = u || t || (last ? G2(last.x, last.z) : [1000, 1000]);
     for (const box of boxes) { const icEl = box.querySelector('.nav-ic'); if (icEl.dataset.k !== ic) { icEl.dataset.k = ic; icEl.innerHTML = K.svg(ic); }
       gSet(box.querySelector('.nav-top b'), big); gSet(box.querySelector('.nav-top span'), sub); const ch = box.querySelector('.trip-chip'); ch.hidden = !chip; gSet(ch, chip);
       gSet(box.querySelector('[data-f="eta"]'), eta); gSet(box.querySelector('[data-f="mi"]'), mi);
@@ -5112,7 +5124,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     const st = J.steps[J.step]; if (!st) return; if (st.game) { small.forEach(e => { e.textContent = 'mini-game waiting'; }); return; } const me = myPos(), left = st.wait && J.arrived ? Math.max(0, J.arrived + st.wait - Date.now()) : 0; let h, s;
     if (J.arrived && st.wait) { h = `<b class="cv-big">${mmss(left)}</b><span>${esc(st.what)}. Stay close until the timer runs out.</span>`; s = mmss(left) + ' left'; }
     else if (!me) { h = '<b class="cv-big">–</b><span>Join the server in game to see how far it is.</span>'; s = esc(st.label); }
-    else { const dx = st.x - me[0], dz = st.z - me[1], d = Math.hypot(dx, dz), mi = d * 2000 / 5355 / 1609 * 1.2, deg = Math.atan2(dx, -dz) * 180 / Math.PI, dist = mi < 0.1 ? Math.round(mi * 5280) + ' ft' : mi.toFixed(2) + ' mi';
+    else { const dx = st.x - me[0], dz = st.z - me[1], d = Math.hypot(dx, dz), deg = Math.atan2(dx, -dz) * 180 / Math.PI, dist = MEAS.exact(d * 2000 / 5355 * 1.2);
       if (d <= (J.r || 45)) { h = `<b class="cv-big">You're here</b><span>${st.wait ? 'The timer starts in a moment.' : 'Finishing up…'}</span>`; s = 'here'; }
       else { h = `<i class="cv-arrow" style="transform:rotate(${deg.toFixed(0)}deg)" aria-hidden="true">↑</i><b class="cv-big">${dist}</b><span>${DIRS[Math.round(((deg % 360) + 360) % 360 / 45) % 8]} to ${esc(st.label)}</span>`; s = dist + ' to ' + esc(st.label); } }
     big.forEach(e => { e.innerHTML = h; }); small.forEach(e => { e.innerHTML = s; }); };

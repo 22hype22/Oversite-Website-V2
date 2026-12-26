@@ -17,7 +17,8 @@ import { staffHub, applyPage, coursePage } from './app/staffpage.mjs';
 import * as courses from './app/courses.mjs';
 import * as fireaop from './app/fireaop.mjs';
 import { Feed, testKey, appSide, NOKEY, appKey, appId, appKeyChanged, authLink, erlcHeaders } from './app/feed.mjs';
-import { GAMES, gameOf, keyGame, upstreamOf, ERA_CAL } from './app/game.mjs';
+import { GAMES, gameOf, keyGame, upstreamOf, ERA_CAL, auText, gameDepts, unitsOf } from './app/game.mjs';
+import * as eramap from './app/eramap.mjs';
 import * as auth from './app/auth.mjs';
 import * as discordlink from './app/discordlink.mjs';
 import * as staff from './app/staff.mjs';
@@ -84,7 +85,7 @@ const LEGACY_KEY = join(DATA, existsSync('/data') ? 'erlc.key' : '.erlc.key');  
 
 // ── small helpers ──
 const html = (res, body, status = 200, extra = {}) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'SAMEORIGIN', ...extra }); res.end(body); };
-const json = (res, obj, status = 200, extra = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra }); res.end(JSON.stringify(obj)); };
+const json = (res, obj, status = 200, extra = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra }); res.end(JSON.stringify(res.au && obj && typeof obj.error === 'string' ? { ...obj, error: auText(obj.error) } : obj)); };
 const redirect = (res, to, extra = {}, code = 303) => { res.writeHead(code, { location: to, 'cache-control': 'no-store', ...extra }); res.end(); };
 // bytes are joined before decoding, so a character split across two chunks (and the Stripe signature over it) stays intact
 const body = (req, limit = 1e5) => new Promise(resolve => { const parts = []; let n = 0; req.on('data', c => { n += c.length; if (n > limit) return req.destroy(); parts.push(c); }); req.on('end', () => resolve(Buffer.concat(parts).toString('utf8'))); req.on('error', () => resolve('')); req.on('close', () => { if (n > limit) resolve(''); }); });
@@ -187,10 +188,10 @@ const licenseCfg = c => { const S = c.settings.licenseStyle, art = artOf(c); ret
 // View as: while an admin previews the CAD as a Discord role, the page's own API requests say so, and get that role's answers
 const VIEWAS_FETCH = `(()=>{const f=window.fetch,v=(OVERSITE.viewAs.role&&OVERSITE.viewAs.role.id)||'';window.fetch=(u,o={})=>{try{const x=new URL(typeof u==='string'?u:u.url,location.href);if(x.origin===location.origin&&x.pathname.includes('/api/')){o={...o,headers:new Headers(o.headers||{})};o.headers.set('x-ov-viewas',v)}}catch(e){}return f(u,o)}})();`;
 const mapPage = (c, user, role, oversight = false, locks = {}, viewAs = null) => { const f = join(ROOT, 'live-map-3d.html'), m = statSync(f).mtimeMs; if (!mapHtml || m !== mapMtime) { mapHtml = readFileSync(f, 'utf8'); mapMtime = m; mapHtmlEra = null; }
-  const prem = premium.isPremium(c), cfg = { currency: c.settings.currency || '$', premium: prem, logo: prem && profile.iconSource(c) && features.on(c, 'serverlogo') ? `/c/${c.slug}/icon` : '', license: prem ? licenseCfg(c) : null, slug: c.slug, name: c.name, game: gameOf(c), eraCal: gameOf(c) === 'era' ? ERA_CAL : null, api: `/c/${c.slug}/api`, role, me: user.roblox_name || '', rid: user.roblox_id || '', user: user.name, signed: !!user.roblox_name, depts: c.settings.depts, teams: divisions.teams(c), divs: divisions.list(c), teamDiv: divisions.teamDiv(c), unitOf: unitMembers.all(c.id), rideWith: rideWith.all(c.id), voice: voice.voiceSettings(c).on && prem, radioBot: bots.hasOversite(c, 'dispatch'), aiView: aiView(c) ? { every: vision.EVERY_MS, teams: Object.keys(c.settings.teams || {}) } : (ROLE_RANK[role] || 0) >= ROLE_RANK.admin && features.on(c, 'aiview') ? { missing: aiViewMissing(c) } : null, roads: c.settings.roads || null, mdt: mdtSignin.mine(c.id, user.id), ranks: features.on(c, 'mdtsignin') ? ranksFor(c, prem) : null, features: features.all(c), gold: features.on(c, 'goldchecks') ? users.premiumRoblox() : [], setup: premium.userInfo(user).on ? mdtprefs.get(user.id) : null, locks, discord: !!user.discord_id, beta: premium.isBeta(user), canEdit: (ROLE_RANK[role] || 0) >= ROLE_RANK.co_owner, viewAs };
+  const prem = premium.isPremium(c), cfg = { currency: c.settings.currency || '$', premium: prem, logo: prem && profile.iconSource(c) && features.on(c, 'serverlogo') ? `/c/${c.slug}/icon` : '', license: prem ? licenseCfg(c) : null, slug: c.slug, name: c.name, game: gameOf(c), units: unitsOf(c), eraCal: gameOf(c) === 'era' ? ERA_CAL : null, api: `/c/${c.slug}/api`, role, me: user.roblox_name || '', rid: user.roblox_id || '', user: user.name, signed: !!user.roblox_name, depts: c.settings.depts, teams: divisions.teams(c), divs: divisions.list(c), teamDiv: divisions.teamDiv(c), unitOf: unitMembers.all(c.id), rideWith: rideWith.all(c.id), voice: voice.voiceSettings(c).on && prem, radioBot: bots.hasOversite(c, 'dispatch'), aiView: aiView(c) ? { every: vision.EVERY_MS, teams: Object.keys(c.settings.teams || {}) } : (ROLE_RANK[role] || 0) >= ROLE_RANK.admin && features.on(c, 'aiview') ? { missing: aiViewMissing(c) } : null, roads: c.settings.roads || null, mdt: mdtSignin.mine(c.id, user.id), ranks: features.on(c, 'mdtsignin') ? ranksFor(c, prem) : null, features: features.all(c), gold: features.on(c, 'goldchecks') ? users.premiumRoblox() : [], setup: premium.userInfo(user).on ? mdtprefs.get(user.id) : null, locks, discord: !!user.discord_id, beta: premium.isBeta(user), canEdit: (ROLE_RANK[role] || 0) >= ROLE_RANK.co_owner, viewAs };
   const inject = `<base href="/"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"><link rel="manifest" href="/manifest.webmanifest?v=4"><meta name="apple-mobile-web-app-title" content="Oversite"><meta name="application-name" content="Oversite"><meta name="theme-color" content="#0D1416"><script>window.OVERSITE=${JSON.stringify(cfg).replace(/</g, '\\u003c')};${mapPref(cfg.setup)}${viewAs ? VIEWAS_FETCH : ''}</script><style>${features.css(c)}</style>`;
   const era = gameOf(c) === 'era';   // an ERA server gets ERA's Redgum map in place of every Liberty County picture
-  const html = (era ? (mapHtmlEra ||= mapHtml.replace(/liberty-county-(dark|darkmode)\.jpg/g, 'era-map-dark.jpg').replace(/liberty-county(-4k|-hd|-mini)?\.jpg/g, 'era-map.jpg').replace(/ER:LC/g, 'ERA').replace(/Liberty County/g, 'Redgum')) : mapHtml).replace(/<head>/i, () => `<head>${inject}`).replace(/<title>[^<]*<\/title>/i, () => `<title>${pages.esc(c.name)} · Oversite</title>`);
+  const html = (era ? (mapHtmlEra ||= auText(mapHtml.replace(/liberty-county-(dark|darkmode)\.jpg/g, 'era-map-dark.jpg').replace(/liberty-county(-4k|-hd|-mini)?\.jpg/g, 'era-map.jpg').replace(/(<script src="\/[\w-]+\.js\?v=\d+)"/g, '$1&au=1"'))) : mapHtml).replace(/<head>/i, () => `<head>${inject}`).replace(/<title>[^<]*<\/title>/i, () => `<title>${pages.esc(c.name)} · Oversite</title>`);
   return oversight ? html.replace(/<\/body>/i, () => `${pages.oversightBar(c)}</body>`) : html; };   // functions, so a $' in a name is never read as a replace pattern
 
 // ── Roblox headshots ──
@@ -250,7 +251,7 @@ const communityApi = async (req, res, slug, rest) => {
   if (!role) return json(res, { error: 'You are not a member of this community.' }, 403);
   if (!user.roblox_name && !oversight) return json(res, { error: 'Link your Roblox account first. Open the dashboard to link it.' }, 403);
   if (req.method !== 'GET' && req.headers['x-oversite'] !== '1') return json(res, { error: 'Bad request.' }, 400);
-  const f = feedFor(c), M = req.method;
+  const f = feedFor(c), M = req.method; res.au = gameOf(c) === 'era';   // an Australian server's messages are in its own words
   if (rest === 'stream' && M === 'GET') return f.stream(req, res, calOf(c), Object.keys(clearedCalls(c)), user.id);
   // a game 911 call cleared by anyone in the CAD clears for everyone (and stays cleared after a reload, for as long as ER:LC still lists it)
   // dispatch and the MDTs are for the departments: on the civilian team in game you can't clear calls, set a unit or status, or press panic
@@ -319,14 +320,14 @@ const communityApi = async (req, res, slug, rest) => {
   // Status & Updates: the server's health and updates; owners and co-owners post their own
   // Settings → Laws: the server's own penal code (or the default), a UK starting set, and the money sign fines show in
   if (rest === 'laws' || rest.startsWith('laws/')) { if (M !== 'GET' && !can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change the laws.' }, 403);
-    const info = () => ({ laws: police.penalOf(c), custom: !!(c.settings.penal && c.settings.penal.length), currency: c.settings.currency || '$', classes: police.CLASSES, sets: Object.fromEntries(Object.entries(police.PENAL_SETS).filter(([, v]) => !v.state).map(([k, v]) => [k, { name: v.name, count: v.list.length }])),
+    const info = () => ({ laws: police.penalOf(c), custom: !!(c.settings.penal && c.settings.penal.length), currency: c.settings.currency || '$', classes: police.CLASSES, sets: Object.fromEntries(Object.entries(police.PENAL_SETS).filter(([, v]) => !v.state).map(([k, v]) => [k, { name: v.name + (k === police.homeSet(c) ? ' (default)' : ''), count: v.list.length }])),
       states: Object.entries(police.PENAL_SETS).filter(([, v]) => v.state).map(([k, v]) => ({ key: k, name: v.name, count: v.list.length })), state: c.settings.penalSet || '' });
     if (rest === 'laws' && M === 'GET') return json(res, info());
     const j = await jsonBody(req), s = communities.byId(c.id).settings;
     if (rest === 'laws' && M === 'POST') { const r = police.cleanPenal(j.laws); if (r.error) return json(res, r, 400);
       s.penal = r.list; if (['$', '£', '€'].includes(j.currency)) s.currency = j.currency; communities.saveSettings(c.id, s); c.settings = s; return json(res, { ok: true, ...info() }); }
     if (rest === 'laws/load' && M === 'POST') { const set = police.PENAL_SETS[j.set]; if (!set) return json(res, { error: 'Unknown set.' }, 400);
-      s.penal = j.set === 'us' ? null : set.list.map(x => [...x]); s.penalSet = j.set; if (j.set === 'uk' && !s.currency) s.currency = '£'; if (set.state) s.currency = '$'; communities.saveSettings(c.id, s); c.settings = s; return json(res, { ok: true, ...info() }); }   // a state's laws are in dollars
+      s.penal = j.set === police.homeSet(c) ? null : set.list.map(x => [...x]); s.penalSet = j.set; if (j.set === 'uk' && !s.currency) s.currency = '£'; if (set.state) s.currency = '$'; communities.saveSettings(c.id, s); c.settings = s; return json(res, { ok: true, ...info() }); }   // a state's laws are in dollars
     return json(res, { error: 'Not found.' }, 404); }
   // Settings → Bots: the server's own bots, each with its key and permissions, and where its events go
   if (rest === 'bots' || rest.startsWith('bots/')) { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can connect bots.' }, 403);
@@ -360,7 +361,8 @@ const communityApi = async (req, res, slug, rest) => {
     if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner or a co-owner can change the game.' }, 403);
     const g = String((await jsonBody(req)).game || ''); if (!GAMES[g]) return json(res, { error: 'Pick ER:LC or Emergency Response Australia.' }, 400);
     const was = gameOf(c), key = communities.key(c.id), drop = !!key && keyGame(key) !== g;
-    c.settings.game = g; communities.saveSettings(c.id, c.settings); if (drop) { communities.setKey(c.id, null); f.setKey(''); }
+    c.settings.game = g; if (was !== g) { delete c.settings.units; gameDepts(c.settings, g); }   // the units and department names of that country
+    communities.saveSettings(c.id, c.settings); if (drop) { communities.setKey(c.id, null); f.setKey(''); }
     if (was !== g) console.log(`game: ${c.slug} is now ${g}${drop ? ' (old key removed)' : ''}`);
     return json(res, { ok: true, game: g, disconnected: drop }); }
   if (rest === 'key') {
@@ -437,6 +439,9 @@ const communityApi = async (req, res, slug, rest) => {
   if (rest === 'calls/settings' && M === 'POST') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change this.' }, 403);
     const j = await jsonBody(req), s = communities.byId(c.id).settings; s.callopts = callOpts(c, { callopts: { link: j.link !== false, link_sec: +j.link_sec, clear_min: +j.clear_min } });
     communities.saveSettings(c.id, s); console.log(`calls: ${c.slug} settings by ${user.roblox_name || user.name}`); return json(res, { ok: true }); }
+  if (rest === 'units' && M === 'POST') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change this.' }, 403);
+    const j = await jsonBody(req), s = communities.byId(c.id).settings; if (['metric', 'imperial'].includes(j.units)) s.units = j.units; else delete s.units;
+    communities.saveSettings(c.id, s); console.log(`units: ${c.slug} ${s.units || 'game'} by ${user.roblox_name || user.name}`); return json(res, { ok: true, units: unitsOf({ settings: s }) }); }
   if (rest === 'voice/settings' && M === 'POST') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change this.' }, 403);
     const j = await jsonBody(req), s = communities.byId(c.id).settings; s.voice = { on: !!j.on, range: ['short', 'normal', 'long'].includes(j.range) ? j.range : 'normal', muffle: j.muffle !== false };
     communities.saveSettings(c.id, s); return json(res, { ok: true }); }
@@ -712,7 +717,7 @@ const communityApi = async (req, res, slug, rest) => {
     let me = null; try { const s = await feedFor(c).snapshot(); if (s.status === 200) me = (JSON.parse(s.body).Players || []).find(p => String(p.Player || '').split(':')[1] === String(user.roblox_id)); } catch (e) {}
     const L = me?.Location, off = mapOff(c); if (!L || !Number.isFinite(+L.LocationX)) return json(res, { linked: true, ingame: false });
     return json(res, { linked: true, ingame: true, x: +L.LocationX + off[0], z: +L.LocationZ + off[1], postal: L.PostalCode || null, street: L.StreetName || null, team: me.Team || '' }); }
-  if (rest === 'phone/postals' && M === 'GET') { const K = 5355 / 2000; return json(res, { postals: Object.fromEntries(Object.entries(POSTALS).map(([k, [x, y]]) => [k, [Math.round(x * K), Math.round(y * K)]])) }); }
+  if (rest === 'phone/postals' && M === 'GET') { if (gameOf(c) === 'era') return json(res, { postals: eramap.postals() }); const K = 5355 / 2000; return json(res, { postals: Object.fromEntries(Object.entries(POSTALS).map(([k, [x, y]]) => [k, [Math.round(x * K), Math.round(y * K)]])) }); }
   // the Civilian phone's weather widget: real weather where the server is (app/weather.mjs); the owner and co-owners set the place
   if (rest === 'weather' && M === 'GET') { if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
     try { return json(res, { ...await weather.now(c), canSet: can(role, 'co_owner') }); } catch (e) { return json(res, { error: 'The weather is unavailable right now.' }, 502); } }
@@ -1351,6 +1356,7 @@ const serve = (req, res, url) => {
     res.writeHead(200, { 'content-type': 'model/gltf-binary', 'content-encoding': 'gzip', 'content-length': statSync(file + '.gz').size, 'cache-control': 'public, max-age=86400' }); return createReadStream(file + '.gz').pipe(res); }
   if (!file.startsWith(ROOT + sep) || /\.(py|md)$/i.test(file) || !existsSync(file) || !statSync(file).isFile()) return msg(res, auth.currentUser(req), 'Page not found', 'That page does not exist, or it has moved. Check the address.', { href: '/', label: 'Home' }, 404);
   const ext = extname(file).toLowerCase();
+  if (ext === '.js' && /[?&]au=1/.test(req.url)) { const b = Buffer.from(auText(readFileSync(file, 'utf8'))); res.writeHead(200, { 'content-type': TYPES['.js'], 'content-length': b.length, 'cache-control': 'public, max-age=86400' }); return res.end(b); }   // an Australian server's wording
   res.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-length': statSync(file).size, 'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=86400' }); createReadStream(file).pipe(res); };   // the size lets the 3D map show its download progress
 
 // ── private preview lock: a numeric access code, remembered in a cookie for 30 days ──
@@ -1533,6 +1539,7 @@ setInterval(() => { for (const c of communities.all()) { try { civbiz.sweep(c, u
 // once: the old owner link left extra "Owner" members behind; on servers a site admin made, they go back to plain members
 // (in-game staff still get their in-game rank in the CAD), and the server's creator can sort out anyone else from the Team tab
 // Premium launch: servers Oversite's own team runs get it for good; every server that existed before gets 30 days free, so nobody loses the Staff CAD or voice overnight
+for (const c of communities.all()) if (gameOf(c) === 'era' && gameDepts(c.settings, 'era')) communities.saveSettings(c.id, c.settings);   // Australian servers still on the American department names
 if (!siteSettings.get('premium_founding_1')) { let a = 0, f = 0;
   for (const c of communities.all()) { if (premium.isPremium(c)) continue; if (isSiteAdmin(users.byId(c.owner_id))) { premium.grant(c.id, 0, 'launch'); a++; } else { premium.grant(c.id, 30, 'founding'); f++; } }
   siteSettings.set('premium_founding_1', String(Date.now())); console.log(`premium: launch grants, ${a} forever (Oversite's own), ${f} founding servers for 30 days`); }

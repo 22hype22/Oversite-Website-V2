@@ -3,6 +3,7 @@
 // Open-Meteo (free, no key), looked up here so the page never calls out itself, and kept 15 minutes per server.
 // Settings: c.settings.weather = { name, lat, lon }
 import { communities } from './db.mjs';
+import { gameOf } from './game.mjs';
 
 const GEO = 'https://geocoding-api.open-meteo.com/v1/search', API = 'https://api.open-meteo.com/v1/forecast';
 const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia', 'Hawaii', 'Idaho',
@@ -10,7 +11,8 @@ const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Color
   'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon',
   'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia',
   'Wisconsin', 'Wyoming', 'Atlanta', 'Chicago', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Phoenix', 'Seattle', 'Boston', 'Detroit', 'Denver', 'Las Vegas',
-  'Nashville', 'Orlando', 'Tampa', 'Austin', 'San Diego', 'San Francisco', 'Philadelphia', 'Baltimore', 'New Orleans', 'Toronto', 'London', 'Liverpool'];
+  'Nashville', 'Orlando', 'Tampa', 'Austin', 'San Diego', 'San Francisco', 'Philadelphia', 'Baltimore', 'New Orleans', 'Toronto', 'London', 'Liverpool', 'New South Wales', 'Queensland', 'Victoria', 'Tasmania', 'Western Australia', 'South Australia', 'Northern Territory',
+  'Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide', 'Hobart', 'Darwin', 'Canberra', 'Gold Coast'];
 // a state's weather is its biggest or best-known city's; the search finds cities, not states
 const CITY = { Florida: 'Orlando', Georgia: 'Atlanta, Georgia', California: 'Los Angeles', Texas: 'Dallas', 'New York': 'New York City', Washington: 'Seattle',
   Virginia: 'Richmond, Virginia', 'West Virginia': 'Charleston, West Virginia', 'North Carolina': 'Charlotte', 'South Carolina': 'Columbia, South Carolina',
@@ -20,6 +22,7 @@ const CITY = { Florida: 'Orlando', Georgia: 'Atlanta, Georgia', California: 'Los
   Missouri: 'St. Louis', Maryland: 'Baltimore', Kentucky: 'Louisville', Indiana: 'Indianapolis', Wisconsin: 'Milwaukee', Alabama: 'Birmingham, Alabama',
   Mississippi: 'Jackson, Mississippi', Arkansas: 'Little Rock', Oklahoma: 'Oklahoma City', Kansas: 'Wichita', Nebraska: 'Omaha', Iowa: 'Des Moines', Utah: 'Salt Lake City',
   Idaho: 'Boise', Montana: 'Billings', Wyoming: 'Cheyenne', Alaska: 'Anchorage', Hawaii: 'Honolulu', Maine: 'Portland, Maine', Vermont: 'Burlington, Vermont',
+  'New South Wales': 'Sydney', Queensland: 'Brisbane', Victoria: 'Melbourne, Victoria', Tasmania: 'Hobart', 'Western Australia': 'Perth, Western Australia', 'South Australia': 'Adelaide', 'Northern Territory': 'Darwin, Northern Territory',
   Connecticut: 'Hartford', Delaware: 'Wilmington, Delaware' };
 const BY_REGION = { us: 'New York City', ca: 'Toronto', uk: 'London', eu: 'Brussels', de: 'Berlin', nl: 'Amsterdam', fr: 'Paris', cz: 'Prague', pl: 'Warsaw',
   au: 'Sydney', nz: 'Auckland', br: 'São Paulo', mx: 'Mexico City', es: 'Madrid', it: 'Rome', se: 'Stockholm', no: 'Oslo', dk: 'Copenhagen', fi: 'Helsinki',
@@ -35,7 +38,7 @@ export const find = async q => { q = String(q || '').trim().slice(0, 80); if (!q
   const r = (want && L.find(x => [x.admin1, x.country, x.country_code].some(v => String(v || '').toLowerCase() === want || String(v || '').toLowerCase().startsWith(want)))) || L[0];
   return r ? { name: [r.name, r.country_code === 'US' ? r.admin1 : r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude, cc: r.country_code } : null; };
 const guess = c => { const n = ` ${String(c.name || '')} `; const hit = STATES.filter(s => new RegExp(`[^a-z]${s}[^a-z]`, 'i').test(n)).sort((a, b) => b.length - a.length)[0];
-  return hit ? CITY[hit] || hit : BY_REGION[c.settings.profile?.region] || 'New York City'; };
+  return hit ? CITY[hit] || hit : BY_REGION[c.settings.profile?.region] || (gameOf(c) === 'era' ? 'Sydney' : 'New York City'); };
 const where = async c => { const w = c.settings.weather; if (w && Number.isFinite(w.lat)) return { ...w, set: true };
   const k = 'g:' + guess(c); if (!PLACES.has(k)) PLACES.set(k, await find(guess(c))); const p = PLACES.get(k); return p ? { ...p, set: false } : null; };
 const PLACES = new Map(), CACHE = new Map();

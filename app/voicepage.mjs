@@ -1,5 +1,6 @@
 // The proximity voice page (/:slug/prox; the old /c/:slug/voice sends you there): join, mute, see who is near. Audio is peer to peer (WebRTC); every second the
 // server says who is in range and how far, and this page sets each voice's volume (and muffles it through a vehicle).
+import { GAMES, gameOf } from './game.mjs';
 import { layout, esc } from './pages.mjs';
 
 const CSS = `
@@ -43,9 +44,9 @@ const EMBED_CSS = `body{background:transparent}.vc{max-width:none;margin:0;paddi
 const HEADSET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/></svg>';
 
 export const voicePage = ({ logo, user, c, settings, keyOk, embed = false }) => layout({ title: `Voice · ${c.name}`, logo, user, ...(embed ? { top: false, bg: false, intro: false, foot: false } : {}), body: `<style>${CSS}${embed ? EMBED_CSS : ''}</style>
-<main class="vc" id="vc"><div class="vc-hd"><div><h1>Proximity voice</h1><p>${esc(c.name)} · hear the players near you in ER:LC</p></div><a class="btn sm" href="/${esc(c.slug)}">Open CAD</a></div>
+<main class="vc" id="vc"><div class="vc-hd"><div><h1>Proximity voice</h1><p>${esc(c.name)} · hear the players near you in ${GAMES[gameOf(c)].name}</p></div><a class="btn sm" href="/${esc(c.slug)}">Open CAD</a></div>
 ${!settings.on ? `<section class="card vc-off">Proximity voice is turned off for this server. The owner can turn it on in <a href="/${esc(c.slug)}/settings#voice"${embed ? ' target="_top"' : ''}>Settings</a>.</section>`
-  : !keyOk ? `<section class="card vc-off">This server isn't linked to ER:LC yet, so Oversite can't tell where anyone is. The owner can connect it in <a href="/${esc(c.slug)}/settings"${embed ? ' target="_top"' : ''}>Settings</a>.</section>`
+  : !keyOk ? `<section class="card vc-off">This server isn't linked to ${GAMES[gameOf(c)].name} yet, so Oversite can't tell where anyone is. The owner can connect it in <a href="/${esc(c.slug)}/settings"${embed ? ' target="_top"' : ''}>Settings</a>.</section>`
   : `<div class="vc-main">
 <section class="card vc-join"><span class="vc-orb" aria-hidden="true">${HEADSET}<i></i></span><div class="vc-st"><b id="vS">Not connected</b><small id="vSub">Join to hear players near you in game. Keep this tab open while you play.</small></div>
 <div class="vc-acts"><button class="btn pri" id="vJoin">Join voice</button><button class="btn" id="vMute" hidden>Mute</button><button class="btn" id="vLeave" hidden>Leave</button></div></section>
@@ -64,7 +65,7 @@ ${!settings.on ? `<section class="card vc-off">Proximity voice is turned off for
 <div class="vc-tst"><button class="btn sm" id="sTest" type="button">Test microphone</button><small id="sTestNote">Hear yourself the way others will. Wear headphones.</small></div>
 <p id="sNames" class="vc-e" style="padding:8px 0 0" hidden>Device names show once you allow the microphone (press Join voice or Test microphone).</p></section>
 <section class="card vc-near"><h2>Nearby <span id="vCount"></span></h2><div class="vc-l" id="vL"><p class="vc-e">Nobody yet. People show up here when they're in voice and close to you in game.</p></div></section>
-<section class="card"><ul class="vc-tips"><li>Wear headphones, or other players hear themselves through your speakers.</li><li>Voices get quieter with distance and stop at about ${settings.range === 'short' ? '25' : settings.range === 'long' ? '60' : '40'} m.${settings.muffle ? ' Inside a vehicle, people outside sound muffled, and so do you to them.' : ''}</li><li>Your position comes from ER:LC about once a second, so volume follows you with a short delay.</li></ul></section></div>`}
+<section class="card"><ul class="vc-tips"><li>Wear headphones, or other players hear themselves through your speakers.</li><li>Voices get quieter with distance and stop at about ${settings.range === 'short' ? '25' : settings.range === 'long' ? '60' : '40'} m.${settings.muffle ? ' Inside a vehicle, people outside sound muffled, and so do you to them.' : ''}</li><li>Your position comes from ${GAMES[gameOf(c)].name} about once a second, so volume follows you with a short delay.</li></ul></section></div>`}
 ${settings.on && keyOk ? '<script src="/prox-radio.js?v=1" defer></script>' : ''}</main>`, script: !settings.on || !keyOk ? '' : `
 const API=${JSON.stringify(`/c/${c.slug}/api`)};window.OV_VOICE_API=API;
 window.ovVoiceAudio=()=>({ac,master});   // for /prox-radio.js: radios overheard nearby play through the same output
@@ -191,8 +192,8 @@ const join=async()=>{$('vJoin').disabled=true;status('Starting…','Allow microp
   es=new EventSource(API+'/voice/stream');
   es.addEventListener('hello',ev=>{const j=JSON.parse(ev.data);me=j.you;ice=j.ice;vc.classList.add('on');$('vJoin').hidden=true;$('vMute').hidden=false;$('vLeave').hidden=false;tell()});
   es.addEventListener('near',ev=>{near=JSON.parse(ev.data);dispatchEvent(new CustomEvent('ov-near',{detail:near}));
-    if(!near.live)status('Waiting for ER:LC','Oversite is reading positions from the game. This takes a few seconds.');
-    else if(!near.found)status('Not in the server','Join the ER:LC server with your Roblox account and you\\'ll hear people near you.');
+    if(!near.live)status('Waiting for ${GAMES[gameOf(c)].name}','Oversite is reading positions from the game. This takes a few seconds.');
+    else if(!near.found)status('Not in the server','Join the ${GAMES[gameOf(c)].name} server with your Roblox account and you\\'ll hear people near you.');
     else status(muted?'Muted':'Connected'+(near.veh?' · in a vehicle':''),near.peers.length?'You can hear '+near.peers.filter(p=>level(p).g>0).length+' of '+near.peers.length+' nearby.':near.inVoice>1?near.inVoice-1+' other'+(near.inVoice>2?'s':'')+' in voice, none close to you.':'You\\'re the only one in voice right now.');
     const want=new Set(near.peers.map(p=>p.rid));for(const p of near.peers)ensure(p.rid).seen=Date.now();
     for(const [rid,x] of peers)if(!want.has(rid)&&Date.now()-x.seen>15000)drop(rid);   // a grace period so walking along the edge doesn't keep reconnecting

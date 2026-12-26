@@ -7,6 +7,8 @@ import { db, now, users, communities } from './db.mjs';
 import * as premium from './premium.mjs';
 import { on as feature } from './features.mjs';
 import { POSTALS } from './postals.mjs';
+import { gameOf } from './game.mjs';
+import { spots as eraSpots } from './eramap.mjs';
 import { statusOf as licenseStatus } from './pdlicense.mjs';
 import { TASKS, makeGame, fillText, pickTasks, houseName, NAMES, MIN_GAME_MS } from './tasks.mjs';
 import { T, money, DAY, GDAY, GWEEK, background, conf, ensure, move, bizMove, bizEarn, biz, note, who, hooks, staffSet } from './civ.mjs';
@@ -249,8 +251,8 @@ export const GIGS = {
   'Real estate': { name: 'Showing', how: 'Drive to the house, show it for two minutes, then drive back to the office.', listing: true },
   Other: { name: 'Errand', how: 'Run an errand across the county and come back.', steps: [['rand', 20, 'Do the errand'], ['base', 0, 'Come back']] } };
 const gigOf = z => GIGS[z.kind] || GIGS.Other;
-const pickSpot = (from, used) => { const ok = SPOTS.filter(p => !used.has(p.label) && Math.hypot(p.x - from.x, p.z - from.z) > 500 && Math.hypot(p.x - from.x, p.z - from.z) < 2600);
-  const list = ok.length ? ok : SPOTS; return list[Math.floor(Math.random() * list.length)]; };
+const pickSpot = (c, from, used) => { const all = gameOf(c) === 'era' ? eraSpots() : SPOTS, ok = all.filter(p => !used.has(p.label) && Math.hypot(p.x - from.x, p.z - from.z) > 500 && Math.hypot(p.x - from.x, p.z - from.z) < 2600);
+  const list = ok.length ? ok : all; return list[Math.floor(Math.random() * list.length)]; };
 const myJob = (cid, uid) => q("SELECT j.* FROM civ_jobs j JOIN civ_biz b ON b.id = j.biz_id WHERE b.community_id = ? AND j.user_id = ? AND j.status = 'Active'").get(cid, uid);
 // pos: where they are in game now (server.mjs reads it off the latest snapshot); needed to plan the route
 export const startJob = (c, user, j, pos) => { const cur = myJob(c.id, user.id);
@@ -267,7 +269,7 @@ export const startJob = (c, user, j, pos) => { const cur = myJob(c.id, user.id);
     if (q("SELECT 1 FROM civ_jobs WHERE user_id = ? AND item_id = ? AND status = 'Done' AND ended > ?").get(user.id, it.id, now() - GDAY)) return { error: 'You already showed that one today (in game). Show another listing.' };
     steps = [{ ...house, wait: SHOW_WAIT, label: m.address || house.label || it.name, what: 'Show the house' }, { ...base, wait: 0, label: base.label || 'the office', what: 'Back to the office' }]; label = `Showing ${it.name}`; item = it.id; }
   else { const used = new Set(); let from = pos;
-    steps = G.steps.map(([where, wait, what]) => { const p = where === 'base' ? base : pickSpot(from, used); used.add(p.label); from = p; return { x: p.x, z: p.z, label: p.label, wait: wait * 1000, what }; }); }
+    steps = G.steps.map(([where, wait, what]) => { const p = where === 'base' ? base : pickSpot(c, from, used); used.add(p.label); from = p; return { x: p.x, z: p.z, label: p.label, wait: wait * 1000, what }; }); }
   const req = +j.req ? q('SELECT * FROM civ_requests WHERE id = ? AND biz_id = ?').get(+j.req, z.id) : null;
   q('INSERT INTO civ_jobs (biz_id, user_id, kind, item_id, req_id, label, steps, started) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(z.id, user.id, G.name, item, req ? req.id : null, T(label, 60), JSON.stringify(steps), now());
   return { ok: true }; };
@@ -315,7 +317,7 @@ export const takeTask = (c, user, j, pos) => { const z = biz(c.id, j.id); if (!z
   const li = e.houseItem ? q('SELECT * FROM civ_items WHERE id = ? AND biz_id = ?').get(e.houseItem, z.id) : null, housePos = li ? spotOf(metaOf(li).pos) : null;
   const used = new Set(); let from = pos || base || { x: 2600, z: 2600 }, house = null;
   const steps = T0.steps.filter(x => x.do !== 'game' || games(z)).map(x => { if (x.do === 'game') return makeGame(x, z.kind, e);
-    let p; if (x.to === 'base') p = base; else if (x.to === 'house') p = house || (house = housePos ? { ...housePos, label: e.house } : { ...pickSpot(from, used), label: e.house }); else p = pickSpot(from, used);
+    let p; if (x.to === 'base') p = base; else if (x.to === 'house') p = house || (house = housePos ? { ...housePos, label: e.house } : { ...pickSpot(c, from, used), label: e.house }); else p = pickSpot(c, from, used);
     used.add(p.label); from = p; return { x: p.x, z: p.z, label: x.to === 'house' ? e.house : p.label, wait: (x.wait || 0) * 1000, what: fillText(x.what, e) }; });
   q('INSERT INTO civ_jobs (biz_id, user_id, kind, item_id, label, steps, started, step_at, mult, far) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(z.id, user.id, 'task', li ? li.id : null, T(fillText(T0.title, e), 80), JSON.stringify(steps), now(), now(), T0.pay, T0.far ? 1 : 0);
   B[slot] = newEntry(z, pickTasks(z.kind, 4, pool(z)).find(t => !B.some((o, k) => k !== slot && o.t === t)) ?? e.t); q('UPDATE civ_board SET tasks = ? WHERE biz_id = ? AND user_id = ?').run(JSON.stringify(B), z.id, user.id);

@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS pd_license_log (id INTEGER PRIMARY KEY, community_id 
 CREATE INDEX IF NOT EXISTS pd_license_log_who ON pd_license_log (community_id, who, at);`);
 const q = sql => db.prepare(sql);
 
+import { isEra } from './eramap.mjs';
+import { auText } from './game.mjs';
+const named = (cid, n) => isEra(cid) ? auText(n) : n;   // licences, on an Australian server
 export const KINDS = { driver: 'Driver’s license', firearm: 'Firearms permit', boat: 'Boating license' };
 // licenses a person has to get first (the boating license, app/boats.mjs): without one it reads None, not Valid
 const ISSUED = { boat: true }; let issued = () => false; export const issuedBy = fn => { issued = fn; };
@@ -24,10 +27,10 @@ export const key = (rid, name) => /^\d{1,20}$/.test(String(rid || '')) ? 'r:' + 
 // a person's licenses as they stand now: { kind, name, status, until, reason, by, at }; an ended suspension reads as Valid
 const now_ = (r, t) => !r || (r.status === 'Suspended' && r.until && r.until <= t) ? null : r;
 export const of = (cid, rid, name) => { const w = key(rid, name), t = now(); const rows = w ? q('SELECT * FROM pd_licenses WHERE community_id = ? AND who = ?').all(cid, w) : [];
-  return Object.entries(KINDS).map(([kind, label]) => { const r = now_(rows.find(x => x.kind === kind), t);
+  return Object.entries(KINDS).map(([kind, l0]) => { const label = named(cid, l0), r = now_(rows.find(x => x.kind === kind), t);
     return { kind, name: label, status: r ? r.status : ISSUED[kind] && !issued(cid, w, kind) ? 'None' : 'Valid', until: r?.until || null, reason: r?.reason || '', by: r?.by_name || '', at: r?.at || null }; }); };
 export const statusOf = (cid, rid, name, kind) => of(cid, rid, name).find(l => l.kind === kind)?.status || 'Valid';
-export const history = (cid, rid, name) => { const w = key(rid, name); return w ? q('SELECT kind, status, until, reason, by_name AS by, at FROM pd_license_log WHERE community_id = ? AND who = ? ORDER BY at DESC LIMIT 20').all(cid, w).map(r => ({ ...r, name: KINDS[r.kind] || r.kind })) : []; };
+export const history = (cid, rid, name) => { const w = key(rid, name); return w ? q('SELECT kind, status, until, reason, by_name AS by, at FROM pd_license_log WHERE community_id = ? AND who = ? ORDER BY at DESC LIMIT 20').all(cid, w).map(r => ({ ...r, name: named(cid, KINDS[r.kind] || r.kind) })) : []; };
 
 // an officer changes one: j = { rid, name, kind, status, days, reason }
 export const set = (cid, by, j) => { const w = key(j.rid, T(j.name, 40)); if (!w) return { error: 'Pick the person first.' };

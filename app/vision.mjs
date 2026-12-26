@@ -10,6 +10,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { siteSettings, unseal } from './db.mjs';
 import { POSTALS } from './postals.mjs';
+import { gameOf } from './game.mjs';
+import { postal as eraPostal } from './eramap.mjs';
 
 const MODEL = 'claude-haiku-5-5', EVERY = 5000, MIN_GAP = 4000, MAX_SHARERS = 10, SELF_TTL = 30000, SEEN_TTL = 60000, GAME = 5355 / 2000;
 export const key = () => (process.env.ANTHROPIC_API_KEY || unseal(siteSettings.get('anthropic_key')) || '').trim();
@@ -41,8 +43,9 @@ const TOOL = { name: 'report_view', description: 'Report what this ER:LC frame s
     events: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['kind', 'detail'], properties: { kind: { type: 'string', enum: ['crash', 'fire', 'shots', 'injured', 'pursuit', 'robbery', 'other'] }, detail: { type: 'string' } } } } } } };
 
 // one frame: what it shows, or { error }
-const read = async (jpegB64) => { const cl = api(); if (!cl) return { error: 'The AI view isn’t switched on at Oversite yet.' };
-  let r; try { r = await cl.messages.create({ model: MODEL, max_tokens: 1024, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'tool', name: TOOL.name },
+const SYSTEM_ERA = SYSTEM.replace('Emergency Response: Liberty County (ER:LC)', 'Emergency Response Australia (ERA)').replace(/ER:LC/g, 'ERA');
+const read = async (jpegB64, era) => { const cl = api(); if (!cl) return { error: 'The AI view isn’t switched on at Oversite yet.' };
+  let r; try { r = await cl.messages.create({ model: MODEL, max_tokens: 1024, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, system: era ? SYSTEM_ERA : SYSTEM, tools: [TOOL], tool_choice: { type: 'tool', name: TOOL.name },
     messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpegB64 } }, { type: 'text', text: 'Report what this frame shows.' }] }] }); }
   catch (e) { if (e instanceof Anthropic.RateLimitError) return { error: 'The AI is busy. It will catch up in a moment.', busy: true }; if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) { console.log('vision: Anthropic refused the site key:', e.status); return { error: 'The AI view is down at Oversite right now. It will be back soon.' }; }
     if (e instanceof Anthropic.APIError) return { error: `The AI didn’t answer (${e.status || 'network'}).`, busy: true }; return { error: 'The AI didn’t answer.', busy: true }; }
@@ -61,10 +64,10 @@ export const frame = async (c, who, jpegB64, hooks) => { const s = st(c.id), now
   if (sh && now - sh.at < MIN_GAP) return { skipped: true };
   if (!sh && [...s.sharers.values()].filter(x => now - x.at < SELF_TTL).length >= MAX_SHARERS) return { error: `Up to ${MAX_SHARERS} people can share their screen at once on a server.` };
   s.sharers.set(ln, { at: now, name: who.name });
-  const r = await read(jpegB64); if (r.error) return r; const v = r.view; s.frames++; s.tokens += (r.usage?.input_tokens || 0) + (r.usage?.output_tokens || 0);
+  const r = await read(jpegB64, gameOf(c) === 'era'); if (r.error) return r; const v = r.view; s.frames++; s.tokens += (r.usage?.input_tokens || 0) + (r.usage?.output_tokens || 0);
   if (s.frames % 100 === 0) console.log(`vision: ${c.slug} ${s.frames} frames, ${s.tokens} tokens so far`);
   if (!v.screen_ok) return { ok: true, read: { screen_ok: false } };
-  const me = s.people.get(ln) || { name: who.name }; const code = String(v.postal || '').replace(/\D/g, ''), P = POSTALS[code];
+  const me = s.people.get(ln) || { name: who.name }; const code = String(v.postal || '').replace(/\D/g, ''), ep = gameOf(c) === 'era' ? eraPostal(code) : null, P = gameOf(c) === 'era' ? ep && [ep.x / GAME, ep.z / GAME] : POSTALS[code];
   if (P) { me.x = P[0]; me.y = P[1]; me.postal = code; } if (v.street) me.street = T(v.street, 60);
   Object.assign(me, { rid: who.rid || me.rid || '', team: who.team || me.team || 'Civilian', callsign: who.callsign || '', vehicle: !!v.in_vehicle, at: now, self: true }); s.people.set(ln, me);
   const near = [];

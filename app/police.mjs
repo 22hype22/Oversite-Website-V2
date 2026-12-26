@@ -8,6 +8,8 @@ import * as markers from './markers.mjs';
 import { statusOf as licenseStatus } from './pdlicense.mjs';
 import * as chars from './chars.mjs';
 import { POSTALS } from './postals.mjs';
+import { gameOf } from './game.mjs';
+import * as eramap from './eramap.mjs';
 import { STATES } from './penal-states.mjs';
 
 db.exec(`CREATE TABLE IF NOT EXISTS pd_people (community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, rid TEXT NOT NULL, name TEXT NOT NULL, team TEXT,
@@ -64,12 +66,35 @@ export const PENAL_UK = [
   ['WD-04', 'Possession of a controlled drug', 500, 5, 'Either-way'], ['WD-05', 'Possession with intent to supply', 5000, 30, 'Either-way'],
   ['JU-01', 'Obstructing a police officer', 500, 3, 'Summary'], ['JU-02', 'Resisting arrest', 800, 5, 'Summary'], ['JU-03', 'Wasting police time', 600, 3, 'Summary'],
   ['JU-04', 'Escape from lawful custody', 3000, 20, 'Indictable'], ['JU-05', 'Impersonating a police officer', 1200, 8, 'Summary']];
+// Australia's, for Emergency Response Australia servers: offence names as they are used across the states, with fines and times for roleplay
+export const PENAL_AU = [
+  ['TR-01', 'Speeding, less than 10 km/h over', 150, 0, 'Infringement'], ['TR-02', 'Speeding, 10 to 20 km/h over', 300, 0, 'Infringement'], ['TR-03', 'Speeding, 20 to 30 km/h over', 500, 0, 'Infringement'],
+  ['TR-04', 'Speeding, 30 to 45 km/h over', 900, 0, 'Infringement'], ['TR-05', 'Speeding, more than 45 km/h over', 2000, 5, 'Summary'], ['TR-06', 'Not stopping at a red light', 450, 0, 'Infringement'],
+  ['TR-07', 'Not stopping at a stop sign', 350, 0, 'Infringement'], ['TR-08', 'Not giving way', 350, 0, 'Infringement'], ['TR-09', 'Using a mobile phone while driving', 400, 0, 'Infringement'],
+  ['TR-10', 'Not wearing a seatbelt', 350, 0, 'Infringement'], ['TR-11', 'Improper overtaking', 350, 0, 'Infringement'], ['TR-12', 'Illegal parking', 120, 0, 'Infringement'], ['TR-13', 'Defective vehicle', 250, 0, 'Infringement'],
+  ['TR-14', 'Not giving way to an emergency vehicle', 500, 0, 'Infringement'], ['TR-15', 'Driving an unregistered vehicle', 700, 0, 'Infringement'], ['TR-16', 'Driving an uninsured vehicle', 700, 0, 'Infringement'],
+  ['TR-17', 'Driving while unlicensed', 800, 3, 'Summary'], ['TR-18', 'Driving while disqualified or suspended', 1500, 8, 'Summary'], ['TR-19', 'Drink driving', 1500, 8, 'Summary'], ['TR-20', 'Drug driving', 1500, 8, 'Summary'],
+  ['TR-21', 'Careless driving', 600, 0, 'Summary'], ['TR-22', 'Dangerous driving', 2000, 10, 'Summary'], ['TR-23', 'Dangerous driving causing grievous bodily harm', 6000, 35, 'Indictable'], ['TR-24', 'Dangerous driving causing death', 10000, 50, 'Indictable'],
+  ['TR-25', 'Hooning, burnouts or street racing', 1200, 5, 'Summary'], ['TR-26', 'Failing to stop after a crash', 1500, 10, 'Summary'], ['TR-27', 'Failing to stop for police (police pursuit)', 2500, 15, 'Indictable'],
+  ['PO-01', 'Offensive behaviour', 300, 2, 'Summary'], ['PO-02', 'Offensive language', 200, 0, 'Infringement'], ['PO-03', 'Drunk and disorderly', 300, 2, 'Summary'], ['PO-04', 'Failing to comply with a move on direction', 300, 2, 'Summary'],
+  ['PO-05', 'Trespass', 400, 3, 'Summary'], ['PO-06', 'Affray', 1500, 10, 'Indictable'], ['PO-07', 'Riot', 3000, 20, 'Indictable'], ['PO-08', 'Littering', 150, 0, 'Infringement'],
+  ['PE-01', 'Common assault', 800, 8, 'Summary'], ['PE-02', 'Assault occasioning actual bodily harm', 2500, 15, 'Indictable'], ['PE-03', 'Causing grievous bodily harm', 6000, 35, 'Indictable'], ['PE-04', 'Assaulting a police officer', 4000, 25, 'Indictable'],
+  ['PE-05', 'Stalking or intimidation', 1000, 8, 'Summary'], ['PE-06', 'Threatening to kill', 3000, 20, 'Indictable'], ['PE-07', 'Kidnapping', 7000, 40, 'Indictable'], ['PE-08', 'Manslaughter', 10000, 50, 'Indictable'],
+  ['PE-09', 'Attempted murder', 8000, 45, 'Indictable'], ['PE-10', 'Murder', 15000, 60, 'Indictable'],
+  ['PR-01', 'Stealing', 500, 5, 'Summary'], ['PR-02', 'Shoplifting', 300, 2, 'Summary'], ['PR-03', 'Break and enter', 2500, 15, 'Indictable'], ['PR-04', 'Robbery', 3500, 22, 'Indictable'], ['PR-05', 'Armed robbery', 6000, 35, 'Indictable'],
+  ['PR-06', 'Taking a motor vehicle without consent', 2500, 15, 'Indictable'], ['PR-07', 'Carjacking', 5000, 30, 'Indictable'], ['PR-08', 'Receiving stolen property', 1000, 8, 'Summary'], ['PR-09', 'Damaging property', 600, 5, 'Summary'],
+  ['PR-10', 'Arson', 6000, 35, 'Indictable'], ['PR-11', 'Fraud', 2500, 15, 'Indictable'],
+  ['WD-01', 'Possessing an unregistered firearm', 4000, 25, 'Indictable'], ['WD-02', 'Possessing a firearm without a licence', 3000, 20, 'Indictable'], ['WD-03', 'Possessing a prohibited weapon', 2500, 15, 'Indictable'],
+  ['WD-04', 'Carrying a knife in a public place', 600, 5, 'Summary'], ['WD-05', 'Firing a gun in a public place', 3000, 20, 'Indictable'], ['WD-06', 'Possessing a prohibited drug', 500, 5, 'Summary'], ['WD-07', 'Supplying a prohibited drug', 5000, 30, 'Indictable'],
+  ['JU-01', 'Resisting or hindering police', 800, 6, 'Summary'], ['JU-02', 'Refusing to give name and address', 300, 1, 'Summary'], ['JU-03', 'Impersonating a police officer', 1200, 10, 'Summary'], ['JU-04', 'False report to police', 600, 5, 'Summary'],
+  ['JU-05', 'Breach of bail', 800, 8, 'Summary'], ['JU-06', 'Perverting the course of justice', 3000, 20, 'Indictable'], ['JU-07', 'Escaping lawful custody', 3000, 20, 'Indictable'], ['JU-08', 'Misusing Triple Zero (000)', 500, 3, 'Summary']];
 // the sets a server can load in Settings → Laws: the default, the UK one, and each US state's (app/penal-states.mjs, keyed us-fl and so on)
-export const PENAL_SETS = { us: { name: 'United States (default)', list: PENAL }, uk: { name: 'United Kingdom', list: PENAL_UK },
+export const PENAL_SETS = { us: { name: 'United States', list: PENAL }, au: { name: 'Australia', list: PENAL_AU }, uk: { name: 'United Kingdom', list: PENAL_UK },
   ...Object.fromEntries(Object.entries(STATES).map(([k, v]) => ['us-' + k, { name: v.name, list: v.list, state: true }])) };
 // a server's own laws (Settings → Laws), or the default; each entry is [code, title, fine, jail minutes, class]
-export const penalOf = c => (Array.isArray(c?.settings?.penal) && c.settings.penal.length ? c.settings.penal : PENAL);
-export const CLASSES = ['Infraction', 'Misdemeanor', 'Felony', 'Summary', 'Either-way', 'Indictable'];
+export const penalOf = c => (Array.isArray(c?.settings?.penal) && c.settings.penal.length ? c.settings.penal : gameOf(c) === 'era' ? PENAL_AU : PENAL);
+export const homeSet = c => gameOf(c) === 'era' ? 'au' : 'us';   // the laws a server has until it picks or writes its own
+export const CLASSES = ['Infraction', 'Misdemeanor', 'Felony', 'Summary', 'Either-way', 'Indictable', 'Infringement'];
 export const cleanPenal = list => { if (!Array.isArray(list) || !list.length) return { error: 'Add at least one law.' }; if (list.length > 400) return { error: 'A server can have up to 400 laws.' };
   const out = [], seen = new Set();
   for (const [i, x] of list.entries()) { const r = Array.isArray(x) ? x : [x?.code, x?.title, x?.fine, x?.jail, x?.cls];
@@ -107,12 +132,14 @@ export const observe = (cid, body, teams = {}) => { const t = now(); if (t - (se
       for (const v of j.Vehicles || []) { const plate = PLATE(v.Plate), rid = byName.get(T(String(v.Owner || '').split(':')[0], 40).toLowerCase()); if (!plate || !rid) continue;
         if (!on.has(rid)) on.set(rid, chars.playing(cid, rid)?.id ?? null); const id = on.get(rid); if (id) give.run(id, cid, plate, id); } }
     db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); console.log('pd observe:', e.message); }
-  return alpr(cid, j); };
+  const era = eramap.isEra(cid); if (era) try { eramap.learn(j.Players); } catch (e) { console.log('era postals:', e.message); }
+  return alpr(cid, j, era); };
 
 // ── the plate reader: every car out in game checked against stolen reports, bad papers, BOLOs and its owner's warrants.
 // A hit is returned (for the CAD and automations) once per car every ten minutes while it stays flagged ──
 const alprAt = new Map(), G2M = 2000 / 5355;
 const postalNear = (x, z) => { let best = '', d = Infinity; for (const [k, [px, py]] of Object.entries(POSTALS)) { const e = (px - x * G2M) ** 2 + (py - z * G2M) ** 2; if (e < d) { d = e; best = k; } } return best ? 'near postal ' + best : ''; };
+const G2W = (era, x, z) => era ? eramap.toWorld(x, z) : [x * G2M, z * G2M];
 // who a car is on file under: { key, name } of its character on a server with characters, else of its Roblox owner
 const ownerOf = (cid, v) => { const ch = v.char_id && chars.rp(cid) ? chars.byId(cid, v.char_id) : null;
   return ch ? { key: ch.key, name: ch.name } : { key: v.owner_rid || '', name: v.owner || '' }; };
@@ -125,11 +152,11 @@ export const flagReasons = (cid, plate) => { const car = q('SELECT * FROM pd_veh
   if (car.civ && car.own && (car.reg !== 'Valid' || car.ins !== 'Active')) why.push(car.reg !== 'Valid' ? `registration ${car.reg.toLowerCase()}` : `insurance ${car.ins.toLowerCase()}`);
   return { car, why, owner: o }; };
 export { postalNear, G2M, PLATE };
-const alpr = (cid, j) => { const hits = [], at = new Map((j.Players || []).map(p => [String(p.Player || '').split(':')[0].toLowerCase(), p.Location]));
+const alpr = (cid, j, era) => { const near = era ? eramap.nearPostal : postalNear, hits = [], at = new Map((j.Players || []).map(p => [String(p.Player || '').split(':')[0].toLowerCase(), p.Location]));
   for (const v of j.Vehicles || []) { const plate = PLATE(v.Plate); if (!plate) continue; const k = `${cid}:${plate}`; if (now() - (alprAt.get(k) || 0) < 600000) continue;
     const f = flagReasons(cid, plate); if (!f || !f.why.length) continue; const { car, why } = f; alprAt.set(k, now()); const L = at.get(String(car.owner || '').toLowerCase());
     const o = ownerOf(cid, car); hits.push({ plate, vehicle: [car.color, car.model].filter(Boolean).join(' '), owner: o.name, owner_rid: o.key, reasons: why.join(', '),
-      where: L && Number.isFinite(+L.LocationX) ? postalNear(+L.LocationX, +L.LocationZ) : '', x: L ? +L.LocationX * G2M : null, y: L ? +L.LocationZ * G2M : null }); }
+      where: L && Number.isFinite(+L.LocationX) ? near(+L.LocationX, +L.LocationZ) : '', x: L ? G2W(era, +L.LocationX, +L.LocationZ)[0] : null, y: L ? G2W(era, +L.LocationX, +L.LocationZ)[1] : null }); }
   return hits; };
 
 // ── records ──
@@ -154,7 +181,7 @@ const shape = (kind, b, list) => { const cs = charges(b.charges, list), base = {
   if (kind === 'citation') return { ...base, charges: cs, fine: sum(cs, 'fine'), vehicle: T(b.vehicle, 60) };
   if (kind === 'warning') return { ...base, reason: T(b.reason, 200) };
   if (kind === 'arrest') return { ...base, charges: cs, fine: sum(cs, 'fine'), jail: sum(cs, 'jail'), officers: (Array.isArray(b.officers) ? b.officers : String(b.officers || '').split(',')).map(o => T(o, 40)).filter(Boolean).slice(0, 8),
-    booking: { num: 'BK-' + String(Math.floor(now() / 1000) % 1e7).padStart(7, '0'), facility: T(b.facility, 60) || 'Liberty County Jail', property: T(b.property, 300), miranda: !!b.miranda } };
+    booking: { num: 'BK-' + String(Math.floor(now() / 1000) % 1e7).padStart(7, '0'), facility: T(b.facility, 60) || (eramap.isEra(cid) ? 'Redgum Correctional Centre' : 'Liberty County Jail'), property: T(b.property, 300), miranda: !!b.miranda } };
   if (kind === 'warrant') return { ...base, charges: cs, type: b.type === 'Search' ? 'Search' : 'Arrest', reason: T(b.reason, 600) };
   if (kind === 'bolo') return { ...base, type: b.type === 'vehicle' ? 'vehicle' : 'person', desc: T(b.desc, 300), reason: T(b.reason, 200), model: T(b.model, 60), color: T(b.color, 30), armed: !!b.armed };
   if (kind === 'stop') return { ...base, vehicle: T(b.vehicle, 60), color: T(b.color, 30), x: Number.isFinite(+b.x) ? +(+b.x).toFixed(1) : null, y: Number.isFinite(+b.y) ? +(+b.y).toFixed(1) : null, backup: [], outcome: '' };
