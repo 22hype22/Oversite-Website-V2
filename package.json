@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node --experimental-sqlite --disable-warning=ExperimentalWarning server.mjs",
+    "load": "node --experimental-sqlite --disable-warning=ExperimentalWarning scripts/load-test.mjs",
     "pages": "python3 preview/build-rail.py && python3 preview/build-3d.py"
   },
   "dependencies": {

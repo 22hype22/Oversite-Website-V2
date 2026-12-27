@@ -4,7 +4,7 @@
 import { handoff } from './app/handoff.mjs';
 import { db as _hdb, DB_FILE } from './app/db.mjs';
 import http from 'node:http';
-import { createReadStream, statSync, existsSync, readFileSync, renameSync } from 'node:fs';
+import { createReadStream, statSync, existsSync, readFileSync, renameSync, openSync, readSync, closeSync } from 'node:fs';
 import { join, extname, normalize, sep, dirname } from 'node:path';
 import { gzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -73,6 +73,9 @@ import * as deptReports from './app/reports.mjs';
 import * as srvStatus from './app/status.mjs';
 import * as alerts from './app/alerts.mjs';
 import * as backup from './app/backup.mjs';
+import * as squash from './app/squash.mjs';
+import * as indexes from './app/indexes.mjs';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import * as automations from './app/automations.mjs';
 import * as radio from './app/radio.mjs';
 import * as insights from './app/insights.mjs';
@@ -93,9 +96,12 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const DATA = existsSync('/data') ? '/data' : join(ROOT, '..');
 const LEGACY_KEY = join(DATA, existsSync('/data') ? 'erlc.key' : '.erlc.key');   // the single-server key from before communities: given to the first community created
 
+// how long the server kept anyone waiting on its own work, over the last ten minutes (/health): a high number means something heavy runs on the main thread
+const LAG = monitorEventLoopDelay({ resolution: 10 }); LAG.enable(); setInterval(() => LAG.reset(), 600000).unref();
+
 // ── small helpers ──
-const html = (res, body, status = 200, extra = {}) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'SAMEORIGIN', ...extra }); res.end(body); };
-const json = (res, obj, status = 200, extra = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra }); res.end(JSON.stringify(res.au && obj && typeof obj.error === 'string' ? { ...obj, error: auText(obj.error) } : obj)); };
+const html = (res, body, status = 200, extra = {}) => { squash.send(res, String(body), status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'SAMEORIGIN', ...extra }); };
+const json = (res, obj, status = 200, extra = {}) => { squash.send(res, String(JSON.stringify(res.au && obj && typeof obj.error === 'string' ? { ...obj, error: auText(obj.error) } : obj)), status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra }); };
 const jsonGz = (req, res, obj) => { const s = JSON.stringify(obj); if (s.length < 2000 || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return json(res, obj); gzip(s, (e, b) => { if (e) return json(res, obj); res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-encoding': 'gzip', 'content-length': b.length }); res.end(b); }); };   // recordings are big and squash well
 const redirect = (res, to, extra = {}, code = 303) => { res.writeHead(code, { location: to, 'cache-control': 'no-store', ...extra }); res.end(); };
 // bytes are joined before decoding, so a character split across two chunks (and the Stripe signature over it) stays intact
@@ -1236,9 +1242,9 @@ const route = async (req, res) => {
   const me0 = auth.currentUser(req);
   if (me0?.suspended && !isSiteAdmin(me0) && !SUSPENDED_OK.test(path)) { if (path.startsWith('/api/') || /^\/c\/[^/]+\/api\//.test(path)) return json(res, { error: 'Your account is suspended.' }, 403);
     return msg(res, me0, 'Your account is suspended', 'Oversite has suspended this account for breaking the Terms of Use, so you can\'t use the CAD or Explore right now. If you think this is a mistake, contact support.', { href: '/support?topic=account', label: 'Contact support' }, 403); }
-  if (path === '/health') { let w = 0, perMin = 0; const live = [], errs = {}; for (const f of feeds.values()) { w += f.clients.size; perMin += f.sent.length; if (f.clients.size && f.rtt) live.push(f.stats()); const er = f.stats().err; if (er != null) errs[er] = (errs[er] || 0) + 1; }
+  if (path === '/health') { const lag = Math.round(LAG.percentile(99) / 1e6), worst = Math.round(LAG.max / 1e6); let w = 0, perMin = 0; const live = [], errs = {}; for (const f of feeds.values()) { w += f.clients.size; perMin += f.sent.length; if (f.clients.size && f.rtt) live.push(f.stats()); const er = f.stats().err; if (er != null) errs[er] = (errs[er] || 0) + 1; }
     const avg = k => live.length ? Math.round(live.reduce((a, s) => a + s[k], 0) / live.length) : 0;   // how fresh the live feeds are: ER:LC round trip, time between updates, time between real moves
-    res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '')); }
+    res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)`); }
   // an account that only ever came from a server code (no Discord, no Roblox) is nothing once its last server is gone: sign it out and start over
   const stranded = user => user && !user.discord_id && !user.roblox_id && !communities.forUser(user.id).length;
   if (path === '/' || path === '/dashboard') { const user = auth.currentUser(req); if (stranded(user)) return redirect(res, '/', { 'set-cookie': auth.signOut(req) }); }
@@ -1435,14 +1441,19 @@ const route = async (req, res) => {
   if (path.startsWith('/api/')) return globalApi(req, res, path.slice(5));
   return serve(req, res, path); };
 
+// a model's size once unpacked (the last four bytes of a gzip), so the 3D map's loading bar counts to the right number
+const modelSize = f => { const n = statSync(f).size, h = openSync(f, 'r'), b = Buffer.alloc(4); try { readSync(h, b, 0, 4, n - 4); } finally { closeSync(h); } return b.readUInt32LE(0); };
 const serve = (req, res, url) => {
   const file = normalize(join(ROOT, url));
   // a big 3D model is kept only gzipped (era-3d.glb.gz) and goes out compressed; every browser takes gzip
   if (file.startsWith(ROOT + sep) && /\.glb$/i.test(file) && !existsSync(file) && existsSync(file + '.gz')) {
-    res.writeHead(200, { 'content-type': 'model/gltf-binary', 'content-encoding': 'gzip', 'content-length': statSync(file + '.gz').size, 'cache-control': 'public, max-age=86400' }); return createReadStream(file + '.gz').pipe(res); }
+    res.writeHead(200, { 'content-type': 'model/gltf-binary', 'content-encoding': 'gzip', 'x-file-size': modelSize(file + '.gz'), 'content-length': statSync(file + '.gz').size, 'cache-control': 'public, max-age=86400' }); return createReadStream(file + '.gz').pipe(res); }
   if (!file.startsWith(ROOT + sep) || /\.(py|md)$/i.test(file) || !existsSync(file) || !statSync(file).isFile()) return msg(res, auth.currentUser(req), 'Page not found', 'That page does not exist, or it has moved. Check the address.', { href: '/', label: 'Home' }, 404);
   const ext = extname(file).toLowerCase();
-  if (ext === '.js' && /[?&]au=1/.test(req.url)) { const b = Buffer.from(auText(readFileSync(file, 'utf8'))); res.writeHead(200, { 'content-type': TYPES['.js'], 'content-length': b.length, 'cache-control': 'public, max-age=86400' }); return res.end(b); }   // an Australian server's wording
+  const au = ext === '.js' && /[?&]au=1/.test(req.url), enc = squash.accepts(req);   // au: an Australian server's wording
+  if (['.js', '.mjs', '.css', '.json', '.html', '.svg', '.webmanifest'].includes(ext) && (enc || au)) { const st = statSync(file);
+    return squash.file(file, `${st.mtimeMs}:${st.size}`, enc, au ? auText : null).then(b => { if (res.destroyed) return; res.writeHead(200, { 'content-type': TYPES[ext], 'content-length': b.length, ...(enc ? { 'content-encoding': enc } : {}), vary: 'accept-encoding', 'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=86400' }); res.end(b); },
+      e => { console.log('file', url, e.message); if (!res.headersSent) { res.writeHead(500); res.end(); } }); }
   res.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-length': statSync(file).size, 'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=86400' }); createReadStream(file).pipe(res); };   // the size lets the 3D map show its download progress
 
 // ── private preview lock: a numeric access code, remembered in a cookie for 30 days ──
@@ -1613,7 +1624,7 @@ const recordEvent = (c, r) => { bots.emit(c, 'record.created', r); fines.issued(
 // what /admin shows about alerts and backups
 const alertsInfo = () => { const L = backup.list(), d = backup.disk(); let last = null; try { last = JSON.parse(siteSettings.get('backup_last') || 'null'); } catch (e) {}
   return { alerts: alerts.ready(), offsite: backup.offsite(), last, backups: L.slice(0, 6).map(b => ({ name: b.name, kind: b.kind, size: b.size, at: b.at })), count: L.length, disk: d && { used: d.used, free: d.free } }; };
-backup.start();
+indexes.build(); backup.start();
 setTimeout(async () => { const r = await auth.checkSignIn(PUBLIC()); for (const [k, v] of Object.entries(r)) { console.log(`sign-in check: ${k} ${v === 'invalid_grant' ? 'keys ok' : 'PROBLEM: ' + v}`);
   if (v === 'invalid_client') alerts.send('signin-' + k, `${k === 'discord' ? 'Discord' : 'Roblox'} sign-in is broken`, `${k === 'discord' ? 'Discord' : 'Roblox'} refused Oversite's client ID or secret (invalid_client). Update the ${k === 'discord' ? 'DISCORD' : 'ROBLOX'}_CLIENT_SECRET variable in Railway.`, 'crit'); } }, 5000);
 // ER:LC failing for many servers at once is ER:LC's problem or Oversite's, not one owner's key: tell Oversite's owners

@@ -1,5 +1,6 @@
 // One live feed per community: polls that community's ER:LC server as fast as its rate limit allows and fans each answer out
 // to every open dashboard of that community over server-sent events. A feed only runs while someone is watching.
+import * as squash from './squash.mjs';
 import { siteSettings, unseal, dutySince } from './db.mjs';
 import { isEraKey, upstreamOf } from './game.mjs';
 const QUERY = '/v2/server?Players=true&Vehicles=true&EmergencyCalls=true&JoinLogs=true';
@@ -33,7 +34,7 @@ export const NOKEY = '{"code":2000,"message":"This community has not connected i
 export class Feed {
   constructor(id, getKey, prio = () => false) { Object.assign(this, { id, getKey, prio, snap: null, clients: new Set(), timer: null, inflight: 0, lastClient: 0, nextAt: 0, seq: 0, shown: 0, rl: null, rlSeq: 0,
     holdUntil: 0, penaltyUntil: 0, n: 0, joins: null, sent: [], n429: 0, reverts: 0, rtt: 0, gapEv: 0, lastEv: 0, moveEv: 0, lastMove: 0, hist: new Map(), track: new Map(), pending: new Map(), lastAt: new Map() }); this.key = getKey(); }
-  bcast(ev, data, id) { const msg = `event: ${ev}\n${id ? `id: ${id}\n` : ''}data: ${data}\n\n`; for (const c of this.clients) c.write(msg); }
+  bcast(ev, data, id) { const msg = `event: ${ev}\n${id ? `id: ${id}\n` : ''}data: ${data}\n\n`; for (const c of this.clients) { if (squash.waiting(c) > 4e6) { this.clients.delete(c); squash.cut(c); continue; } c.write(msg); } }   // a viewer 4 MB behind is let go: their page reconnects and gets the newest picture, instead of the backlog filling memory
   // time between requests: spread what the rate limit has left evenly until it resets, keep a reserve, count requests still in flight
   pace() { let g = 700; const shared = this.rl?.bucket === 'global', h = shared ? GL : this.rl, n = shared ? Math.max(1, ACTIVE.size) : 1, keep = (Date.now() < this.penaltyUntil ? 10 : 4) * n;
     if (h && Number.isFinite(h.left) && Number.isFinite(h.reset) && h.reset > 0) { const left = h.left - (shared ? [...ACTIVE].reduce((a, f) => a + f.inflight, 0) : this.inflight), win = Math.max(0, (h.reset > 1e12 ? h.reset : h.reset * 1000) - Date.now()) + (left <= keep ? 1200 : 300); g = left <= keep ? win : win / (left - keep) * n; }   // shared: each feed takes its turn in the one budget
@@ -104,8 +105,8 @@ export class Feed {
     for (const [p, h, cur, L] of adds) { this.lastAt.set(p.Player, taken); h.push(cur); if (h.length > 12) h.shift(); this.hist.set(p.Player, h);
       const tr = this.track.get(p.Player) || []; tr.push([taken, +cur[0].toFixed(2), +cur[1].toFixed(2), L.PostalCode || '']); while (tr.length && taken - tr[0][0] > 900000) tr.shift(); this.track.set(p.Player, tr); }
     return body; }
-  stream(req, res, cal, cleared = [], uid = null) { res.uid = uid; const panics = this.activePanics();
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+  stream(req, raw, cal, cleared = [], uid = null) { const panics = this.activePanics();
+    const res = squash.stream(req, raw, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' }); res.uid = uid;
     res.write('retry: 2000\n\n'); res.write(`event: cal\ndata: ${JSON.stringify(cal)}\n\n`); res.write(`event: callclears\ndata: ${JSON.stringify(cleared)}\n\n`); if (panics.length) res.write(`event: panics\ndata: ${JSON.stringify(panics)}\n\n`); try { this.onStream?.(res); } catch (e) {}   // anyone opening the CAD sees panics still going   // calls someone already cleared stay off this board
     if (this.snap && Date.now() - this.snap.t < 10000) res.write(`event: server\nid: ${this.snap.taken}\ndata: ${this.snap.body}\n\n`); else if (!this.key) res.write(`event: err\ndata: ${NOKEY}\n\n`);
     if (uid != null) { const mine = [...this.clients].filter(r => r.uid === uid); for (const r of mine.slice(0, Math.max(0, mine.length - 3))) { this.clients.delete(r); clearInterval(r.ka); r.end(); } }   // 4 open CADs per person at most: the oldest closes
