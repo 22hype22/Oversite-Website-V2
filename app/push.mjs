@@ -42,7 +42,7 @@ const post = async (s, msg) => { const u = new URL(s.endpoint); let r; try { r =
 
 // ── what each person wants ──
 export const KINDS = { assigned: ['You’re put on a call', 'Dispatch or a teammate adds you or your unit.', true], calls: ['New calls for your department', 'Every 911 call that comes in for it.', true], panic: ['Panic buttons', 'A unit holds their panic button.', true],
-  bolo: ['BOLOs and warrants', 'New BOLOs, and warrants once they’re approved.', false], texts: ['Texts', 'Someone in the server texts you.', true], staff: ['Leave and applications', 'Your leave or application gets an answer.', true], rdm: ['RDM flags', 'For staff: RDM watch flags a player.', false] };
+  bolo: ['BOLOs and warrants', 'New BOLOs, and warrants once they’re approved.', false], life: ['Your secret part', 'Secret Lives: your part, what’s next, and how it ended.', true], texts: ['Texts', 'Someone in the server texts you.', true], staff: ['Leave and applications', 'Your leave or application gets an answer.', true], rdm: ['RDM flags', 'For staff: RDM watch flags a player.', false] };
 const DUTY = new Set(['calls', 'panic', 'bolo']);
 export const prefs = uid => { let p = {}; try { p = JSON.parse(q('SELECT prefs FROM push_prefs WHERE user_id = ?').get(uid)?.prefs || '{}'); } catch (e) {} return { on: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, p.on?.[k] ?? v[2]])), always: !!p.always, off: Array.isArray(p.off) ? p.off : [] }; };
 export const setPrefs = (uid, j) => { const p = prefs(uid); if (j.on && typeof j.on === 'object') for (const k in KINDS) if (typeof j.on[k] === 'boolean') p.on[k] = j.on[k]; if (typeof j.always === 'boolean') p.always = j.always;

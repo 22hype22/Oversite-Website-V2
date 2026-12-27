@@ -12,7 +12,7 @@ export const TRIGGERS = {
   record: { name: 'Police write a record', vars: ['kind', 'subject', 'plate', 'by', 'charges', 'reason'], filter: ['kind', 'Kind'], target: 'subject' } };
 export const ACTIONS = { alert: 'Alert in the CAD', discord: 'Post to a Discord channel', pm: 'Message the player in game', announce: 'Announce in game', call: 'Put a call on the dispatch board' };
 const DEPTS = ['pd', 'fd', 'dot', 'all'];
-const okHook = u => (process.env.BOT_HOOKS_ALLOW_LOCAL === '1' && /^http:\/\/127\.0\.0\.1:\d+\//.test(String(u || ''))) || /^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d{5,30}\/[\w-]{20,120}$/.test(String(u || ''));
+export const okHook = u => (process.env.BOT_HOOKS_ALLOW_LOCAL === '1' && /^http:\/\/127\.0\.0\.1:\d+\//.test(String(u || ''))) || /^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d{5,30}\/[\w-]{20,120}$/.test(String(u || ''));
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const ML = (v, n) => String(v ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, n);   // keeps line breaks
 // made-up details for tests and the message preview
