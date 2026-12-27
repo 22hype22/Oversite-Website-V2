@@ -142,10 +142,17 @@ export const report = async (c, j, cut) => { if (!aiReady()) return { error: 'AI
   return { ok: true, report: text, left: PER_DAY - n - 1 }; };
 
 // ── keeping it to size: past each plan's window (free servers get a little slack), servers that are gone, and the oldest of all when the file is too big ──
-export const prune = isPremium => { const t = now(), all = new Map(communities.all().map(c => [c.id, c]));
-  for (const { cid } of q('SELECT DISTINCT cid FROM chunks UNION SELECT DISTINCT cid FROM events').all()) { const c = all.get(cid), cut = c ? t - keepMs(isPremium(c)) - SLACK : t + 1; q('DELETE FROM chunks WHERE cid = ? AND t1 < ?').run(cid, cut); q('DELETE FROM events WHERE cid = ? AND at < ?').run(cid, cut); }
-  for (const { cid } of q('SELECT DISTINCT cid FROM scenes').all()) if (!all.has(cid)) q('DELETE FROM scenes WHERE cid = ?').run(cid);
-  const size = () => (q('PRAGMA page_count').get().page_count - q('PRAGMA freelist_count').get().freelist_count) * q('PRAGMA page_size').get().page_size;
-  for (let i = 0; i < 20 && size() > CAP; i++) q('DELETE FROM chunks WHERE id IN (SELECT id FROM chunks ORDER BY t0 LIMIT 3000)').run();
-  db.exec('PRAGMA incremental_vacuum(4000)'); };
+// Done a little at a time with a breath in between: a big sweep in one go held up every live map for seconds.
+const breath = () => new Promise(r => setTimeout(r, 40)); let pruning = false;
+const sweep = async (t, where, ...a) => { while (q(`DELETE FROM ${t} WHERE id IN (SELECT id FROM ${t} WHERE ${where} LIMIT 200)`).run(...a).changes >= 200) await breath(); await breath(); };
+export const prune = async isPremium => { if (pruning) return; pruning = true;
+  try { const t = now(), all = new Map(communities.all().map(c => [c.id, c]));
+    // the servers with anything kept, one index step each instead of reading every row
+    const cids = tb => q(`WITH RECURSIVE x(c) AS (SELECT MIN(cid) FROM ${tb} UNION ALL SELECT (SELECT MIN(cid) FROM ${tb} WHERE cid > c) FROM x WHERE c IS NOT NULL) SELECT c FROM x WHERE c IS NOT NULL`).all().map(r => r.c);
+    for (const tb of ['chunks', 'events']) for (const cid of cids(tb)) { const c = all.get(cid); await sweep(tb, `cid = ? AND ${tb === 'chunks' ? 't1' : 'at'} < ?`, cid, c ? t - keepMs(isPremium(c)) - SLACK : t + 1); }
+    for (const cid of cids('scenes')) if (!all.has(cid)) await sweep('scenes', 'cid = ?', cid);
+    const size = () => (q('PRAGMA page_count').get().page_count - q('PRAGMA freelist_count').get().freelist_count) * q('PRAGMA page_size').get().page_size;
+    for (let i = 0; i < 300 && size() > CAP; i++) { q('DELETE FROM chunks WHERE id IN (SELECT id FROM chunks ORDER BY id LIMIT 200)').run(); await breath(); }
+    for (let i = 0; i < 40 && q('PRAGMA freelist_count').get().freelist_count; i++) { db.exec('PRAGMA incremental_vacuum(100)'); await breath(); } }
+  finally { pruning = false; } };
 export const wipe = cid => { for (const t of ['chunks', 'events', 'scenes']) q(`DELETE FROM ${t} WHERE cid = ?`).run(cid); REC.delete(cid); };

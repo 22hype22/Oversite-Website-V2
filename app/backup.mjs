@@ -1,14 +1,12 @@
-// Backups: every hour a consistent copy of the whole database (SQLite's own online backup, a few pages at a time, so nobody's live map waits for it),
+// Backups: every hour a consistent copy of the whole database (SQLite's VACUUM INTO, on its own thread so nobody's live map waits for it: backup-worker.mjs),
 // gzipped into DATA/backups. The last 24 hourly copies and one a day for 14 days are kept. Site admins can download the
 // latest from /admin, and with the off-site option on, the day's first copy goes to the alerts channel too, so a lost
 // volume isn't a lost Oversite. Anything that goes wrong is an alert.
-import { db, DB_FILE, siteSettings } from './db.mjs';
-import * as sqlite from 'node:sqlite';
-import { mkdirSync, readdirSync, statSync, unlinkSync, renameSync, copyFileSync, existsSync, statfsSync, createReadStream, createWriteStream } from 'node:fs';
+import { DB_FILE, siteSettings } from './db.mjs';
+import { mkdirSync, readdirSync, statSync, unlinkSync, renameSync, copyFileSync, existsSync, statfsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { pipeline } from 'node:stream/promises';
 import { join, dirname } from 'node:path';
-import { createGzip } from 'node:zlib';
+import { Worker } from 'node:worker_threads';
 import * as alerts from './alerts.mjs';
 
 export const DIR = join(dirname(DB_FILE), 'backups');
@@ -23,8 +21,8 @@ let running = false;
 export const run = async (why = 'hourly') => { if (running) return { error: 'A backup is already running.' }; running = true;
   const now = new Date(), tmp = join(DIR, `.tmp-${process.pid}-${Date.now()}.db`);
   try { mkdirSync(DIR, { recursive: true });
-    if (sqlite.backup) await sqlite.backup(db, tmp, { rate: 256 }); else db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
-    await pipeline(createReadStream(tmp), createGzip({ level: 6 }), createWriteStream(tmp + '.gz')); unlinkSync(tmp); const size = statSync(tmp + '.gz').size;
+    await new Promise((ok, no) => { const w = new Worker(new URL('./backup-worker.mjs', import.meta.url), { workerData: { from: DB_FILE, tmp } }); w.on('error', no); w.on('exit', c => c ? no(new Error(`stopped with code ${c}`)) : ok()); });
+    const size = statSync(tmp + '.gz').size;
     const day = stamp(now).slice(0, 8), haveDaily = list().some(b => b.kind === 'daily' && b.name.includes(`-daily-${day}`));
     const name = `oversite-hourly-${stamp(now)}.db.gz`; if (!haveDaily) copyFileSync(tmp + '.gz', join(DIR, `oversite-daily-${stamp(now)}.db.gz`)); renameSync(tmp + '.gz', join(DIR, name));
     // keep the newest of each kind

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Oversite: a multi-community CAD for ER:LC. Each community connects its own server and gets its own live map and MDTs at /<slug>.
 // Railway runs `npm start`. Data lives in SQLite on the /data volume (see app/db.mjs).
+import * as holdup from './app/holdup.mjs';   // first, so it times everything after it
 import { handoff } from './app/handoff.mjs';
 import { db as _hdb, DB_FILE } from './app/db.mjs';
 import http from 'node:http';
@@ -1244,7 +1245,7 @@ const route = async (req, res) => {
     return msg(res, me0, 'Your account is suspended', 'Oversite has suspended this account for breaking the Terms of Use, so you can\'t use the CAD or Explore right now. If you think this is a mistake, contact support.', { href: '/support?topic=account', label: 'Contact support' }, 403); }
   if (path === '/health') { const lag = Math.round(LAG.percentile(99) / 1e6), worst = Math.round(LAG.max / 1e6); let w = 0, perMin = 0; const live = [], errs = {}; for (const f of feeds.values()) { w += f.clients.size; perMin += f.sent.length; if (f.clients.size && f.rtt) live.push(f.stats()); const er = f.stats().err; if (er != null) errs[er] = (errs[er] || 0) + 1; }
     const avg = k => live.length ? Math.round(live.reduce((a, s) => a + s[k], 0) / live.length) : 0;   // how fresh the live feeds are: ER:LC round trip, time between updates, time between real moves
-    res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)`); }
+    res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)${holdup.worst() ? `, last hour: ${holdup.worst()}` : ''}`); }
   // an account that only ever came from a server code (no Discord, no Roblox) is nothing once its last server is gone: sign it out and start over
   const stranded = user => user && !user.discord_id && !user.roblox_id && !communities.forUser(user.id).length;
   if (path === '/' || path === '/dashboard') { const user = auth.currentUser(req); if (stranded(user)) return redirect(res, '/', { 'set-cookie': auth.signOut(req) }); }
@@ -1554,7 +1555,7 @@ lives.wire({ ...cityHands, command: (c, cmd) => staff.commandAs(c, communities.k
 // a story keeps its server being read with no CAD open, and so do people waiting for one to start
 setInterval(() => { for (const [id, gap] of lives.awake()) try { const c = communities.byId(id); if (!c || c.suspended || !communities.key(id) || !features.on(c, 'lives') || feeds.get(id)?.clients.size || Date.now() - lives.seenAt(id) < gap) continue; if (gap && !lives.cfg(c).every) continue; feedFor(c).snapshot().catch(() => {}); } catch (e) { console.log('lives awake:', e.message); } }, 10000);
 setInterval(() => { try { city.prune(); } catch (e) { console.log('city prune:', e.message); } }, 6 * 3600000);
-const pruneReplay = () => { try { replay.prune(premium.isPremium); } catch (e) { console.log('replay prune:', e.message); } }; setTimeout(pruneReplay, 60000); setInterval(pruneReplay, 1800000);
+const pruneReplay = () => replay.prune(premium.isPremium).catch(e => console.log('replay prune:', e.message)); setTimeout(pruneReplay, 60000); setInterval(pruneReplay, 1800000);
 process.once('SIGTERM', () => { try { replay.flush(); } catch (e) {} process.exit(0); });
 // automations act through the CAD's live stream, the staff command queue and the dispatch board
 automations.wire({ alert: (c, depts, title, text) => feedFor(c).bcast('autoalert', JSON.stringify({ depts, title, text })), command: (c, cmd) => staff.commandAs(c, communities.key(c.id), cmd, 'Oversite Automations'),
