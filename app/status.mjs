@@ -40,8 +40,14 @@ const track = (cid, part, st) => { const k = `${cid}:${part}`, z = streak.get(k)
 // every minute, for every server: probe(c) returns what each part looks like
 export const snapshot = () => [...current.values()];
 export const check = (c, P) => { current.set(c.id, P); for (const [part] of PARTS) { const st = P[part] || { s: 'idle' }; record(c.id, part, st.s); if (st.s !== 'idle' && st.s !== 'off') track(c.id, part, st); } };
-export const start = probe => { const pass = () => { for (const c of communities.all()) { if (c.suspended) continue; let P; try { P = probe(c); } catch (e) { continue; } check(c, P); }
-    q('DELETE FROM status_days WHERE day < ?').run(dayOf(now() - 95 * DAY)); q('DELETE FROM status_incidents WHERE resolved IS NOT NULL AND resolved < ?').run(now() - 30 * DAY); };
+// the checks are saved 40 servers at a time, with a breath in between: saved one by one, the disk confirmed over a thousand writes a
+// minute and every live map stood still for two seconds
+export const start = probe => { let busy = false; const pass = async () => { if (busy) return; busy = true;
+  try { const all = communities.all().filter(c => !c.suspended);
+    for (let i = 0; i < all.length; i += 40) { const L = []; for (const c of all.slice(i, i + 40)) try { L.push([c, probe(c)]); } catch (e) {}
+      db.exec('BEGIN'); try { for (const [c, P] of L) try { check(c, P); } catch (e) {} } finally { db.exec('COMMIT'); } await new Promise(r => setTimeout(r, 40)); }   // a server removed a moment ago only loses its own row
+    q('DELETE FROM status_days WHERE day < ?').run(dayOf(now() - 95 * DAY)); q('DELETE FROM status_incidents WHERE resolved IS NOT NULL AND resolved < ?').run(now() - 30 * DAY); }
+  catch (e) { console.log('status:', e.message); } finally { busy = false; } };
   setTimeout(pass, 15000); setInterval(pass, 60000); };
 
 // the tab: every part with its state now and 90 days of history, problems (open, and resolved in the last day), and updates
