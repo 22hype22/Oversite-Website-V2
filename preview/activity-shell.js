@@ -12,11 +12,14 @@ const soon = (p, ms, why) => Promise.race([p, new Promise((_, no) => setTimeout(
 const post = async (path, body, head = {}) => { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', ...head }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error_description || j.msg || j.error || 'Oversite did not answer. Try again in a moment.'); return j; };
 
 // ── frames ──
-const frame = (k, src) => { let f = F[k]; if (!f) { f = F[k] = document.createElement('iframe'); f.title = k === 'cad' ? 'CAD' : 'My bots'; f.allow = 'clipboard-write; fullscreen; autoplay'; $('main').append(f); f.dataset.off = ''; } if (src) { f.dataset.src = src; f.src = src; f.ready = false; cover('Opening ' + (k === 'cad' ? ME.servers.find(s => s.slug === slug)?.name || ME.here?.name || 'the CAD' : 'your bots'), [], true); clearTimeout(f.t); f.t = setTimeout(() => { f.ready = true; show(); }, 12000); } return f; };
+const frame = (k, src, quiet) => { let f = F[k]; if (!f) { f = F[k] = document.createElement('iframe'); f.title = k === 'cad' ? 'CAD' : 'Dashboard'; f.allow = 'clipboard-write; fullscreen; autoplay'; $('main').append(f); f.dataset.off = ''; } if (src) { f.dataset.src = src; f.src = src; f.ready = false; if (!quiet) cover('Opening ' + (k === 'cad' ? ME.servers.find(s => s.slug === slug)?.name || ME.here?.name || 'the CAD' : 'your dashboard'), [], true); clearTimeout(f.t); f.t = setTimeout(() => { f.ready = true; show(); }, 12000); } return f; };
 const show = () => { for (const [k, f] of Object.entries(F)) if (k === tab) delete f.dataset.off; else f.dataset.off = ''; if (F[tab]?.ready) $('cover').classList.add('go'); };
 const pickTab = async t => { tab = t; for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.t === t); const sv = $('srv'); sv.hidden = t !== 'cad' || !slug; $('menu').hidden = true;
   if (t === 'cad') { if (!slug) { show(); return noCad(); } if (!F.cad) frame('cad', cadUrl()); return show(); }
-  if (F.bots) return show(); show(); cover('Opening your bots', [], true); try { if (await bots()) { if (tab === 'bots') { frame('bots', '/bots'); show(); } } } catch (e) { if (tab === 'bots') cover(e.message, [['Try again', () => pickTab('bots')], ['Open in browser', () => open(SHOP + '/dashboard'), 1]], true); } };
+  if (F.bots) { show(); if (!F.bots.ready) cover('Opening your dashboard', [], true); return; } show(); cover('Opening your dashboard', [], true); try { if (await bots()) { if (F.bots) show(); else if (tab === 'bots') { frame('bots', '/bots'); show(); } } } catch (e) { if (tab === 'bots') cover(e.message, [['Try again', () => pickTab('bots')], ['Open in browser', () => open(SHOP + '/dashboard'), 1]], true); } };
+// the dashboard starts loading behind the CAD once the CAD is up, so it is there when its tab is pressed. An account with an
+// authenticator app waits for the press: it has a code to give first
+const warm = () => setTimeout(async () => { if (!ME?.shop?.bots || F.bots || tab !== 'cad') return; try { if (await bots(true) && !F.bots) { frame('bots', '/bots', true); show(); } } catch (e) {} }, 800);
 const cadUrl = () => phone ? `/app?s=${encodeURIComponent(slug)}` : `/${slug}`;
 const server = s => { slug = s; $('srvN').textContent = ME.servers.find(x => x.slug === s)?.name || ME.here?.name || s; frame('cad', cadUrl()); pickTab('cad'); };
 const noCad = () => { const L = ME.servers.slice(0, 6).map(s => [s.name, () => server(s.slug), 1]);
@@ -24,10 +27,11 @@ const noCad = () => { const L = ME.servers.slice(0, 6).map(s => [s.name, () => s
 
 // ── the bot dashboard's own sign-in, for the same Discord account ──
 const sbPost = (path, body, token) => post(SB + path, body, { apikey: KEY, ...(token ? { authorization: `Bearer ${token}` } : {}) });
-const bots = async () => { if (shopIn) return true; const S = ME.shop || {}; if (!S.token_hash) throw new Error('Your bots could not be opened here. Try again, or open them in your browser.');
+let going = null; const bots = async quiet => { if (going) { try { if (await going) return true; } catch (e) {} } const p = going = enter(quiet); try { return await p; } finally { if (going === p) going = null; } };
+const enter = async quiet => { if (shopIn) return true; const S = ME.shop || {}; if (!S.token_hash) throw new Error('Your dashboard could not be opened here. Try again, or open it in your browser.');
   let s = S.session; if (!s) { s = await sbPost('/auth/v1/verify', { type: 'magiclink', token_hash: S.token_hash }); s.expires_at ||= Math.floor(Date.now() / 1000) + (s.expires_in || 3600); S.session = s; }
   const app = (s.user?.factors || []).find(f => f.factor_type === 'totp' && f.status === 'verified');
-  if (app) { cover('Enter the code from your authenticator app.', [], true); const f = document.createElement('form'); f.innerHTML = '<input inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Authenticator code" required><button class="b">Continue</button>'; $('cover').classList.remove('wait'); $('act').append(f); f.firstChild.focus();
+  if (app && quiet) return false; if (app) { cover('Enter the code from your authenticator app.', [], true); const f = document.createElement('form'); f.innerHTML = '<input inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Authenticator code" required><button class="b">Continue</button>'; $('cover').classList.remove('wait'); $('act').append(f); f.firstChild.focus();
     s = await new Promise(ok => { f.onsubmit = async e => { e.preventDefault(); f.lastChild.disabled = true; try { const c = await sbPost(`/auth/v1/factors/${app.id}/challenge`, {}, s.access_token), v = await sbPost(`/auth/v1/factors/${app.id}/verify`, { challenge_id: c.id, code: f.firstChild.value.trim() }, s.access_token); v.expires_at ||= Math.floor(Date.now() / 1000) + (v.expires_in || 3600); ok(v); }
       catch (x) { $('say').textContent = 'That code didn’t work. Try the newest one.'; f.firstChild.value = ''; f.firstChild.focus(); f.lastChild.disabled = false; } }; }); }
   localStorage.setItem(STORE, JSON.stringify(s)); return shopIn = true; };
@@ -36,7 +40,7 @@ const bots = async () => { if (shopIn) return true; const S = ME.shop || {}; if 
 let again = 0;
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data?.ov) return; const m = e.data, from = Object.keys(F).find(k => F[k].contentWindow === e.source) || tab;
   if (m.ov === 'open' && /^(https?|mailto|tel|discord|roblox):/i.test(m.url)) open(m.url);
-  else if (m.ov === 'ready') { const f = F[m.kind]; if (f) { f.ready = true; clearTimeout(f.t); show(); } }
+  else if (m.ov === 'ready') { const f = F[m.kind]; if (f) { f.ready = true; clearTimeout(f.t); show(); if (m.kind === 'cad') warm(); } }
   else if (m.ov === 'tab' && ME?.shop?.bots) pickTab('bots');
   else if (m.ov === 'home') { if (slug) frame('cad', cadUrl()); }
   else if (m.ov === 'signin') { if (Date.now() - again < 20000) return cover('You were signed out. Reload to sign in again.', [['Reload', () => location.reload()]]); again = Date.now(); start(); } });

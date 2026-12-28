@@ -67,5 +67,5 @@
 
   // Discord's frame may not hand out the clipboard: copy the old way when it says no
   if (navigator.clipboard) { const c0 = navigator.clipboard.writeText?.bind(navigator.clipboard); try { navigator.clipboard.writeText = t => (c0 ? c0(t) : Promise.reject()).catch(() => { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; (document.querySelector('dialog[open]') || document.body).append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); if (!ok) throw new Error('Copying is not allowed here.'); }); } catch (e) {} }
-  addEventListener('load', () => tell({ ov: 'ready', kind: KIND }));
+  addEventListener(KIND === 'bots' ? 'DOMContentLoaded' : 'load', () => tell({ ov: 'ready', kind: KIND }));
 })();
