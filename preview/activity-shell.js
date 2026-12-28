@@ -1,9 +1,9 @@
 // The window Oversite opens in Discord: signs you in with the Discord account you are using, then shows this Discord's CAD and, for
 // people with bots, their dashboard. The two are frames of our own pages, so switching between them keeps both where they were.
 import { DiscordSDK } from '/discord-sdk.js?v=1';
-const $ = id => document.getElementById(id), APP = document.body.dataset.app, SB = '/x/kqhyjxtylvigrezlxzpl.supabase.co', KEY = 'sb_publishable_l0o6Ar9o7M7oG4jNBimoiw_X8cxmfeE', STORE = 'sb-kqhyjxtylvigrezlxzpl-auth-token';
+const $ = id => document.getElementById(id), APP = /^(\d{17,20})\.discordsays\.com$/.exec(location.hostname)?.[1] || document.body.dataset.app, MAIN = document.body.dataset.app, SB = '/x/kqhyjxtylvigrezlxzpl.supabase.co', KEY = 'sb_publishable_l0o6Ar9o7M7oG4jNBimoiw_X8cxmfeE', STORE = 'sb-kqhyjxtylvigrezlxzpl-auth-token';
 const CAD = 'https://www.oversitescad.com', SHOP = 'https://oversite.shop';
-let sdk, ME = null, tab = '', slug = '', shopIn = null, phone = false; const F = {};
+let NAME = 'Oversite'; let sdk, ME = null, tab = '', slug = '', shopIn = null, phone = false; const F = {};
 
 const cover = (text, acts = [], under = false) => { $('say').textContent = text; const box = $('act'); box.textContent = ''; for (const [label, fn, two] of acts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (two ? ' two' : ''); b.textContent = label; b.onclick = fn; box.append(b); }
   $('cover').className = (acts.length ? '' : 'wait ') + (under ? 'under' : ''); };
@@ -55,12 +55,17 @@ $('out').onclick = () => { let p = ''; try { p = F[tab].contentWindow.location.p
 $('srv').onclick = () => { const M = $('menu'); M.hidden = !M.hidden; $('srv').setAttribute('aria-expanded', !M.hidden); if (M.hidden) return; M.textContent = ''; for (const s of ME.servers) { const b = document.createElement('button'); b.type = 'button'; b.role = 'menuitemradio'; b.textContent = s.name; b.setAttribute('aria-checked', s.slug === slug); b.onclick = () => { M.hidden = true; if (s.slug !== slug) server(s.slug); }; M.append(b); } };
 addEventListener('click', e => { if (!e.target.closest('#srv,#menu')) { $('menu').hidden = true; $('srv').setAttribute('aria-expanded', 'false'); } }); addEventListener('blur', () => { $('menu').hidden = true; });
 
+// ── a customer's own bot opens this under its own name and picture ──
+let asked = false; const b64 = b => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const brand = APP === MAIN ? null : soon(fetch('/api/activity/app').then(r => r.json()), 4000, '').then(a => { if (!a.name) return; NAME = document.title = a.name; if (a.icon) for (const i of document.querySelectorAll('.lg,#cover>img')) { i.onerror = () => { i.onerror = null; i.src = i.dataset.own; }; i.dataset.own = i.src; i.src = a.icon; i.style.borderRadius = '22%'; i.alt = a.name; } }).catch(() => {});
+
 // ── opening: always as whoever is using Discord right now, never whoever was here before on this computer ──
 const start = async () => { cover('Signing you in'); for (const k of Object.keys(F)) { F[k].remove(); delete F[k]; } shopIn = null; $('bar').hidden = true; try { localStorage.removeItem(STORE); } catch (e) {}
-  try { const { code } = await sdk.commands.authorize({ client_id: APP, response_type: 'code', state: '', prompt: 'none', scope: ['identify', 'connections'] });
-    ME = await soon(post('/api/activity/login', { code, guild: sdk.guildId || '' }, { 'x-oversite': '1' }), 25000, 'Signing in took too long. Try again.'); sdk.commands.authenticate({ access_token: ME.token }).catch(() => {}); delete ME.token; }
-  catch (e) { const no = /denied|cancel|4001|4006/i.test(e?.message || '') || e?.code === 4001 || e?.code === 5000; return cover(no ? 'Oversite needs to know which Discord account is yours to open your CAD.' : e.message || 'Discord did not answer. Try again.', [[no ? 'Sign in' : 'Try again', start]]); }
+  try { const verifier = APP === MAIN ? '' : b64(crypto.getRandomValues(new Uint8Array(48))), pkce = verifier ? { code_challenge: b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))), code_challenge_method: 'S256' } : {};
+    const { code } = await sdk.commands.authorize({ client_id: APP, response_type: 'code', state: '', prompt: 'none', scope: ['identify', 'connections'], ...pkce });
+    ME = await soon(post('/api/activity/login', { code, guild: sdk.guildId || '', ...(verifier ? { verifier } : {}) }, { 'x-oversite': '1' }), 25000, 'Signing in took too long. Try again.'); sdk.commands.authenticate({ access_token: ME.token }).catch(() => {}); delete ME.token; }
+  catch (e) { const no = /denied|cancel|4001|4006/i.test(e?.message || '') || e?.code === 4001 || e?.code === 5000; return cover(no ? NAME + ' needs to know which Discord account is yours to open your CAD.' : e.message || 'Discord did not answer. Try again.', [[no ? 'Sign in' : 'Try again', start]]); }
   $('bar').hidden = false; $('tabs').hidden = !ME.shop?.bots; const one = ME.servers.length < 2 && (!ME.here || ME.servers.some(s => s.slug === ME.here.slug)); $('srv').disabled = one;
   slug = ME.here?.slug || (ME.servers.length === 1 ? ME.servers[0].slug : ''); $('srvN').textContent = ME.servers.find(s => s.slug === slug)?.name || ME.here?.name || '';
-  pickTab(ME.shop?.bots && (ME.tab === 'bots' || (!ME.here && !ME.servers.length)) ? 'bots' : 'cad'); };
-(async () => { cover('Opening Oversite'); try { sdk = new DiscordSDK(APP); phone = sdk.platform === 'mobile'; await soon(sdk.ready(), 15000, 'Discord did not answer.'); } catch (e) { return cover('Oversite could not connect to Discord. Close it and open it again.', [['Try again', () => location.reload()]]); } start(); })();
+  pickTab(ME.shop?.bots && (ME.tab === 'bots' || (!asked && sdk.customId === 'dashboard') || (!ME.here && !ME.servers.length)) ? 'bots' : 'cad'); asked = true; };
+(async () => { await brand; cover('Opening ' + NAME); try { sdk = new DiscordSDK(APP); phone = sdk.platform === 'mobile'; await soon(sdk.ready(), 15000, 'Discord did not answer.'); } catch (e) { return cover(NAME + ' could not connect to Discord. Close it and open it again.', [['Try again', () => location.reload()]]); } start(); })();

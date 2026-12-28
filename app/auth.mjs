@@ -45,8 +45,9 @@ export const discordUser = async (access, current = null) => {
       else { users.update(u.id, { roblox_id: rid, roblox_name: rb.name, roblox_via: 'discord' }); roblox.clear(u.id); u = users.byId(u.id); } } } catch (e) {}
   return u; };
 // opened inside Discord: the code its window handed over (it has no return address to send)
-export const discordCode = async code => { const tok = await fetch(DAPI + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: DID, client_secret: DSECRET, grant_type: 'authorization_code', code }) }).then(r => r.json()).catch(() => ({}));
-  if (!tok.access_token) { console.log(`discord activity: Discord refused the code: ${tok.error || 'no answer'}`); throw new Error('Discord did not accept the sign-in. Please try again.'); } return tok.access_token; };
+// a customer's own bot has no secret here: its window proves itself with the verifier it made for this sign-in (PKCE) instead
+export const discordCode = async (code, app = '', verifier = '') => { const tok = await fetch(DAPI + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...(app ? { client_id: app, code_verifier: verifier } : { client_id: DID, client_secret: DSECRET }), grant_type: 'authorization_code', code }) }).then(r => r.json()).catch(() => ({}));
+  if (!tok.access_token) { console.log(`discord activity${app ? ` (${app})` : ''}: Discord refused the code: ${tok.error || 'no answer'} ${tok.error_description || ''}`); throw new Error('Discord did not accept the sign-in. Please try again.'); } return tok.access_token; };
 
 // ── the visitor's IP, for rate limits. Railway's edge sets X-Real-IP to the visitor's address (one sent by the browser is
 // overwritten; checked on the live site), while X-Forwarded-For can start with anything the browser made up and ends with

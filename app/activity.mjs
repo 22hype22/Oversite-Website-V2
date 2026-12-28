@@ -5,6 +5,7 @@
 //   · scripts written into a page do not run: each one is served as its own file instead (wrap)
 //   · WebSockets are the only live connection Discord promises, so live updates are carried over one (upgrade)
 //   · cookies must be SameSite=None and Partitioned
+// A customer's own Roleplay, Department or Dispatch bot opens the same window at its own application's address (learn, below).
 // Both products share one Discord application, so there is one window with two tabs: the CAD, and Dashboard (oversite.shop/dashboard).
 import http from 'node:http'; import https from 'node:https';
 import { createHash } from 'node:crypto'; import { StringDecoder } from 'node:string_decoder';
@@ -15,7 +16,22 @@ const HOSTS = new Set([SHOP, SB, 'kqhyjxtylvigrezlxzpl.storage.supabase.co', 'ap
 const DATA = new Set([SB, 'kqhyjxtylvigrezlxzpl.storage.supabase.co', 'api.oversite.shop']);   // takes more than reading
 
 const hostOf = u => { try { return new URL(u).host; } catch (e) { return ''; } };
-export const fromDiscord = req => !!HOST && [req.headers.origin, req.headers.referer].some(u => u && hostOf(u) === HOST);
+// ── whose window it is: Oversite's own application, or a customer's bot that the bot store says may have it. Any Discord app can point
+// its window at this site, so an address the store doesn't know gets nothing. Asked once, then again every five minutes, because a
+// bot's application can be handed on to another product ──
+const KEY = 'sb_publishable_l0o6Ar9o7M7oG4jNBimoiw_X8cxmfeE', APPS = new Map(), ASKING = new Map(), WIN = /^(\d{17,20})\.discordsays\.com$/;
+export const store = async (fn, args) => { const base = process.env.ACTIVITY_TEST && JSON.parse(process.env.ACTIVITY_TEST)[SB] || `https://${SB}`;
+  const r = await fetch(`${base}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: KEY, 'content-type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error(`the bot store answered ${r.status}`); return r.json(); };
+const ask1 = id => { if (ASKING.has(id)) return ASKING.get(id); if (ASKING.size > 20) return Promise.resolve();
+  const p = store('activity_app', { _app: id }).then(j => { APPS.delete(id); APPS.set(id, { ok: j?.ok === true, name: String(j?.name || '').slice(0, 80), icon: String(j?.icon || ''), at: Date.now() }); if (APPS.size > 2000) APPS.delete(APPS.keys().next().value); })
+    .catch(() => { const had = APPS.get(id); if (had) had.at = Date.now() - 270000; else APPS.set(id, { ok: false, at: Date.now() - 290000 }); }).finally(() => ASKING.delete(id)); ASKING.set(id, p); return p; };
+const idsIn = req => HOST ? [...new Set([req.headers.origin, req.headers.referer].map(u => u && hostOf(u)).filter(h => h && h !== HOST).map(h => WIN.exec(h)?.[1]).filter(Boolean))] : [];
+// null when everything is known already, otherwise a promise to wait for before answering
+export const learn = req => { const wait = []; for (const id of idsIn(req)) { const a = APPS.get(id); if (!a || Date.now() - a.at > 300000) { const p = ask1(id); if (!a?.ok) wait.push(p); } } return wait.length ? Promise.all(wait) : null; };
+export const ours = host => !!HOST && (host === HOST || !!APPS.get(WIN.exec(host)?.[1])?.ok);
+export const appOf = req => { const id = idsIn(req).find(i => APPS.get(i)?.ok); return id && !fromMain(req) ? { id, ...APPS.get(id) } : null; };
+const fromMain = req => hostOf(req.headers.origin || req.headers.referer) === HOST;
+export const fromDiscord = req => !!HOST && [req.headers.origin, req.headers.referer].some(u => u && ours(hostOf(u)));
 export const inside = req => !!HOST && (fromDiscord(req) || /(?:^|;\s*)ov_act=1(?:;|$)/.test(req.headers.cookie || ''));
 export const cookie = (name, value, maxAge, http = true) => `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; ${http ? 'HttpOnly; ' : ''}Secure; SameSite=None; Partitioned`;
 export const FRAMES = `frame-ancestors 'self' https://discord.com https://*.discord.com${HOST ? ` https://${HOST}` : ''}; object-src 'none'; base-uri 'self'`;
@@ -61,6 +77,8 @@ export const route = async (req, res) => { if (!HOST) return false; const url = 
     if (code == null) { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }); res.end('try{const k="ov.again",n=+sessionStorage.getItem(k)||0;if(Date.now()-n>15000){sessionStorage.setItem(k,Date.now());location.reload()}}catch(e){}'); return true; }   // the site restarted while the page was loading: load it once more
     const { send } = await import('./squash.mjs'); send(res, code, 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'private, max-age=86400' }); return true; }
   if (!inside(req)) { if (p === '/bots' || p.startsWith('/bots/')) { res.writeHead(302, { location: `https://${SHOP}/dashboard${p.slice(5)}` }); res.end(); return true; } return false; }
+  // the name and picture the window shows: the customer's bot's, or none of its own for Oversite's
+  if (M === 'GET' && p === '/api/activity/app') { const a = appOf(req), icon = a && mapped(a.icon); res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(a ? { name: a.name, icon: /^(\/x\/|https:\/\/cdn\.discordapp\.com\/)/.test(icon) ? icon : '' } : {})); return true; }
   if ((m = /^\/x\/([a-z0-9.-]+)(\/.*)$/.exec(p))) { const read = M === 'GET' || M === 'HEAD'; if (!HOSTS.has(m[1]) || (!read && !(DATA.has(m[1]) && fromDiscord(req))) || /\/cdn-cgi\//.test(p)) { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{"error":"Not here."}'); return true; }
     await pass(req, res, m[1], m[2] + url.search); return true; }
   if (M === 'GET' && (p === '/bots' || p.startsWith('/bots/') || p.startsWith('/dashboard/'))) { await pass(req, res, SHOP, '/dashboard' + p.replace(/^\/(bots|dashboard)/, '') + url.search); return true; }
@@ -70,8 +88,9 @@ export const route = async (req, res) => { if (!HOST) return false; const url = 
 // ── live connections ──
 const accept = k => createHash('sha1').update(k + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
 const frame = t => { const b = Buffer.from(t), n = b.length, h = n < 126 ? Buffer.from([0x81, n]) : n < 65536 ? Buffer.from([0x81, 126, n >> 8, n & 255]) : (() => { const x = Buffer.alloc(10); x[0] = 0x81; x[1] = 127; x.writeBigUInt64BE(BigInt(n), 2); return x; })(); return Buffer.concat([h, b]); };
-export const upgrade = port => (req, sock, head) => { sock.on('error', () => sock.destroy()); const no = () => sock.end('HTTP/1.1 404 Not Found\r\nconnection: close\r\n\r\n'), url = new URL(req.url, 'http://x');
-  if (!HOST || hostOf(req.headers.origin) !== HOST || !req.headers['sec-websocket-key']) return no();
+export const upgrade = port => (req, sock, head) => { sock.on('error', () => sock.destroy()); const wait = learn(req); if (wait) wait.then(() => live(port, req, sock, head)); else live(port, req, sock, head); };
+const live = (port, req, sock, head) => { const no = () => sock.end('HTTP/1.1 404 Not Found\r\nconnection: close\r\n\r\n'), url = new URL(req.url, 'http://x');
+  if (!ours(hostOf(req.headers.origin)) || !req.headers['sec-websocket-key']) return no();
   // the CAD's live updates: the same stream every browser gets, carried in WebSocket messages
   if (url.pathname === '/x/live') { const u = url.searchParams.get('u') || ''; if (!/^\/c\/[a-z0-9-]{3,32}\/api\/[a-z\/]{1,40}(\?[\w=&%.+-]*)?$/i.test(u)) return no();
     const up = http.request({ host: '127.0.0.1', port, path: u, headers: { cookie: req.headers.cookie || '', accept: 'text/event-stream', host: req.headers.host || '', origin: req.headers.origin, 'x-real-ip': String(req.headers['x-real-ip'] || ''), 'x-forwarded-proto': 'https', 'accept-encoding': 'identity' } });
@@ -95,6 +114,6 @@ export const shopSession = async token => { try { const base = process.env.ACTIV
 export const shell = ({ logo }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Oversite</title><link rel="stylesheet" href="/activity-shell.css?v=2"></head>
 <body data-app="${DID}"><header id="bar" hidden><img src="data:image/png;base64,${logo}" alt="" class="lg"><button type="button" id="srv" class="srv" hidden aria-haspopup="menu" aria-expanded="false"><span id="srvN"></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="menu" role="menu" hidden></div>
 <nav id="tabs" role="tablist" hidden><button type="button" role="tab" data-t="cad">CAD</button><button type="button" role="tab" data-t="bots">Dashboard</button></nav><span class="gap"></span><button type="button" class="ic" id="again" aria-label="Reload" title="Reload"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg></button><button type="button" class="ic" id="out" aria-label="Open in browser" title="Open in browser"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></button></header>
-<main id="main"></main><div id="cover"><img src="data:image/png;base64,${logo}" alt="Oversite"><p id="say" role="status">Opening Oversite</p><div id="act"></div></div><script type="module" src="/activity-shell.js?v=4"></script></body></html>`;
+<main id="main"></main><div id="cover"><img src="data:image/png;base64,${logo}" alt="Oversite"><p id="say" role="status">Opening Oversite</p><div id="act"></div></div><script type="module" src="/activity-shell.js?v=5"></script></body></html>`;
 // a page that only works in a normal browser (linking Roblox, paying, adding the bot): opened there, signed in as the same person
 export const outside = to => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Continue in your browser</title><link rel="stylesheet" href="/activity-shell.css?v=2"></head><body><div id="cover"><p>This part opens in your browser. Come back here when you are done.</p><div id="act"><a class="b" href="${String(to).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">Open in browser</a><button type="button" class="b two" data-back>Go back</button></div></div></body></html>`;
