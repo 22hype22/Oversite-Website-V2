@@ -6,7 +6,7 @@
 <title>Oversite Live Map</title>
 <link rel="icon" href="/favicon.ico?v=5" sizes="32x32"><link rel="icon" type="image/png" sizes="192x192" href="/icon-search-192.png"><link rel="icon" type="image/png" sizes="48x48" href="/icon-search-48.png"><link rel="icon" type="image/svg+xml" href="/icon-tab.svg?v=5"><link rel="icon" type="image/png" href="/icon-tab.png?v=5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Outfit:wght@200..400&family=Caveat:wght@500&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Outfit:wght@200..400&family=Inter+Tight:wght@200..400&family=Caveat:wght@500&family=Special+Elite&display=swap">
 <style>
   :root{
     --bg:#0B0B0C;
@@ -179,9 +179,8 @@
   .rail{--rk:#1C1C1C;--ring:#151515;--rw:300;--rt:#D9DBDB;--rd:#7C7E7F;--rf:#58595A;--ro:#E08A3C;
     font-family:"Outfit",var(--f);font-weight:300;font-variant-numeric:normal;color:var(--rt);-webkit-font-smoothing:antialiased;
     top:0;left:0;bottom:0;width:calc(var(--rail) + var(--gap));border-top:calc(var(--barh) + 2px) solid transparent;padding:4px 9px 14px;
-    background:#0C0C0C}
-  .tray{flex:1 0 auto;display:flex;flex-direction:column;gap:5px;padding:5px;border-radius:24px;background:var(--ring)}
-  @media (min-width:981px){body[data-view="dispatch"]:not(.mdt-open) .view .vig{background:linear-gradient(90deg,#0C0C0C calc(var(--rail) + var(--gap) + 6px),rgba(12,12,12,.93) calc(var(--rail) + 60px),rgba(12,12,12,.74) calc(var(--rail) + 115px),rgba(12,12,12,.46) calc(var(--rail) + 180px),rgba(12,12,12,.2) calc(var(--rail) + 255px),rgba(12,12,12,.06) calc(var(--rail) + 325px),transparent calc(var(--rail) + 390px)),linear-gradient(180deg,rgba(11,11,12,.12),transparent 16%,transparent 80%,rgba(11,11,12,.22))}}
+    background:none}
+  .tray{flex:1 0 auto;display:flex;flex-direction:column;gap:5px;padding:5px}
   /* card text is drawn thinner on ordinary screens, where Windows thickens light type over a picture */
   .veh{--rw:280} @media (max-resolution:1.4dppx){.veh{--rw:250}}
   .rail button{font-family:inherit}
@@ -220,7 +219,7 @@
   .plot .hov b{color:#fff;font-weight:400} .plot .hov[hidden]{display:none}
 
   .fleet{display:grid;grid-template-columns:1fr 1fr;gap:6px 5px}
-  .fleet .empty{grid-column:1/-1}
+  .rail .fleet:has(>.empty){display:block;flex:none;min-height:0;padding:0} .rail .fleet .empty{margin:0;max-width:none;padding:18px !important;border-radius:18px;background:var(--rk)}
   .rail .veh{position:relative;isolation:isolate;container-type:inline-size;overflow:hidden;display:flex;flex-direction:column;min-width:0;height:264px;padding:15px 13px 12px;text-align:left;font-weight:var(--rw);color:var(--rt);
     transition:transform .2s cubic-bezier(.32,.72,0,1)}
   .rail .veh[hidden]{display:none}
@@ -262,7 +261,7 @@
   .veh .bar2::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 4px 50%,#E2E3E3 0 1.6px,rgba(255,255,255,.12) 2.2px 3.6px,transparent 4.2px),radial-gradient(circle at calc(100% - 4px) 50%,#E2E3E3 0 1.6px,rgba(255,255,255,.12) 2.2px 3.6px,transparent 4.2px)}
   .veh .bar2 i{position:absolute;z-index:1;top:0;left:calc(12px + (100% - 40px) * var(--p,0) / 100);width:16px;height:16px;display:grid;place-items:center;border-radius:5px;background:#2B2B2B;color:#E4E5E5}
   .veh .bar2 i svg{width:11px;height:11px}
-  @media (max-width:980px){.rail{border-top:1px solid var(--hair2);box-shadow:none} .rail{padding:8px 4px 14px} .tray{background:none}}
+  @media (max-width:980px){.rail{border-top:1px solid var(--hair2);box-shadow:none} .rail{padding:8px 4px 14px}}
   @container (max-width:140px){.veh .meta{gap:5px;font-size:10px} .veh .meta svg{width:10px;height:10px} .veh .meta span{gap:3px} .veh .meta .on{padding:0 6px} .veh .since{font-size:10px;letter-spacing:-.01em}}
   @media (prefers-reduced-motion:reduce){.rail .veh,.veh::before,.veh .hd svg{transition:none}.rail .veh:active{transform:none}}
 
@@ -1371,6 +1370,142 @@
   .prem-lock{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:24px;text-align:center;background:rgba(12,13,15,.94);border-radius:inherit}
   .prem-lock>div{max-width:380px}.prem-lock b{display:block;font-size:17px;font-weight:600;color:#E9EAEC}.prem-lock p{margin:8px 0 0;color:#8F939B;font-size:13.5px;line-height:1.5}
   .prem-lock .pl-go{display:inline-block;margin-top:16px;padding:9px 16px;border-radius:999px;background:#F0F2F5;color:#0B0C0E;font-weight:500;font-size:13.5px;text-decoration:none}.prem-lock .pl-go:hover{background:#fff}
+
+  /* ───────── the Dispatch page: one look for everything on it ─────────
+     The unit panel takes 30% of the width. Everything else is dark glass over the night map with no borders: Outfit for words, Inter Tight for the
+     title and the big numbers, white for what matters, amber and red only for what needs a look. */
+  :root{--num:"Inter Tight","Helvetica Neue",Helvetica,Arial,sans-serif;--glassy:rgba(27,31,31,.74)}
+  .view{background:#0A0E15} body.theme-light .view{background:#386069} body.theme-night .world img{filter:none}
+  body.theme-light .vig{background:linear-gradient(180deg,rgba(8,9,10,.62),rgba(8,9,10,.3) 12%,transparent 26%)}
+  body:not(.theme-light) .vig{background:linear-gradient(180deg,rgba(8,9,10,.5),transparent 17%)}
+  .lw{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round} .lw.go{stroke-dasharray:1 6.5;stroke-width:3.4}
+  .bar,.stage{font-family:"Outfit",var(--f);font-weight:300;font-variant-numeric:normal}
+  .bar button,.bar input,.stage button,.stage input{font-family:inherit}
+
+  @media (min-width:761px){
+    :root{--barh:clamp(58px,8.4vh,90px)}
+    .bar{gap:0;padding:0 34px 0 28px;height:calc(var(--barh) + 10px)}
+    .mark{height:36px;margin-right:clamp(16px,3.4vw,66px)} .mark img{height:36px}
+    .menu{gap:2px} .menu button{font-size:14px;font-weight:300;padding:10px 17px;color:#C9CCCC;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+    .menu button[aria-selected="true"]{color:#fff;font-weight:300;padding:10px 20px}
+    .menu-pill{background:rgba(66,68,69,.78);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+    .search{height:40px;padding:0 17px 0 16px;min-width:clamp(180px,14vw,290px);margin-left:14px;font-size:12.5px;background:rgba(48,54,52,.66);border-color:transparent}
+    .search input{font-size:12.5px;font-weight:300} .search svg{order:3;width:17px;height:17px;color:#D9DBDB} .search kbd{display:none}
+    .icons{gap:9px;margin-left:12px} .icons button,.icons a.mdt-btn{width:38px;height:38px;color:#D9DBDB;background:rgba(48,54,52,.6);border:0}
+    .icons svg{width:17px;height:17px} .avatar{width:38px;height:38px;margin-left:4px;border:0}
+  }
+  @media (max-width:1500px) and (min-width:761px){.menu button{font-size:13px;padding:9px 11px}.menu button[aria-selected="true"]{padding:9px 15px}.icons{gap:5px}.mark{margin-right:22px}}
+
+  @media (min-width:981px){
+    :root{--rail:clamp(330px,calc(29.8vw - 14px),860px)}
+    .rail{padding:4px 0 14px clamp(9px,1.45vw,40px);background:linear-gradient(#0C0C0C,#0C0C0C) padding-box,linear-gradient(90deg,#0B0B0C 50%,rgba(11,11,12,.55) 76%,transparent 96%) border-box;border-radius:0}
+    .tray{gap:6px;padding:7px;border-radius:26px;background:var(--ring)}
+    .chips,.stats{gap:6px} .fleet{gap:6px}
+    .chips button{height:46px;font-size:13.5px}
+    .rail .stat{height:86px;padding:19px 26px 25px 27px} .rail .stat .l{font-size:14px} .rail .stat .l svg{width:18px;height:18px} .rail .stat .n{font-size:31px}
+    .rail .eff{padding:15px 18px 12px} .rail .eff h3{font-size:15px} .eff .big{margin-top:16px;font-size:38px} .eff .tgt{margin-top:11px;font-size:11px}
+    .rail .veh{height:273px;padding:15px 18px 13px} .veh .hd b{font-size:15px} .veh .since{font-size:11px} .veh .pic{height:48px;margin-top:16px} .veh .art{width:62%} .veh .meta,.veh .tl{font-size:11.5px} .veh .id{font-size:11.5px;height:22px;border-radius:11px} .veh .id .pc{width:22px;height:22px}
+    .rail .veh .mini{height:140px}
+    .stage{left:calc(var(--rail) + var(--gap));padding:0}
+  }
+  @media (min-width:981px) and (max-width:1300px){.rail .veh{padding:15px 12px 13px} .rail .stat{padding-left:18px;padding-right:18px} .veh .meta{gap:7px;font-size:10.5px}}
+
+  /* title, the unit and map pickers */
+  .title{margin:0;left:20px;top:14px;font-family:var(--num);font-size:clamp(28px,2.25vw,46px);font-weight:300;letter-spacing:-.012em;color:#fff;text-shadow:0 1px 18px rgba(0,0,0,.45);white-space:nowrap}
+  .under{position:absolute;left:20px;top:clamp(58px,3.7vw,82px);z-index:6;display:flex;gap:18px}
+  .under .chip{display:flex;align-items:center;gap:11px;height:38px;padding:0 16px 0 17px;border-radius:19px;font-size:14px;font-weight:300;color:#E3E5E5;white-space:nowrap;background:rgba(30,33,34,.7);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);transition:background .18s}
+  .under .chip:hover,.under .chip[aria-expanded="true"]{background:rgba(52,56,57,.82)}
+  .under .chip svg{flex:none;width:17px;height:17px} .under .chip .cv{width:11px;height:11px;margin-left:4px;transition:transform .2s cubic-bezier(.32,.72,0,1)} .under .chip[aria-expanded="false"] .cv{transform:rotate(180deg)}
+  .pickr{position:relative} .pickr[hidden]{display:none}
+  .pickr .lst{position:absolute;left:0;top:calc(100% + 7px);min-width:230px;max-height:min(330px,44vh);overflow-y:auto;scrollbar-width:none;padding:6px;border-radius:18px;background:rgba(27,30,31,.95);box-shadow:0 20px 50px rgba(0,0,0,.45)} .pickr .lst[hidden]{display:none}
+  .pickr .lst button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border-radius:12px;font-size:13px;font-weight:300;color:#D9DBDB;text-align:left} .pickr .lst button small{margin-left:auto;font-size:11px;color:#85898A}
+  .pickr .lst button:hover,.pickr .lst button[aria-selected="true"]{background:rgba(255,255,255,.08);color:#fff}
+  .under .layers .fly{left:0;bottom:auto;top:100%;padding:7px 0 0;transform:translateY(-6px)} .under .layers:hover .fly,.under .layers:focus-within .fly{transform:none}
+  .under .layers .flyout{padding:7px;gap:4px;border:0;border-radius:18px;background:rgba(27,30,31,.95)} .under .layers .flyout button{font-size:11px;font-weight:300}
+  .under .thumb{width:46px;height:46px;border-radius:11px}
+
+  /* round map buttons */
+  .mapctl{left:20px;bottom:calc(var(--footh) + 16px);gap:5px}
+  .mapctl button{width:47px;height:47px;border-radius:50%;color:#DDDFDF;background:rgba(30,33,34,.7);border:0} .mapctl button:hover{color:#fff;background:rgba(56,60,61,.85)} .mapctl button svg{width:17px;height:17px}
+  .mapctl button[aria-pressed="true"]{color:#101112;background:#E9EBEB}
+
+  /* the picked unit: a grey disc in a dashed ring, and its card */
+  .focus{width:118px;height:118px;border:0;background:radial-gradient(circle,rgba(200,206,206,.16),rgba(200,206,206,.07))}
+  .focus::before{inset:0;border:1.4px dashed rgba(255,255,255,.62);animation:ringturn 60s linear infinite} @keyframes ringturn{to{transform:rotate(360deg)}}
+  .focus .nav{width:47px;height:47px;background:rgba(150,156,156,.82);box-shadow:none} .focus .nav svg{width:15px;height:15px} .focus .nav svg path{fill:#fff}
+  .pin.nohead .nav::after{background:#fff}
+  .tip{font-family:"Outfit",var(--f);font-weight:300;font-variant-numeric:normal;width:198px;min-width:0;height:106px;padding:13px 18px;border:0;border-radius:20px;background:rgba(44,49,48,.72);box-shadow:none;display:flex;flex-direction:column}
+  .pins .tip{transform:translate(18px,-50%)} #pins .tip[style]{transform:translate(calc(-100% - 25px),9px)!important}
+  .tip .k{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14.5px;line-height:1.25;color:#F3F4F4;white-space:nowrap} .tip .k span{overflow:hidden;text-overflow:ellipsis} .tip .k svg{flex:none;width:12px;height:12px}
+  .tip .s{margin-top:1px;font-size:11.5px;line-height:1.3;color:#9CA2A1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tip .v,.tip .v.un{display:flex;align-items:baseline;margin-top:auto;font-family:var(--num);font-size:25px;font-weight:300;line-height:1;letter-spacing:-.02em;color:#F5F6F6} .tip .v small{margin-left:4px;font:300 11.5px/1 "Outfit",sans-serif;letter-spacing:0;color:#9CA2A1} .tip .v em{margin-left:auto;font:300 11.5px/1 "Outfit",sans-serif;letter-spacing:0;color:#8FD3A4} .tip .v em.busy{color:#F0B36E}
+  /* everyone else: discs with their department's mark */
+  .pin:not(.call) .veh-dot{display:grid;place-items:center;width:25px;height:25px;box-shadow:0 0 0 3.5px color-mix(in srgb,var(--dc) 24%,transparent)!important;background:var(--dc)!important}
+  .pin:not(.call) .veh-dot::before{content:"";width:13px;height:13px;background:#0C0E10;-webkit-mask:var(--dm) center/contain no-repeat;mask:var(--dm) center/contain no-repeat}
+  .pin[data-dept="pd"]{--dc:#3F7FB8;--dm:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 4 5v6c0 5 3.400 9.300 8 11 4.600-1.700 8-6 8-11V5z'/%3E%3C/svg%3E")}
+  .pin[data-dept="fd"]{--dc:#D3788C;--dm:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.500 2c.8 4.200 5.500 6.500 5.500 12a6 6 0 0 1-12 0c0-2.600 1.300-4.400 2.600-5.800.2 1.700.9 2.600 1.900 3.100C10.300 8 10.800 4.700 12.500 2z'/%3E%3C/svg%3E")}
+  .pin[data-dept="dot"]{--dc:#C3C53F;--dm:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.200 3h3.600l4.700 15H21v3H3v-3h2.500zM9.300 9.500h5.400l-.9-3h-3.600zM7.600 15h8.800l-.9-3H8.500z'/%3E%3C/svg%3E")}
+  .pin .hd-ptr::before{top:-24px;border-bottom-color:var(--dc)}
+
+  /* Warning */
+  .warn{right:clamp(14px,1.9vw,48px);top:14px;width:clamp(290px,17.1vw,400px);max-height:calc(100% - var(--footh) - 34px);padding:14px 7px 8px;border:0;border-radius:24px;background:var(--glassy);box-shadow:none}
+  .warn .hdr{padding:0 12px 0 8px} .warn h3{font-size:15px;font-weight:300;color:#F0F1F1} .warn .hdr .snd{margin-left:auto;margin-right:6px;width:26px;height:26px;border-radius:50%} .warn .hdr .fold{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;color:#D9DBDB} .warn .hdr .fold svg{transition:transform .2s cubic-bezier(.32,.72,0,1)}
+  .warn.shut .fold svg{transform:rotate(180deg)} .warn.shut .wsec{display:none} .warn.shut{padding-bottom:14px}
+  .wsec{margin-top:11px} .wsec .h{gap:9px;padding:0 8px;font-size:14px;font-weight:300} .wsec .h svg{width:15px;height:15px;color:#DDDFDF} .wsec .h span{margin-left:-4px;font-size:14px;color:#6F7574} .wsec .h .chev{display:none}
+  .alert{gap:9px;margin-top:9px;padding:13px 17px 12px 12px;border:0;border-radius:18px;background:rgba(116,42,42,.5)} .alert:hover{background:rgba(128,47,47,.58)}
+  .alert .ic{width:17px;height:17px;font-size:10.5px;font-weight:400;background:#E3322F;margin-top:0} .alert .t{font-size:13.500px;line-height:1.3;color:#F4F1F0} .alert .t small{margin-top:1px;font-size:11px;color:#B79C99} .alert .chev{align-self:flex-start;margin-top:3px;color:#E8DEDD} .alert .chev svg{width:12px;height:12px}
+  .alert.open{border-radius:18px 18px 0 0} .det{padding:2px 14px 14px 29px;border:0;border-radius:0 0 18px 18px;background:linear-gradient(180deg,rgba(116,42,42,.5),rgba(92,42,42,.42))}
+  .pick,.asg2,.aff{margin:6px 0 0;padding:0;border:0} .pick .lbl,.asg2 .lbl,.aff{font-size:11px;color:#A58886} .pick .lbl:not(:first-child){display:none}
+  .pick .u,.asg2 .un{position:relative;gap:8px;margin-top:4px;padding:3px 0 3px 15px;border-radius:0;background:none;font-size:13.5px} .pick .u i,.asg2 .un i{position:absolute;left:0;top:4px;bottom:4px;width:1.500px;height:auto;border-radius:1px;background:rgba(255,255,255,.62)}
+  .pick .u:hover{background:none} .pick .u:hover b,.pick .u:hover small{color:#fff} .pick .u .tx{min-width:0;flex:1} .pick .u b,.asg2 .un b{display:block;font-weight:300;line-height:1.25} .pick .u small,.asg2 .un small{display:block;margin:0;font-size:11px;line-height:1.3;color:#A58886} .asg2 .un small{margin-left:auto}
+  .pick .u .go{padding:5px 11px;border-radius:12px;font-size:11.5px;font-weight:300;background:rgba(255,255,255,.1)} .pick .u.best .go{color:#1B1010;background:#F0E9E8}
+  .pick .u.best{margin-top:9px} .pick .u.best i{display:none} .pick .u.best .sp{position:absolute;left:-7px;top:5px;width:15px;height:15px} .pick .u.best small{color:#A58886}
+  #warn .acts{margin:10px 0 0;padding:0} #warn .acts button{padding:6px 12px;border:0;border-radius:13px;font-size:11.5px;font-weight:300;background:rgba(255,255,255,.09)} #warn .acts .clr{color:#E9C4C1;background:rgba(255,255,255,.07)} #warn .acts .clr:hover{background:rgba(255,255,255,.15)}
+  .aff .r{margin-top:4px;font-size:13.5px} .aff .r small{font-size:11px;color:#A58886} .warn .empty{padding:7px 8px 6px;font-size:12px;color:#7C8281}
+
+  /* the two panels along the bottom */
+  .foot .card{padding:0;border:0;box-shadow:none;background:var(--glassy);font-family:inherit}
+  .foot .ph2{flex:none;display:flex;align-items:center;gap:16px;padding:12px 20px 0 19px} .foot .ph2 h3{display:flex;gap:16px;font-size:15px;font-weight:300;color:#F0F1F1;justify-content:flex-start} .foot .ph2 h3 button{font-weight:300;color:#737978;transition:color .18s} .foot .ph2 h3 button:hover{color:#C5C8C8} .foot .ph2 h3 button[aria-current="true"]{color:#F0F1F1;cursor:default}
+  .foot .ph2 .sp1{margin-left:auto} .foot .ph2 .qb{height:26px;padding:0 12px;border-radius:13px;font-size:12px;font-weight:300;color:#D9DBDB;background:rgba(255,255,255,.08)} .foot .ph2 .qb:hover{background:rgba(255,255,255,.15)} .foot .ph2 .ar{display:grid;place-items:center;width:26px;height:26px;margin-right:-6px;border-radius:50%;color:#F0F1F1} .foot .ph2 .ar:hover{background:rgba(255,255,255,.1)} .foot .ph2 .qb[hidden]+.ar{margin-left:auto} .foot .ph2 .ar svg{width:12px;height:12px}
+  .foot .ph2 .cnt,.foot .hid{display:none}
+  .foot .big{flex:none;align-items:baseline;gap:9px;margin:0;padding:11px 20px 0 19px} .foot .big b{font-family:var(--num);font-size:36px;font-weight:300;letter-spacing:-.025em;color:#F5F6F6} .foot .big b span,.foot .big b em{font:inherit;font-size:inherit;color:#747A79;margin-left:0} .foot .big>span{font-size:12px;color:#C3C7C6} .foot .big b.wd{font-size:36px}
+  .foot .rows{padding:0 19px 14px;mask-image:none;-webkit-mask-image:none;scrollbar-width:none} .foot .rows::-webkit-scrollbar{display:none}
+  .foot .rows>.row,.foot .thr{display:grid;align-items:center;gap:10px;grid-template-columns:minmax(0,2.5fr) minmax(0,1.3fr) minmax(0,1fr) repeat(3,minmax(0,.95fr));font-size:12.5px;font-weight:300}
+  .foot .thr{flex:none;padding:12px 19px 3px;font-size:11.5px;color:#7F8584} .foot .rows>.row{min-height:0;height:42px;padding:0;border-radius:0;color:#D3D6D5} .foot .rows>.row+.row{margin:0} .foot .rows>.row:hover{background:none;color:#fff}
+  .calls .row .c-n{display:flex;align-items:center;gap:0;min-width:0;height:26px;width:fit-content;max-width:100%;padding-right:13px;border-radius:13px;background:rgba(255,255,255,.055)} .calls .row:hover .c-n{background:rgba(255,255,255,.1)}
+  .calls .row .pr{flex:none;display:grid;place-items:center;width:26px;height:26px;margin-right:9px;border-radius:50%;font-size:11.5px;background:rgba(255,255,255,.08)} .calls .row.p1 .pr{background:#D7302D;color:#fff} .calls .row.p2 .pr{color:#F0A85C}
+  .calls .row .c-n b{min-width:0;font-weight:300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .calls .row .cn-cnt{flex:none;font-weight:300;color:#A9AEAD;background:none;padding:0 0 0 8px;margin:0}
+  .calls .row .c-w,.calls .row .c-u{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#A9AEAD} .calls .row .c-u{color:#E3E5E5} .calls .row .c-u.no{color:#747A79}
+  .calls .row .c-t{display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap} .calls .row .c-t::after{content:"";flex:1;min-width:0;height:13px;margin-left:5px;opacity:.5;background:repeating-linear-gradient(90deg,rgba(255,255,255,.2) 0 1px,transparent 1px 6px)} .calls .row .c-t svg{flex:none;width:13px;height:13px;color:#E08A3C} .calls .row .c-t.late{color:#E08A3C} .calls .row .c-t.wait{color:#8B908F} .calls .row .c-t.late{color:#E08A3C}
+  .calls .row .c-now{display:none}
+  .calls .none{padding:14px 0;font-size:12.5px;color:#7F8584}
+  #callRows .cn-row[aria-expanded="true"]{background:none} #callRows .cn-open{margin:2px 0 10px;padding:12px 14px;border:0;border-radius:16px;background:rgba(255,255,255,.05)}
+  .foot .nc{margin:10px 14px 0;padding:12px;border:0;border-radius:16px;background:rgba(255,255,255,.05)}
+  .duty .thr,.duty .rows>.row{grid-template-columns:minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,.6fr)} .duty .row .who{flex-direction:row;align-items:center;gap:10px;font-size:12.5px} .duty .row .who b{font-weight:300} .duty .av{flex:none;width:26px;height:26px;font-weight:300;font-size:10px;color:#D9DBDB;background:rgba(255,255,255,.08);box-shadow:none} .duty .av::after{box-shadow:0 0 0 2px #1C2020;width:6px;height:6px} .duty .who .rank{font-size:12px;letter-spacing:0;color:#A9AEAD} .duty .rank.hi{color:#E0A066} .duty .unit{padding:0;border:0;background:none;font-size:12.5px;color:#D3D6D5} .duty .time{justify-content:flex-start;font-size:12px;color:#A9AEAD}
+  .foot .mix{height:3px;width:80px}
+  /* players in game, hour by hour */
+  .volc{position:relative;flex:1;min-height:70px;margin:6px 62px 14px 19px} .volc .nz{position:absolute;inset:0;width:100%;height:100%;opacity:.5} .volc .sg{position:absolute;height:0;border-top:1.6px solid #EDEFEF} .volc .sg b,.volc .sg i{position:absolute;left:4px;font:300 12.5px/1 inherit;font-family:inherit;white-space:nowrap} .volc .sg b{bottom:5px;color:#E3E5E5} .volc .sg i{top:5px;font-style:normal;font-size:11.5px;color:#C3C7C6} .volc .sg.dn{border-color:#C56F2F} .volc .sg.dn i{color:#E08A3C}
+  .volc .ay{position:absolute;right:-44px;transform:translateY(-50%);font-size:11px;color:#7F8584} .volc .none{position:absolute;left:0;top:22%;font-size:12.5px;color:#7F8584}
+  @media (min-width:981px){
+    :root{--footh:clamp(196px,21.6vh,300px)}
+    .stage:has(#ncForm:not([hidden])),.stage:has(#callsCard .cn-open){--footh:clamp(330px,46vh,460px)}
+    .foot{left:18px;right:clamp(14px,1.65vw,42px);bottom:0;gap:10px;grid-template-columns:1fr 1fr} .foot .card,.foot .card:last-child{display:flex;border-radius:24px 24px 0 0}
+    #dutyCard,#callsCard{grid-area:1/1} #volCard{grid-area:1/2}
+    body:not([data-foot="duty"]) #dutyCard,body[data-foot="duty"] #callsCard{display:none}
+  }
+  @media (min-width:981px) and (max-width:1300px){.foot .c-w,.foot .thr .t-w{display:none} .foot .calls .thr,.foot .calls .rows>.row{grid-template-columns:minmax(0,1.9fr) minmax(0,.9fr) repeat(3,minmax(0,1fr))} .calls .thr,.calls .rows>.row{gap:7px}}
+  @media (min-width:981px) and (max-width:1600px){.foot .thr{font-size:11px} .foot .calls .thr,.foot .calls .rows>.row{gap:8px;grid-template-columns:minmax(0,1.9fr) minmax(0,.95fr) minmax(0,.9fr) minmax(58px,.9fr) minmax(48px,.8fr) minmax(48px,.8fr)} .calls .row .c-t::after{display:none}}
+  @media (min-width:981px) and (max-width:1300px){.foot .calls .thr,.foot .calls .rows>.row{grid-template-columns:minmax(0,1.5fr) minmax(0,.9fr) 58px 48px 48px}}
+  @media (max-width:980px){
+    .foot .card,.foot .card:last-child{border-radius:18px} #volCard,.foot .card#volCard{display:none!important} .foot .ph2 h3 button:not([aria-current="true"]){display:none}
+    .calls .thr,.duty .thr{display:none} .foot .rows{padding-top:8px} .foot .calls .rows>.row,.calls .rows>.row{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto;height:auto;gap:3px 10px;padding:8px 0} .calls .row .c-w{grid-area:2/1;padding-left:35px} .calls .row .c-t{display:none} .calls .row .c-u{text-align:right} .calls .row .c-now{display:block;grid-area:2/2;font-size:11.5px;color:#A9AEAD;text-align:right} .calls .row .c-now.late{color:#E08A3C}
+    .duty .rows>.row{grid-template-columns:minmax(0,1.4fr) auto auto!important} .duty .row .who:has(>.rank){display:none}
+    .under{left:14px}
+  }
+  body.mode-3d .bar .menu button[aria-selected="true"]{background:none} body.mode-3d .search,body.mode-3d .icons button,body.mode-3d .icons a.mdt-btn{background:rgba(34,37,38,.9)} body.mode-3d .mark{background:none}
+  body.mode-3d,body.lowgpu{--glassy:rgba(25,28,29,.93)} body.mode-3d .tip,body.lowgpu .tip{background:rgba(44,49,48,.9)}
+  body.mode-3d .foot .card,body.mode-3d .warn,body.mode-3d .under .chip,body.mode-3d .mapctl button{background:rgba(25,28,29,.93)}
+  @media (prefers-reduced-motion:reduce){.focus::before{animation:none;opacity:1}}
 </style>
 <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
 <script src="/map3d.js?v=7" defer></script>
@@ -1455,8 +1590,9 @@
 <!-- ─────────── map ─────────── -->
 <div class="view" id="view" aria-label="Live map">
   <div class="world" id="world">
-    <img src="liberty-county-dark.jpg" data-light="liberty-county.jpg" data-hd="liberty-county-hd.jpg" data-dark="liberty-county-darkmode.jpg" alt="">
+    <img src="liberty-county-nightmode.jpg" data-night="liberty-county-nightmode.jpg" data-light="liberty-county.jpg" data-hd="liberty-county-hd.jpg" data-night-hd="liberty-county-nightmode-hd.jpg" data-dark="liberty-county-darkmode.jpg" alt="">
     <svg viewBox="0 0 2000 2000" aria-hidden="true">
+      <path class="lw" id="leadPast"/><path class="lw go" id="leadGo"/>
     </svg>
   </div>
   <div class="vig"></div>
@@ -1483,7 +1619,7 @@
   </nav>
   <div class="search" role="search" id="srch">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="srchIn" type="search" placeholder="Search" autocomplete="off" spellcheck="false" aria-label="Search units, players, calls, postals" aria-controls="srchList" aria-expanded="false" role="combobox"><kbd id="srchKey">Ctrl+Shift+F</kbd>
+    <input id="srchIn" type="search" placeholder="Search Ctrl+Shift+F" autocomplete="off" spellcheck="false" aria-label="Search units, players, calls, postals" aria-controls="srchList" aria-expanded="false" role="combobox"><kbd id="srchKey">Ctrl+Shift+F</kbd>
     <div class="srch-list" id="srchList" role="listbox"></div>
   </div>
   <div class="icons">
@@ -1511,10 +1647,10 @@
   </div>
 
   <div class="card eff" id="avail">
-    <h3>Unit Availability <span class="go"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M9 7h8v8"/></svg></span></h3>
-    <div class="big"><span id="avNum">—</span><small>%</small></div>
-    <div class="tgt" id="avSub">Target:</div>
-    <div class="plot" id="avPlot" tabindex="0" aria-label="Unit availability over the shift">
+    <h3>Call Activity <span class="go"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M9 7h8v8"/></svg></span></h3>
+    <div class="big"><span id="avNum">0</span><small>past hour</small></div>
+    <div class="tgt" id="avSub">Average:</div>
+    <div class="plot" id="avPlot" tabindex="0" aria-label="Call activity">
       <svg id="avSvg" viewBox="0 0 300 92" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="ax" id="avAx"></div>
       <div class="xs" id="avXs"></div>
@@ -1805,16 +1941,22 @@
 
 <!-- ─────────── overlays on the map ─────────── -->
 <main class="stage" id="stage">
-  <h1 class="title">Live Map</h1>
+  <h1 class="title">Dispatch Management</h1>
+  <div class="under">
+    <div class="pickr" id="unitPick" hidden><button type="button" class="chip" id="unitBtn" aria-haspopup="listbox" aria-expanded="false" title="Pick a unit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.500" width="16" height="14" rx="3"/><path d="M4 11.500h16M7 17.500v2.500M17 17.500v2.500M7.500 14.500h.01M16.500 14.500h.01"/></svg><span id="unitName"></span><svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg></button><div class="lst" id="unitList" role="listbox" aria-label="Units" hidden></div></div>
+    <div class="layers" id="layers"><button type="button" class="chip" id="zlayers" aria-label="Map style" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="3.500" width="17" height="17" rx="5"/><path d="M10.500 3.500v8.500a2 2 0 0 1-2 2h-5M10.500 13h10"/></svg><span id="mapName">Map 2D</span></button>
+      </div>
+  </div>
   <div class="mapctl" role="group" aria-label="Map controls">
-    <button id="zin" aria-label="Zoom in"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button id="zout" aria-label="Layers"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></svg></button>
+    <button id="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="zme" aria-label="Go to the picked unit" title="Go to the picked unit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="7.500"/><circle cx="12" cy="12" r="2.800"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22"/></svg></button>
+    <button id="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
   </div>
 
   <section class="warn" id="warn" aria-label="Warning" aria-live="polite">
-    <div class="hdr"><h3>Warning</h3><button type="button" class="snd" id="warnSound" aria-pressed="true" aria-label="Call sound" title="Call sound on or off. Pick your own sound under Alert sounds in your name menu"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg></button></div>
+    <div class="hdr"><h3>Warning</h3><button type="button" class="snd" id="warnSound" aria-pressed="true" aria-label="Call sound" title="Call sound on or off. Pick your own sound under Alert sounds in your name menu"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg></button><button type="button" class="fold" id="warnFold" aria-expanded="true" aria-label="Fold or open the warnings"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg></button></div>
     <div class="wsec">
-      <div class="h"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12h6"/></svg>New Calls <span id="warnNew">(0 calls)</span><span class="chev"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg></span></div>
+      <div class="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.500" width="16" height="14" rx="3"/><path d="M4 11.500h16M7 17.500v2.500M17 17.500v2.500"/></svg>New Calls <span id="warnNew">(0 calls)</span><span class="chev"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg></span></div>
       <div id="warnList"></div>
     </div>
     <div class="wsec">
@@ -1825,17 +1967,16 @@
 
   <div class="foot">
     <div class="card list duty" id="dutyCard">
-      <div class="lh">
-        <h3>On Duty <span class="cnt" id="dutyCount">0</span></h3>
-        <div class="mix" id="dutyMix" aria-label="Department mix"></div>
-      </div>
+      <div class="ph2"><h3><button type="button" data-foot="calls">Active Calls</button><button type="button" data-foot="duty" aria-current="true">On Duty</button></h3><div class="mix sp1" id="dutyMix" aria-label="Department mix"></div></div>
+      <div class="big"><b id="dutyCount">0</b><span>on duty now</span></div>
+      <div class="thr" aria-hidden="true"><span>Name</span><span>Rank</span><span>Unit</span><span>Time</span></div>
       <div class="rows" id="dutyRows" role="list" aria-label="Users on duty"></div>
     </div>
     <div class="card list calls" id="callsCard">
-      <div class="lh">
-        <h3>Active Calls <span class="cnt" id="callsCount">0</span></h3><button type="button" class="ch-open nc-open" id="ncOpen" aria-expanded="false" title="Put a call on the board yourself" hidden>New call</button><button type="button" class="ch-open" data-ch title="Every call, with its times, units and notes">History</button>
-        <div class="pris" id="callPris" aria-label="Calls by priority"></div>
-      </div>
+      <div class="ph2"><h3><button type="button" data-foot="calls" aria-current="true">Active Calls</button><button type="button" data-foot="duty">On Duty</button></h3><span class="cnt" id="callsCount">0</span>
+        <button type="button" class="qb sp1" id="ncOpen" aria-expanded="false" title="Put a call on the board yourself" hidden>New call</button><button type="button" class="ar" data-ch aria-label="Call history" title="Every call, with its times, units and notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 19 19 5M8 5h11v11"/></svg></button>
+        <div class="pris hid" id="callPris" aria-label="Calls by priority"></div></div>
+      <div class="big" id="respBig"></div>
       <form class="nc" id="ncForm" autocomplete="off" hidden>
         <input type="text" name="details" maxlength="300" placeholder="What is the call? (e.g. Armed robbery in progress)" aria-label="What the call is">
         <input type="text" name="location" maxlength="80" placeholder="Where? (a postal or a place)" aria-label="Where the call is">
@@ -1843,7 +1984,13 @@
         <div class="nc-r" role="group" aria-label="Priority"><small>Priority</small><button type="button" class="nc-c p1" data-p="1" aria-pressed="false">P1 Urgent</button><button type="button" class="nc-c p2" data-p="2" aria-pressed="true">P2</button><button type="button" class="nc-c" data-p="3" aria-pressed="false">P3</button><button type="submit" class="nc-go">Put on the board</button></div>
         <div class="nc-err" id="ncErr" role="alert"></div>
       </form>
+      <div class="thr" aria-hidden="true"><span>Call</span><span class="t-w">Location</span><span>Unit</span><span>Dispatched</span><span>En route</span><span>On scene</span></div>
       <div class="rows" id="callRows" role="list" aria-label="Active calls"></div>
+    </div>
+    <div class="card" id="volCard">
+      <div class="ph2"><h3>Live Player Volume</h3></div>
+      <div class="big" id="volBig"></div>
+      <div class="volc" id="volChart" role="img"></div>
     </div>
   </div>
 </main>
@@ -1874,7 +2021,8 @@ window.tagHTML = u => { if (!u) return ''; const e = t => String(t ?? '').replac
   const call = (window.CALLS || []).find(k => onIt(k, u.name)), st = (window.UNIT_STATUS || {})[u.name];   // the status the unit set in its MDT, e.g. 10-76
   const ST = { '10-8': 'Available', '10-76': 'En route', '10-23': 'On scene', '10-19': 'Returning', '10-7': 'Out of service', '10-6': 'Busy', '10-11': 'Traffic stop', '10-80': 'Pursuit', '10-15': 'Prisoner in custody', '10-97': 'On scene', '10-99': 'Panic' };
   const label = st && ST[st] ? ST[st] + (call && st !== '10-8' ? ' · ' + e(call.code) : '') : call ? 'On call · ' + e(call.code) : 'Available', busy = st ? st !== '10-8' : !!call;
-  return `<div class="k">${e(u.name)}</div><div class="s">${e((u.crew || []).join(', '))}</div><div class="v un${unit ? '' : ' none'}">${e(unit || dn)}</div><div class="av${busy ? ' busy' : ''}">${label}</div>`; };
+  const mph = u.live ? u.mph : u.task ? (u.task.i >= u.task.path.length - 1 ? 0 : Math.round(u.task.mps * 2.237)) : Math.round((u.speed || 0) * 2600);
+  return `<div class="k"><span>${e(u.name)}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 19 19 5M8 5h11v11"/></svg></div><div class="s">${call ? 'Next: ' + e(call.where) : e(unit || (u.crew || []).join(', ') || dn)}</div><div class="v">${window.MEAS.speed(mph || 0)}<small>${window.MEAS.spd}</small><em class="${busy ? 'busy' : ''}">${label}</em></div>`; };
 // the server's own departments (Settings → Departments, Premium), in place of the standard three: an Ontario Provincial Police, a
 // Toronto Fire Service, a Toronto Paramedic Service. Each works like one of the three (kind). A player is in the one their in-game team
 // is given to, or in one with no team of its own that works the same way, by picking one of its units in the MDT (a paramedic unit, on
@@ -2243,7 +2391,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
       pts = [[u.x, u.y], ...m.route.slice(1)]; }
     else { m.route = null; pts = [...u.trail || [], [u.x, u.y]]; const x = pts.map(p => p[0]), y = pts.map(p => p[1]); if (Math.max(...x) - Math.min(...x) + Math.max(...y) - Math.min(...y) < 30) pts = []; }
     // frame the unit and its call together when they're near enough, otherwise stay on the unit
-    let cx = u.x, cy = u.y, view = 380; if (go) { const dx = Math.abs(c.x - u.x), dy = Math.abs(c.y - u.y), need = Math.max(380, dx * 1.5 + 60, (dy * 1.9 + 60) * m.w / m.h); if (need <= 1100) { view = need; cx = (u.x + c.x) / 2; cy = (u.y + c.y) / 2; } }
+    let cx = u.x, cy = u.y, view = m.base || 380; if (go) { const dx = Math.abs(c.x - u.x), dy = Math.abs(c.y - u.y), need = Math.max(m.base || 380, dx * 1.5 + 60, (dy * 1.9 + 60) * m.w / m.h); if (need <= 1100) { view = need; cx = (u.x + c.x) / 2; cy = (u.y + c.y) / 2; } }
     m.view += (view - m.view) * .12; m.ox = (m.ox || 0) + (cx - u.x - (m.ox || 0)) * .12; m.oy = (m.oy || 0) + (cy - u.y - (m.oy || 0)) * .12;
     const s = m.w / m.view, vw = m.view, vh = m.h / s; m.cx = u.x + m.ox; m.cy = u.y + m.oy + vh * .1;
     svg.setAttribute('viewBox', `${(m.cx - vw / 2).toFixed(1)} ${(m.cy - vh / 2).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
@@ -2253,10 +2401,9 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const seen = window.IntersectionObserver ? new IntersectionObserver(es => { for (const e of es) e.target.offscreen = !e.isIntersecting; }) : null;
   const watchCards = () => { if (seen) { seen.disconnect(); for (const el of document.querySelectorAll('.rail .mini.live')) seen.observe(el); } };
   // pick a card: it lights up and the map goes to the unit
-  document.querySelector('.fleet').addEventListener('click', e => { const el = e.target.closest('.veh'); if (!el) return; for (const x of document.querySelectorAll('.rail .veh')) x.setAttribute('aria-pressed', x === el);
-    const u = units.find(x => x.id === el.dataset.unit), in3d = document.body.classList.contains('mode-3d'), m = in3d ? window.map3d : window.map2d; if (u && m?.flyTo) in3d ? m.flyTo(u.x, u.y, 420, 0.9, true) : m.flyTo(u.x, u.y, 1.6); });
+  document.querySelector('.fleet').addEventListener('click', e => { const el = e.target.closest('.veh'); if (!el) return; window.pickUnit(el.dataset.unit, true); });
   let units = HOSTED ? [] : JSON.parse(document.getElementById('units').textContent);
-  if (HOSTED) { const fl = document.querySelector('.fleet'); if (fl) fl.innerHTML = '<div class="empty" style="padding:18px 6px;color:var(--dim);font-size:12.5px;line-height:1.5">No units on duty. Players on a mapped team appear here as soon as the server link is set up.</div>';
+  if (HOSTED) { const fl = document.querySelector('.fleet'); if (fl) fl.innerHTML = '<div class="empty" style="padding:18px;color:var(--dim);font-size:12.5px;line-height:1.5">No units on duty. Players on a mapped team appear here as soon as the server link is set up.</div>';
     const on = document.getElementById('statOnline'); if (on) on.textContent = '0'; }
   const seg = {}; for (const k in ROUTES) { const r = ROUTES[k], L = [0]; for (let i = 1; i < r.length; i++) L.push(L[i-1] + Math.hypot(r[i][0]-r[i-1][0], r[i][1]-r[i-1][1])); seg[k] = L; }
   const at = (k, t) => { const r = ROUTES[k], L = seg[k], d = t * L[L.length-1]; let i = 1; while (i < L.length-1 && L[i] < d) i++;
@@ -2302,7 +2449,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   let curMap = MAP; const setMini = url => { curMap = url; for (const m of minis) { m.bg = bgFor(m); m.el.style.backgroundImage = `url("${m.bg}")`; m.el.style.backgroundColor = m.rail ? 'transparent' : seaOf(url); } };
   if (MAP) setMini(MAP);
   addEventListener('maptheme', e => { const l = document.getElementById('mapsrc-mini')?.getAttribute('href') || document.getElementById('mapsrc')?.getAttribute('href'), d = document.getElementById('mapsrc-dark')?.getAttribute('href') || document.querySelector('.view img')?.dataset.dark; setMini(e.detail.theme === 'dark' ? (d || l) : (l || d)); });
-  let w = 0, h = 0; const measure = () => { for (const m of minis) { const r = m.el.getBoundingClientRect(); m.w = r.width; m.h = r.height; m.view = m.rail ? 380 : m.el.classList.contains('tmap') ? 520 : VIEW; m.base = m.view; } w = minis[0]?.w || 0; h = minis[0]?.h || 0; };
+  let w = 0, h = 0; const measure = () => { for (const m of minis) { const r = m.el.getBoundingClientRect(); m.w = r.width; m.h = r.height; m.view = m.rail ? Math.max(380, r.width * 2.03) : m.el.classList.contains('tmap') ? 520 : VIEW; m.base = m.view; } w = minis[0]?.w || 0; h = minis[0]?.h || 0; };
   measure(); addEventListener('resize', measure); addEventListener('mdt', () => setTimeout(measure, 650)); addEventListener('viewchange', () => setTimeout(measure, 50));
 
   // GPS on the MDT maps: the road route from your unit to the call you're on, redrawn as you drive, zoomed so both fit
@@ -2356,59 +2503,55 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
 })();
 </script>
 <script>
-/* ── Unit Availability: the share of units on duty that are free, over the last 12 hours ── */
+/* ── Call Activity: how many calls came in during the hour before each moment, over the last 12 hours ── */
 (() => {
   const $ = id => document.getElementById(id), svg = $('avSvg'), num = $('avNum'), sub = $('avSub'), xs = $('avXs'), ax = $('avAx'), hov = $('avHov'), plot = $('avPlot');
   if (!svg) return;
-  const TARGET = 80, LOW = 50, STEP = 12e4, N = 361, H = 98, FLOOR = 25, TOP = 12, BOT = 94, HOSTED = window.HOSTED;   // a reading every 2 minutes; the scale is 25 to 100%
-  let W = 300, data = [];                                       // { at, on, free }: on 0 = nobody was on duty, so no line there
-  let v0 = 0;                                                   // first reading shown: the chart covers the time there is something to show, 20 minutes at least
-  const slot = t => Math.floor(t / STEP) * STEP;
-  const blank = () => { const end = slot(Date.now()); return Array.from({ length: N }, (_, i) => ({ at: end - (N - 1 - i) * STEP, on: 0, free: 0 })); };
-  data = blank();
-  if (!HOSTED) { let seed = 23, v = 78; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    data.forEach((d, i) => { v += (rnd() - .5) * 7 + ((i < 130 ? 58 : 76) - v) * .09; const h = (c, w, a) => Math.max(0, 1 - Math.abs(i - c) / w) * a; d.on = 1000; d.free = Math.round(Math.max(26, Math.min(99, v - h(38, 9, 24) + h(152, 12, 16) + h(292, 11, 18))) * 10); }); }
-  const pct = d => d.on ? d.free / d.on * 100 : null;
-  const X = i => (i - v0) / (N - 1 - v0) * W, Y = v => BOT - (Math.max(FLOOR, v) - FLOOR) / (100 - FLOOR) * (BOT - TOP), F = n => n.toFixed(1);
-  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const runs = ok => { const out = []; let a = -1; for (let i = v0; i <= N; i++) { const v = i < N ? pct(data[i]) : null, y = v !== null && ok(v); if (y && a < 0) a = i; if (!y && a >= 0) { out.push([a, i - 1]); a = -1; } } return out; };
-  const line = (a, b) => { let d = '', up = false; for (let i = a; i <= b; i++) { const v = pct(data[i]); if (v === null) { up = false; continue; } d += (up ? 'L' : 'M') + F(X(i)) + ' ' + F(Y(v)); up = true; } return d; };
-  const best = r => Math.max(...data.slice(r[0], r[1] + 1).map(pct));
+  const STEP = 12e4, HOUR = 36e5, N = 361, H = 98, TOP = 12, BOT = 94;   // a point every 2 minutes
+  let W = 300, data = [], v0 = 0, avg = 0, max = 3;             // v0: first point shown. The chart starts just before the first call, and covers an hour at least
+  let filed = [], filedTo = 0; const heard = new Set();         // when calls came in: from the server's records, and seen live since
+  if (!window.OVERSITE) { let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, t = Date.now();   // demo
+    const bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2)); for (let m = 780; m > 0; m--) { const x = 1 - m / 720, rate = 5 + 3 * x + 9 * bump(x, .42, .035) + 8 * bump(x, .8, .035) - 4 * bump(x, .14, .06); if (rnd() < rate / 60) filed.push(t - m * 6e4); } }
+  const X = i => (i - v0) / (N - 1 - v0) * W, Y = v => BOT - v / max * (BOT - TOP), F = n => n.toFixed(1);
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), calls = n => n + (n === 1 ? ' call' : ' calls');
+  const runs = ok => { const out = []; let a = -1; for (let i = v0; i <= N; i++) { const y = i < N && ok(data[i].n); if (y && a < 0) a = i; if (!y && a >= 0) { out.push([a, i - 1]); a = -1; } } return out; };
+  const line = (a, b) => { let d = ''; for (let i = a; i <= b; i++) d += (d ? 'L' : 'M') + F(X(i)) + ' ' + F(Y(data[i].n)); return d; };
+  const best = r => Math.max(...data.slice(r[0], r[1] + 1).map(d => d.n));
+  const count = () => { const now = Date.now(), T = [...filed, ...heard].sort((a, b) => a - b); data = Array.from({ length: N }, (_, i) => ({ at: now - (N - 1 - i) * STEP, n: 0 }));
+    let a = 0, b = 0; for (const d of data) { while (b < T.length && T[b] <= d.at) b++; while (a < b && T[a] <= d.at - HOUR) a++; d.n = b - a; }
+    const first = data.findIndex(d => d.n), shown = T.filter(t => t > data[0].at).length; v0 = first < 0 ? 0 : Math.max(0, Math.min(N - 31, first - 3));
+    avg = shown / ((N - 1 - v0) * STEP / HOUR); max = Math.max(3, Math.ceil(Math.max(...data.map(d => d.n)) / 3) * 3); return shown; };
 
-  const render = () => { const first = data.findIndex(d => d.on); v0 = Math.min(N - 11, first < 0 ? 0 : Math.max(0, first)); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const render = () => { const shown = count(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     let g = '<defs><linearGradient id="avBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient></defs>';
-    // the best stretches stand out, unless it was above target nearly all day
-    const top = runs(v => v > TARGET).filter(r => r[1] - r[0] >= 3 && r[1] - r[0] < (N - v0) / 5).sort((a, b) => best(b) - best(a)).slice(0, 2), low = runs(v => v < LOW).filter(r => r[1] - r[0] >= 2 && r[1] - r[0] < (N - v0) / 4);
-    for (const [a, b] of top) g += `<rect x="${F(X(a))}" y="${Y(TARGET)}" width="${F(X(b) - X(a))}" height="${BOT - Y(TARGET)}" fill="url(#avBar)"/>`;
-    // hours with nobody on duty are bridged faintly
-    let gap = '', at = -1; for (let i = v0; i < N; i++) if (data[i].on) { if (at >= 0 && i - at > 1) gap += `M${F(X(at))} ${F(Y(pct(data[at])))}L${F(X(i))} ${F(Y(pct(data[i])))}`; at = i; }
-    if (gap) g += `<path d="${gap}" fill="none" stroke="#3A3B3C" stroke-width=".8" stroke-dasharray="1.5 3"/>`;
+    // the two busiest stretches stand out in white, the quietest one between them in amber
+    const top = runs(v => v > avg).filter(r => r[1] - r[0] >= 3 && r[1] - r[0] < (N - v0) / 3 && best(r) >= avg * 1.25).sort((a, b) => best(b) - best(a)).slice(0, 2);
+    const low = runs(v => v < avg * .5).filter(r => r[0] > v0 + 30 && r[1] < N - 1 && r[1] - r[0] >= 3 && r[1] - r[0] < (N - v0) / 5).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])).slice(0, 1);
+    for (const [a, b] of top) g += `<rect x="${F(X(a))}" y="${F(Y(avg))}" width="${F(X(b) - X(a))}" height="${F(BOT - Y(avg))}" fill="url(#avBar)"/>`;
     g += `<path d="${line(v0, N - 1)}" fill="none" stroke="#6A6C6D" stroke-width=".8" stroke-linejoin="round"/>`;
-    g += `<line x1="0" y1="${Y(TARGET)}" x2="${W}" y2="${Y(TARGET)}" stroke="#8A8C8D" stroke-width=".7" stroke-dasharray="5 4"/>`;
-    const mark = ([a, b], c) => { const p = line(a, b); return `<path d="${p}" fill="none" stroke="${c}" stroke-width="1" stroke-linejoin="round"/>` + [a, b].map(i => `<circle cx="${F(X(i))}" cy="${F(Y(pct(data[i])))}" r="1.9" fill="${c}"/>`).join(''); };
+    if (shown) g += `<line x1="0" y1="${F(Y(avg))}" x2="${W}" y2="${F(Y(avg))}" stroke="#8A8C8D" stroke-width=".7" stroke-dasharray="5 4"/>`;
+    const mark = ([a, b], c) => `<path d="${line(a, b)}" fill="none" stroke="${c}" stroke-width="1" stroke-linejoin="round"/>` + [a, b].map(i => `<circle cx="${F(X(i))}" cy="${F(Y(data[i].n))}" r="1.9" fill="${c}"/>`).join('');
     for (const r of low) g += mark(r, '#D98B45'); for (const r of top) g += mark(r, '#F2F3F3');
     g += `<line id="avCur" x1="-10" y1="${TOP}" x2="-10" y2="${BOT}" stroke="rgba(255,255,255,.35)"/>`; svg.innerHTML = g;
-    const last = data[N - 1], p = pct(last); if (p === null) num.textContent = '—'; else num.innerHTML = p.toFixed(1).replace('.', '.<span class="d">') + '</span>';
-    num.nextElementSibling.hidden = p === null; num.parentNode.style.color = p !== null && p < LOW ? 'var(--ro)' : '';
-    plot.parentNode.title = !last.on ? 'No units on duty' : HOSTED || last.on < 1000 ? `${last.free} of ${last.on} ${last.on === 1 ? 'unit' : 'units'} free` : ''; plot.setAttribute('aria-label', 'Unit availability. Target 80%. ' + plot.parentNode.title);
-    ax.innerHTML = `<span class="t" style="top:3px">&gt;${TARGET}%</span>` + [100, 75, 50, 25].map(v => `<span style="top:${Y(v)}px">${v}%</span>`).join('');
+    num.textContent = data[N - 1].n; sub.textContent = shown ? `Average: ${avg.toFixed(1)} an hour` : 'No calls in the last 12 hours';
+    plot.parentNode.title = `${calls(shown)} in the last 12 hours`; plot.setAttribute('aria-label', `Call activity. ${calls(data[N - 1].n)} in the past hour. ${sub.textContent}. ${plot.parentNode.title}`);
+    ax.innerHTML = [3, 2, 1, 0].map(k => `<span style="top:${Y(max * k / 3)}px">${max * k / 3}</span>`).join('');
     xs.innerHTML = [0, 1, 2, 3, 4, 5].map(k => { const d = new Date(data[Math.round(v0 + (N - 1 - v0) * k / 5)].at); return `<span>${[d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, '0')).join(':')}</span>`; }).join(''); };
 
   // hover and arrow keys read out one moment
-  const show = i => { const d = data[i], p = pct(d); hov.innerHTML = `${clock(d.at)} <b>${p === null ? 'Nobody on duty' : Math.round(p) + '% free'}</b>`; hov.hidden = false;
+  const show = i => { const d = data[i]; hov.innerHTML = `${clock(d.at)} <b>${calls(d.n)} in an hour</b>`; hov.hidden = false;
     const half = hov.offsetWidth / 2; hov.style.left = Math.min(Math.max(X(i), half), plot.clientWidth - half) + 'px'; const cur = svg.querySelector('#avCur'); cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); };
   const hide = () => { hov.hidden = true; const cur = svg.querySelector('#avCur'); cur.setAttribute('x1', -10); cur.setAttribute('x2', -10); };
   plot.addEventListener('pointermove', e => { const x = e.clientX - svg.getBoundingClientRect().left; if (x < 0 || x > W) return hide(); show(Math.round(v0 + x / W * (N - 1 - v0))); });
   plot.addEventListener('pointerleave', hide); plot.addEventListener('blur', hide); let ki = N - 1;
   plot.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') ki = Math.max(v0, ki - Math.ceil((N - v0) / 60)); else if (e.key === 'ArrowRight') ki = Math.min(N - 1, ki + Math.ceil((N - v0) / 60)); else return; e.preventDefault(); show(ki); });
 
-  // the newest reading is the roster right now: units on duty, minus those on a call
-  const roll = () => { const end = slot(Date.now()); while (data[N - 1].at < end) { const l = data[N - 1]; data.push({ at: l.at + STEP, on: l.on, free: l.free }); data.shift(); } };
-  const live = () => { roll(); const U = window.UNITS || []; if (HOSTED || U.length) { const C = window.CALLS || [], l = data[N - 1]; l.on = U.length; l.free = U.filter(u => !C.some(c => onIt(c, u.name))).length; } if (hov.hidden) render(); };
-  // what the server has on record for the hours before this page was opened
-  const past = async () => { const api = window.OVERSITE?.api; if (!api) return; try { const r = await fetch(api + '/availability', { credentials: 'same-origin' }); if (!r.ok) return; const j = await r.json(); roll();
-      for (const [at, on, free] of j.points || []) { const d = data.find(x => x.at === at); if (d && d !== data[N - 1]) { d.on = on; d.free = free; } } live(); } catch (e) {} };
-  addEventListener('units', live); addEventListener('calls', live); setInterval(live, 60000); live(); past(); setInterval(past, 3e5);
+  // a call counts the moment it comes in; the server's records fill in the hours before this page was opened
+  const onFile = t => filed.some(x => Math.abs(x - t) < (t > filedTo ? 1500 : 60000));   // an older call may be on file as one of its copies
+  const live = () => { if (window.OVERSITE) for (const c of window.CALLS || []) if (!c.panic && !onFile(c.startedAt)) heard.add(c.startedAt); if (hov.hidden) render(); };
+  const past = async () => { const api = window.OVERSITE?.api; if (!api) return; try { const r = await fetch(api + '/callactivity', { credentials: 'same-origin' }); if (!r.ok) return; const j = await r.json();
+      filed = j.calls || []; filedTo = j.to || 0; for (const t of heard) if (onFile(t)) heard.delete(t); live(); } catch (e) {} };
+  addEventListener('calls', live); setInterval(live, 30000); live(); past(); setInterval(past, 3e5);
   const size = () => { const w = svg.clientWidth; if (w && Math.abs(w - W) > .5) { W = w; render(); } }; if (window.ResizeObserver) new ResizeObserver(size).observe(plot); size(); render();
 })();
 </script>
@@ -2437,8 +2580,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   for (const u of UN) u.crew.forEach((name, i) => roster.push({ name, pid: (u.crewIds || [])[i], rank: (u.ranks || [])[i] || 'Member', unit: u.name, dept: u.dept, startedAt: u.startedAt }));
   roster.sort((a, b) => (RANK_ORDER.indexOf(a.rank) + 1 || 99) - (RANK_ORDER.indexOf(b.rank) + 1 || 99) || a.name.localeCompare(b.name));
   duty.innerHTML = roster.map(r => `<div class="row" role="listitem" style="--acc:${COL[r.dept]}" title="${esc(r.name)} · ${esc(r.rank)} · ${esc(r.unit)}">
-    <span class="av">${esc(initials(r.name))}</span>
-    <div class="who"><b>${esc(r.name)}${window.goldCheck ? window.goldCheck(r.pid) : ''}</b><span class="rank${HI.has(r.rank) ? ' hi' : ''}">${esc(r.rank)}</span></div>
+    <div class="who"><span class="av">${esc(initials(r.name))}</span><b>${esc(r.name)}${window.goldCheck ? window.goldCheck(r.pid) : ''}</b></div><span class="who"><span class="rank${HI.has(r.rank) ? ' hi' : ''}">${esc(r.rank)}</span></span>
     <span class="unit">${esc(r.unit)}</span><span class="time"><i></i><span data-start="${r.startedAt}">${fmtDur(Math.max(0, Date.now() - r.startedAt) / 1000)}</span></span></div>`).join('');
   document.getElementById('dutyCount').textContent = roster.length;
   const mixEl = document.getElementById('dutyMix'), mix = { pd: 0, fd: 0, dot: 0 }; for (const r of roster) mix[r.dept]++;
@@ -2448,12 +2590,18 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const pin = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>';
   // a call opens below its row for its notes (dispatch adds them; the units on it see them on their MDT)
   let openK = null;
-  const drawRows = () => window.keepNotes(calls, () => { calls.innerHTML = [...CALLS].sort((a, b) => a.pri - b.pri || b.startedAt - a.startedAt).map(c => { const nn = c.key ? window.noteCount(c.key) : 0; return `<div class="row p${c.pri}${c.key ? ' cn-row' : ''}" role="listitem" style="--acc:${COL[c.dept] || '#C9CDD3'}"${c.key ? ` data-ck="${esc(c.key)}" tabindex="0" aria-expanded="${openK === c.key}"` : ''}>
-    <span class="prail"></span><span class="code">${c.code}</span>
-    <div class="what"><b>${esc(c.type)}${c.linked ? ` <small class="cn-cnt">${c.linked + 1} calls linked</small>` : ''}${nn ? ` <small class="cn-cnt">${nn} note${nn === 1 ? '' : 's'}</small>` : ''}</b><span>${pin}${esc(c.where)}</span></div>
-    <div class="asg"><span class="unit${c.unit ? '' : ' none'}">${c.unit ? esc(c.unit) + (c.more && c.more.length ? ` <small>+${c.more.length}</small>` : '') : 'Unassigned'}</span>
-      <span class="cstage">${[0, 1, 2].map(i => `<i class="${c.unit && i <= c.stage ? 'on' : ''}"></i>`).join('')}<small>${c.unit ? STAGES[c.stage] : 'Pending'}</small></span></div>
-    <span class="age" data-start="${c.startedAt}"></span></div>${openK && openK === c.key ? `<div class="cn-open">${window.OVERSITE?.api ? `<div class="cp" data-cpk="${esc(c.key)}"><small>Priority</small>${[1, 2, 3].map(n => `<button type="button" class="p${n}" data-p="${n}" aria-pressed="${c.pri === n}">P${n}${n === 1 ? ' Urgent' : ''}</button>`).join('')}</div>` : ''}${window.noteBlock(c, 'dispatch')}</div>` : ''}`; }).join(''); });
+  // when a call reached each stage: from the server's records, and seen here since. A wait past LATE turns amber
+  const LATE = [12e4, 12e4, 48e4], CLK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  const mins = ms => ms < 36e5 ? (ms / 6e4).toFixed(1) + 'min' : Math.floor(ms / 36e5) + 'h ' + Math.floor(ms / 6e4) % 60 + 'm', seenT = new WeakMap(); let board = null, askT = 0;
+  const timesOf = c => { let s = seenT.get(c); const t = Date.now(), at = c.unit ? c.stage : -1; if (!s) { s = { T: [null, null, null], at }; seenT.set(c, s); if (!window.HOSTED) for (let i = 0; i <= at; i++) s.T[i] = c.startedAt + (t - c.startedAt) * [.3, .42, .85][i]; }
+    if (at < s.at) for (let i = at + 1; i < 3; i++) s.T[i] = null; for (let i = s.at + 1; i <= at; i++) s.T[i] ||= t; s.at = at;
+    const f = c.key && board?.stages?.[c.key]; if (f) for (let i = 0; i <= at; i++) if (f[i]) s.T[i] = f[i]; return s.T; };
+  const drawRows = () => window.keepNotes(calls, () => { calls.innerHTML = [...CALLS].sort((a, b) => a.pri - b.pri || b.startedAt - a.startedAt).map(c => { const nn = c.key ? window.noteCount(c.key) : 0, T = timesOf(c), at = c.unit ? c.stage : -1; return `<div class="row p${c.pri}${c.key ? ' cn-row' : ''}" role="listitem"${c.key ? ` data-ck="${esc(c.key)}" tabindex="0" aria-expanded="${openK === c.key}"` : ''} title="${esc(c.code)} ${esc(c.type)}, ${esc(c.where)}">
+    <span class="c-n"><i class="pr" style="font-style:normal">${c.pri}</i><b>${esc(c.type)}</b>${c.linked ? `<small class="cn-cnt">${c.linked + 1} linked</small>` : ''}${nn ? `<small class="cn-cnt">${nn} note${nn === 1 ? '' : 's'}</small>` : ''}</span>
+    <span class="c-w">${esc(c.where)}</span><span class="c-u${c.unit ? '' : ' no'}">${c.unit ? esc(c.unit) + (c.more && c.more.length ? ` +${c.more.length}` : '') : 'Unassigned'}</span>
+    ${[0, 1, 2].map(i => { const from = i ? T[i - 1] : c.startedAt; if (i <= at) { const ms = T[i] && from ? Math.max(0, T[i] - from) : null, late = ms !== null && ms > LATE[i]; return `<span class="c-t${late ? ' late' : ''}">${late ? CLK : ''}${ms === null ? 'Yes' : mins(ms)}</span>`; }
+      return i === at + 1 ? `<span class="c-t wait"${from ? ` data-run="${from}" data-late="${LATE[i]}"` : ''}></span>` : '<span class="c-t"></span>'; }).join('')}
+    <span class="c-now">${c.unit ? STAGES[c.stage] : 'Pending'}, <span class="age" data-start="${c.startedAt}"></span></span></div>${openK && openK === c.key ? `<div class="cn-open">${window.OVERSITE?.api ? `<div class="cp" data-cpk="${esc(c.key)}"><small>Priority</small>${[1, 2, 3].map(n => `<button type="button" class="p${n}" data-p="${n}" aria-pressed="${c.pri === n}">P${n}${n === 1 ? ' Urgent' : ''}</button>`).join('')}</div>` : ''}${window.noteBlock(c, 'dispatch')}</div>` : ''}`; }).join('') || '<div class="none">No open calls.</div>'; });
   // dispatch makes a call by hand (New call) and changes a call's priority (the buttons in an open call); the server tells every board and MDT
   { const api = () => window.OVERSITE?.api, send = async (path, body) => { const r = await fetch(api() + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'That did not go through.'); return j; };
     const ob = document.getElementById('ncOpen'), nf = document.getElementById('ncForm'), ne = document.getElementById('ncErr');
@@ -2476,6 +2624,24 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const pc = { 1: 0, 2: 0, 3: 0 }; for (const c of CALLS) pc[c.pri]++;
   document.getElementById('callPris').innerHTML = [1, 2, 3].map(p => `<span class="p${p}">P${p} ${pc[p]}</span>`).join('');
   const cc = document.getElementById('callCount'); if (cc) cc.textContent = CALLS.length; tick(); };
+  // Average response and Live Player Volume: read from the server every minute, and soon after a call moves on
+  const two = (n, d) => `${n}<em style="font-style:normal">${d}</em>`, bigs = () => { const R = board?.resp, el = document.getElementById('respBig'), ms = R && R.ms;
+    const h = ms ? `<b>${two(ms < 36e5 ? (ms / 6e4).toFixed(1) : (ms / 36e5).toFixed(1), ms < 36e5 ? ' min' : ' h')}</b><span>Average Response</span>` : `<b>${two(CALLS.length, CALLS.length === 1 ? ' call' : ' calls')}</b><span>open now</span>`; if (el && el._h !== h) el.innerHTML = el._h = h; };
+  const volume = () => { const big = document.getElementById('volBig'), box = document.getElementById('volChart'); if (!big || !board) return; const { now: n, max, points: P = [], to } = board, H = P.length ? Math.max(3e5, (to - P[0][0] + 1) / 6) : 36e5;   // six steps: an hour each, or shorter while there isn't that much to show
+    big.innerHTML = n == null ? '<b>0</b><span>no word from the server yet</span>' : `<b>${max ? two(n, '/' + max) : n}</b><span>in game now</span>`;
+    if (P.length < 2) { box.innerHTML = '<span class="none">The chart fills in as the server is played on.</span>'; return; }
+    const B = [0, 1, 2, 3, 4, 5].map(i => { const a = to - (6 - i) * H, L = P.filter(p => p[0] > a && p[0] <= a + H); return L.length ? L.reduce((s, p) => s + p[1], 0) / L.length : null; }), V = B.filter(v => v !== null);
+    let lo = Math.min(...V), hi = Math.max(...V), pad = Math.max(1, (hi - lo) * .45); lo = Math.max(0, Math.floor(lo - pad)); hi = Math.ceil(hi + pad); if ((hi - lo) % 2) hi++; const y = v => 100 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * 100;
+    const nz = P.map(p => `<path d="M${((p[0] - to + 6 * H) / (6 * H) * 600).toFixed(1)} ${Math.max(4, y(p[1]) - 6 + (p[0] / 6e4 * 7919 % 13)).toFixed(1)}V100"/>`).join('');
+    box.innerHTML = `<svg class="nz" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true"><g stroke="rgba(255,255,255,.22)" stroke-width=".7">${nz}</g></svg>` + B.map((v, i) => { if (v === null) return ''; const b = B.slice(0, i).filter(x => x !== null).pop(), ch = b ? Math.round((v - b) / b * 100) : 0, r = Math.round(v * 10) / 10;
+      return `<span class="sg${ch <= -5 ? ' dn' : ''}" style="left:${(i / 6 * 100).toFixed(2)}%;width:16.67%;top:${y(v).toFixed(1)}%"><b>${v >= 10 ? Math.round(v) : r}</b><i>${ch > 0 ? '+' : ch < 0 ? '-' : ''}${Math.abs(ch)}%</i></span>`; }).join('') + [hi, (hi + lo) / 2, lo].map(v => `<span class="ay" style="top:${y(v)}%">${v}</span>`).join('');
+    box.setAttribute('aria-label', `Players in game, over the last ${H > 35e5 ? '6 hours' : Math.round(H * 6 / 6e4) + ' minutes'}: ${B.map(v => v === null ? 'no data' : Math.round(v)).join(', ')}`); };
+  const pullBoard = async () => { const api = window.OVERSITE?.api; if (!api) return; try { const r = await fetch(api + '/board', { credentials: 'same-origin' }); if (r.ok) { board = await r.json(); drawRows(); tick(); bigs(); volume(); } } catch (e) {} };
+  if (!window.HOSTED) { const t = Date.now(); let v = 27, sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; board = { to: t, now: 31, max: 40, resp: { ms: 204e3, n: 14 }, points: Array.from({ length: 180 }, (_, i) => { v += (rnd() - .5) * 3 + (29 + 6 * Math.sin(i / 24) - v) * .1; return [t - (180 - i) * 12e4, Math.round(v)]; }) }; }
+  else { bigs(); setInterval(() => { if (!document.hidden) pullBoard(); }, 6e4); }
+  addEventListener('calls', () => { bigs(); if (window.HOSTED) { clearTimeout(askT); askT = setTimeout(pullBoard, 2500); } });
+  for (const b of document.querySelectorAll('[data-foot]')) if (b.tagName === 'BUTTON') b.addEventListener('click', () => { document.body.dataset.foot = b.dataset.foot; });
+  setTimeout(() => { if (getComputedStyle(document.getElementById('callsCard')).display === 'none' && document.body.dataset.foot !== 'duty' && innerWidth > 980) document.body.dataset.foot = 'duty'; pullBoard(); bigs(); volume(); }, 0);
   const renderCalls = () => { drawRows(); renderCount(); };
   window.addCall = c => { CALLS.push(c); renderCalls(); dispatchEvent(new CustomEvent('calls')); };
   // a call that ended somewhere else (cleared in game): off the board, and no longer focused on the map
@@ -2493,7 +2659,8 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   setInterval(tick, 1000);
   function tick() { const t = Date.now();
     for (const el of duty.querySelectorAll('.time [data-start]')) el.textContent = fmtDur((t - el.dataset.start) / 1000);
-    for (const el of calls.querySelectorAll('.age')) el.textContent = fmtAge((t - el.dataset.start) / 1000); }
+    for (const el of calls.querySelectorAll('.age')) el.textContent = fmtAge((t - el.dataset.start) / 1000);
+    for (const el of calls.querySelectorAll('[data-run]')) { const ms = Math.max(0, t - el.dataset.run), late = ms > +el.dataset.late; el.classList.toggle('late', late); const h = (late ? CLK : '') + mins(ms); if (el._h !== h) el.innerHTML = el._h = h; } }
 })();
 </script>
 <script>
@@ -2523,22 +2690,26 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   sndBtn.addEventListener('click', e => { e.stopPropagation(); soundOn = !soundOn; sndBtn.setAttribute('aria-pressed', soundOn); try { localStorage.setItem('oversite.sound', soundOn ? 'on' : 'off'); } catch (x) {} if (soundOn) { unlock(); tone(2); } });
   window.callTone = tone;
   addEventListener('callurgent', ev => { const c = ev.detail; if (!c) return; flash = c; tone(1); try { render(); } catch (e) {} setTimeout(() => { if (flash === c) { flash = null; try { render(); } catch (e) {} } }, 1600); });   // dispatch raised a call to priority 1
+  const SPARK = '<svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M14 5.500 15.800 10l4.700 1.800-4.700 1.800L14 18l-1.800-4.400-4.700-1.800L12.200 10z"/><path d="M5.500 3v4M3.500 5h4M5.500 17v4M3.500 19h4" stroke-linecap="round"/></svg>';
   const goTo = c => { if (document.body.classList.contains('mode-3d')) window.map3d?.flyTo(c.x, c.y, 420, 0.9, true); else window.map2d?.flyTo(c.x, c.y, 1.6); };
   const focus = c => { window.focusCall = c ? c.startedAt : null; dispatchEvent(new CustomEvent('focuscall', { detail: c })); };
 
+  const closed = new Set(), W = document.getElementById('warn'); let shut = false; try { shut = localStorage.getItem('ov.warnshut') === '1'; } catch (e) {}
+  const fold = on => { shut = on; W.classList.toggle('shut', on); document.getElementById('warnFold').setAttribute('aria-expanded', !on); try { localStorage.setItem('ov.warnshut', on ? '1' : ''); } catch (e) {} }; fold(shut); document.getElementById('warnFold').addEventListener('click', () => fold(!shut));
   let open = null, adding = null;                     // startedAt of the expanded alert, and of the call whose Add unit list is open
-  const alertRow = (c, text, sub, extra) => `<div class="alert${c === flash ? ' new' : ''}${open === c.startedAt ? ' open' : ''}" role="button" tabindex="0" aria-expanded="${open === c.startedAt}" data-open="${c.startedAt}"><div class="ic">!</div><div class="t">${text}<small>${sub}</small></div><span class="chev"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg></span></div>` + (open === c.startedAt ? `<div class="det">${extra}</div>` : '');
+  const alertRow = (c, text, sub, extra) => `<div class="alert${c === flash ? ' new' : ''}${open === c.startedAt ? ' open' : ''}" role="button" tabindex="0" aria-expanded="${open === c.startedAt}" data-open="${c.startedAt}"><div class="ic">${c.pri}</div><div class="t">${text}<small>${sub}</small></div><span class="chev"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg></span></div>` + (open === c.startedAt ? `<div class="det">${extra}</div>` : '');
   const render = () => {
     const now = Date.now(); if (open != null && !CALLS.some(c => c.startedAt === open)) { open = null; adding = null; }   // the open call was cleared (in game or by someone else)
     const fresh = CALLS.filter(c => now - c.startedAt < NEW_WINDOW).sort((a, b) => b.startedAt - a.startedAt);
     document.getElementById('warnNew').textContent = `(${fresh.length} ${fresh.length === 1 ? 'call' : 'calls'})`;
+    if (open === null && !shut) { const c = fresh.find(k => !k.unit && !closed.has(k.startedAt)); if (c) open = c.startedAt; }   // the newest call nobody is on is open by itself
     if (!fresh.length) { list.innerHTML = '<div class="empty">No new calls in the last 10 minutes.</div>'; }
     else list.innerHTML = fresh.slice(0, 3).map(c => {
       let extra = '';
       if (!c.unit) {
         const dept = deptFor(c.code), all = nearest(c), free = all.filter(n => !CALLS.some(k => onIt(k, n.u.name))), pref = free.filter(n => n.u.dept === dept), rest = free.filter(n => n.u.dept !== dept);
-        const list = [...pref.slice(0, 3), ...rest.slice(0, 2)];
-        extra += `<div class="pick"><div class="lbl">Send a unit${pref.length ? '' : ' (no ' + dept.toUpperCase() + ' units free)'}:</div>` + (list.length ? list.map((n, i) => `<button type="button" class="u${i === 0 && n.u.dept === dept ? ' best' : ''}" style="--acc:${COL[n.u.dept]}" data-send="${esc(n.u.id)}|${c.startedAt}"><i></i><b>${esc(n.u.name)}</b><small>${MEAS.far(n.d * 1.2)} ${MEAS.dist}</small><span class="go">${i === 0 && n.u.dept === dept ? 'Recommended' : 'Send'}</span></button>`).join('') : '<div class="r">No units available.</div>') + `</div>`;
+        const list = [...pref.slice(0, 3), ...rest.slice(0, 2)].slice(0, 3), bestU = pref[0]; if (bestU) list.push(list.shift());   // the recommended one goes last, by itself
+        extra += `<div class="pick"><div class="lbl">Nearest units${pref.length ? '' : ', no ' + dept.toUpperCase() + ' free'}:</div>` + (list.length ? list.map(n => { const top = n === bestU; return `<button type="button" class="u${top ? ' best' : ''}" data-send="${esc(n.u.id)}|${c.startedAt}">${top ? SPARK : '<i></i>'}<span class="tx"><b>${top ? 'Recommend' : esc(n.u.name)}</b><small>${top ? 'Dispatching ' + esc(n.u.name) + ', ' : ''}${MEAS.far(n.d * 1.2)} ${MEAS.dist} away</small></span><span class="go">Send</span></button>`; }).join('') : '<div class="r">No units available.</div>') + `</div>`;
         extra += `<div class="acts"><button type="button" class="clr" data-clear="${c.startedAt}" title="False alarm or no longer needed">Clear call</button></div>`;   // a false alarm can go without sending anyone
       } else {
         const names = callUnits(c), dist = u => u ? MEAS.far(Math.hypot(u.x - c.x, u.y - c.y) * 1.2) + ' ' + MEAS.dist : '';
@@ -2565,9 +2736,9 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
     const ag = e.target.closest('[data-adding]'); if (ag) { adding = adding === +ag.dataset.adding ? null : +ag.dataset.adding; render(); return; }
     const cl = e.target.closest('[data-clear]'); if (cl) { const c = byT(cl.dataset.clear); if (c) { const i = CALLS.indexOf(c); if (i >= 0) CALLS.splice(i, 1); if (open === c.startedAt) { open = null; focus(null); } dispatchEvent(new CustomEvent('calls')); } return; }
     const al = e.target.closest('.alert[data-open]');
-    if (al) { const c = byT(al.dataset.open); open = open === +al.dataset.open ? null : +al.dataset.open; render(); if (open && c) { focus(c); goTo(c); } else focus(null); return; }
+    if (al) { const c = byT(al.dataset.open); if (open === +al.dataset.open) closed.add(open); open = open === +al.dataset.open ? null : +al.dataset.open; render(); if (open && c) { focus(c); goTo(c); } else focus(null); return; }
   });
-  addEventListener('calls', render);
+  let nU = 0; addEventListener('calls', render); addEventListener('units', () => { const n = (window.UNITS || []).length; if (n !== nU) { nU = n; render(); } });
   setInterval(() => { const now = Date.now(); for (const el of document.querySelectorAll('#warn [data-start]')) el.textContent = fmtAge((now - el.dataset.start) / 1000); }, 1000);
 
   // simulated feed: a new call every so often; replace with the server feed
@@ -3094,10 +3265,12 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   let UN = window.UNITS || []; const COL = { pd: '#4C8DFF', fd: '#E24B4B', dot: '#E9C24C' };
   const pinsEl = document.getElementById('pins');
   const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // the picked unit: the one with the big marker and the card. Picked from its card in the list or from the button under the title
+  const order = () => { const L = window.UNITS || [], i = L.findIndex(u => u.id === window.leadUnit); return i > 0 ? [L[i], ...L.slice(0, i), ...L.slice(i + 1)] : L; };
   let byId = {};
-  const buildUnitPins = () => { UN = window.UNITS || []; byId = Object.fromEntries(UN.map(u => [u.id, u])); for (const el of pinsEl.querySelectorAll('.pin[data-unit]')) el.remove();
+  const buildUnitPins = () => { UN = order(); byId = Object.fromEntries(UN.map(u => [u.id, u])); for (const el of pinsEl.querySelectorAll('.pin[data-unit]')) el.remove();
     pinsEl.insertAdjacentHTML('afterbegin', UN.map((u, i) => i === 0
-      ? `<div class="pin" data-unit="${u.id}" data-dept="${u.dept}"><div class="focus"><div class="nav"><svg width="13" height="13" viewBox="0 0 24 24" fill="#0B0B0C"><path d="M12 2 4 21l8-4 8 4z"/></svg></div></div></div>`
+      ? `<div class="pin" data-unit="${u.id}" data-dept="${u.dept}"><div class="focus"><div class="nav"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 4 21l8-4 8 4z"/></svg></div></div></div>`
       : `<div class="pin${window.isGold && window.isGold(u) ? ' gold' : ''}" data-unit="${u.id}" data-dept="${u.dept}"><div class="hd-ptr" style="--c:${COL[u.dept]}"></div><div class="veh-dot" style="background:${COL[u.dept]};box-shadow:0 0 0 3px ${COL[u.dept]}40,0 0 0 1px #0B0B0C inset"></div></div>`).join('')
       + (UN[0] ? `<div class="pin" data-unit="${UN[0].id}" data-dept="${UN[0].dept}" style="transform:none"><div class="tip" style="transform:translate(-128%,-10%)">${tagHTML(UN[0])}</div></div>` : ''));
     pins = [...document.querySelectorAll('#pins .pin')]; for (const p of pins) { p.style.left = '0px'; p.style.top = '0px'; } };
@@ -3109,6 +3282,22 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
     for (const c of (window.CALLS || [])) pinsEl.insertAdjacentHTML('beforeend', `<div class="pin call${window.focusCall === c.startedAt ? ' focus' : ''}" data-call="${c.startedAt}" data-x="${c.x}" data-y="${c.y}"><div class="veh-dot ${c.pri === 1 ? 'red' : 'amber'}"></div><span class="ring"></span></div>`);
     pins = [...document.querySelectorAll('#pins .pin')]; for (const p of pins) { p.style.left = '0px'; p.style.top = '0px'; } };
   buildUnitPins(); syncCallPins(); addEventListener('calls', syncCallPins); addEventListener('focuscall', syncCallPins); addEventListener('units', () => { buildUnitPins(); syncCallPins(); });
+  window.pickUnit = (id, go) => { const ch = window.leadUnit !== id; window.leadUnit = id; for (const x of document.querySelectorAll('.rail .veh')) x.setAttribute('aria-pressed', x.dataset.unit === id); if (ch) { buildUnitPins(); syncCallPins(); leadWay(true); drawPick(); }
+    const u = (window.UNITS || []).find(x => x.id === id), in3 = document.body.classList.contains('mode-3d'), m = in3 ? window.map3d : window.map2d; if (go && u && m?.flyTo) in3 ? m.flyTo(u.x, u.y, 420, 0.9, true) : m.flyTo(u.x, u.y, 1.6); };
+  const pk = document.getElementById('unitPick'), pkB = document.getElementById('unitBtn'), pkL = document.getElementById('unitList'), openPick = on => { pkL.hidden = !on; pkB.setAttribute('aria-expanded', on); };
+  const drawPick = () => { const u = UN[0]; pk.hidden = !u; if (!u) return; document.getElementById('unitName').textContent = u.name; pkL.innerHTML = (window.UNITS || []).map(x => `<button type="button" role="option" data-id="${esc(x.id)}" aria-selected="${x.id === u.id}">${esc(x.name)}<small>${esc((x.crew || [])[0] || '')}</small></button>`).join(''); };
+  pkB.addEventListener('click', () => openPick(pkL.hidden)); pkL.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) { openPick(false); pkB.focus(); window.pickUnit(b.dataset.id, true); } });
+  addEventListener('pointerdown', e => { if (!pk.contains(e.target)) openPick(false); }); pk.addEventListener('keydown', e => { if (e.key === 'Escape') { openPick(false); pkB.focus(); } });
+  document.getElementById('zme').addEventListener('click', () => { const u = UN[0]; if (u) window.pickUnit(u.id, true); else if (!document.body.classList.contains('mode-3d')) fit(); });
+  // where it has driven as a white line, and the way to its call dotted ahead of it
+  const wayP = document.getElementById('leadPast'), wayG = document.getElementById('leadGo'); let way = null, wayAt = 0;
+  const leadWay = now => { const u = UN[0], t = performance.now(); if (!u) { wayP.setAttribute('d', ''); wayG.setAttribute('d', ''); way = null; return; } if (document.body.classList.contains('mode-3d') || document.hidden) return; const c = (window.CALLS || []).find(k => onIt(k, u.name)), P = u.trail || [];
+    const d = L => L.length > 1 ? 'M' + L.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') : ''; wayP.setAttribute('d', d([...P, [u.x, u.y]]));
+    if (!c || !Number.isFinite(c.x) || window.OVERSITE?.game === 'era') { way = null; wayG.setAttribute('d', ''); return; }
+    if (now || !way || way.c !== c.startedAt || way.u !== u.id || (Math.hypot(u.x - way.x, u.y - way.y) > 12 && t - wayAt > 1500)) { way = { c: c.startedAt, u: u.id, x: u.x, y: u.y, L: window.roadRoute ? window.roadRoute(u.x, u.y, c.x, c.y) : [[u.x, u.y], [c.x, c.y]] }; wayAt = t; }
+    wayG.setAttribute('d', d([[u.x, u.y], ...way.L.slice(1)])); };
+  setInterval(() => leadWay(), 1000);
+  drawPick(); addEventListener('units', () => { const L = window.UNITS || []; if (window.leadUnit && !L.some(u => u.id === window.leadUnit)) window.leadUnit = null; drawPick(); leadWay(true); if (!shown && L.length) { shown = true; if (performance.now() < 3e4 && !document.body.classList.contains('mode-3d')) flyTo(order()[0].x, order()[0].y, s); } }); addEventListener('calls', () => leadWay(true));
   const clampPan = () => { const r = stage.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, m = 60 * s;   // the screen centre must stay over the map (60 units of ocean allowed)
     tx = Math.min(cx + m, Math.max(cx - W * s - m, tx)); ty = Math.min(cy + m, Math.max(cy - W * s - m, ty)); };
   // while the zoom is changing the map is one GPU layer that is only stretched (smooth); a moment after it stops, the hint goes and Chrome
@@ -3124,10 +3313,10 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
       p.style.translate = `${tx + p.dataset.x * s}px ${ty + p.dataset.y * s}px`;   // GPU translate: no layout per frame
     }
   };
-  let fly = null;                                                       // { x0,y0,s0, x1,y1,s1, t0, ms }
+  let shown = !window.HOSTED, fly = null;                                                       // { x0,y0,s0, x1,y1,s1, t0, ms }
   const ease = t => 1 - Math.pow(1 - t, 3);
   const track = () => { if (fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.ms), e = ease(k); tx = fly.x0 + (fly.x1 - fly.x0) * e; ty = fly.y0 + (fly.y1 - fly.y0) * e; s = fly.s0 + (fly.s1 - fly.s0) * e; if (k >= 1) fly = null; } apply(); requestAnimationFrame(track); }; requestAnimationFrame(track);
-  const flyTo = (x, y, ns = 1.6) => { const r = stage.getBoundingClientRect(); const [cx, cy] = [r.left + r.width * .5, r.top + r.height * .45];
+  const flyTo = (x, y, ns = 1.6) => { const r = stage.getBoundingClientRect(); const wide = innerWidth > 980, foot = wide ? document.querySelector('.foot').offsetHeight : 0, [cx, cy] = wide ? [r.left + r.width * .37, r.top + Math.max(170, (r.height - foot) * .43)] : [r.left + r.width * .5, r.top + r.height * .45];   // clear of the panels
     fly = { x0: tx, y0: ty, s0: s, x1: cx - x * ns, y1: cy - y * ns, s1: ns, t0: performance.now(), ms: 700 }; };
   addEventListener('showcall', e => { const c = e.detail; if (c && Number.isFinite(c.x)) flyTo(c.x, c.y, 2.2); });   // "Show on live map" from a call card
   const fit = () => {
@@ -3166,15 +3355,14 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
 
   const center = () => { const r = stage.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   const img = world.querySelector('img');
-  if (!img.getAttribute('src') && img.dataset.dark) img.setAttribute('src', img.dataset.dark);
   // hosted pages get the full-resolution map for the light theme once it has loaded, so zooming in stays sharp
   // full-resolution map as a second layer on top of the normal one; shown only when zoomed in, so no src swaps and no decode spikes
-  let hdImg = null; if (img.dataset.hd && /^https?:$/.test(location.protocol)) { hdImg = new Image(); hdImg.className = 'hd'; hdImg.alt = ''; hdImg.decoding = 'async'; hdImg.onload = () => { hdImg.decode?.().catch(() => {}).finally(() => { world.insertBefore(hdImg, img.nextSibling); pickSrc(); }); }; hdImg.src = img.dataset.hd; }
-  const pickSrc = () => { const dark = img.getAttribute('src') === img.dataset.dark; world.classList.toggle('zoomed', !dark && !!hdImg && hdImg.parentNode && s >= 1.25); };
+  let hdImg = null, theme = 'night'; const hdOf = () => theme === 'dark' ? '' : theme === 'night' ? img.dataset.nightHd : img.dataset.hd;
+  const loadHd = () => { const u = hdOf(); if (hdImg && hdImg.dataset.u !== u) { hdImg.remove(); hdImg = null; } if (hdImg || !u || !/^https?:$/.test(location.protocol)) return;
+    const h = hdImg = new Image(); h.className = 'hd'; h.alt = ''; h.decoding = 'async'; h.dataset.u = u; h.onload = () => h.decode?.().catch(() => {}).finally(() => { if (h !== hdImg) return; world.insertBefore(h, img.nextSibling); pickSrc(); }); h.src = u; };
+  const pickSrc = () => { world.classList.toggle('zoomed', !!hdImg && !!hdImg.parentNode && s >= 1.25); };
   window.map2d = { zoomIn: () => zoomAt(1.25, ...center()), zoomOut: () => zoomAt(.8, ...center()), fit, flyTo, pickSrc, screenToWorld: (cx, cy) => [(cx - tx) / s, (cy - ty) / s],
-    setTheme: t => { const want = img.dataset[t === 'dark' ? 'dark' : 'light']; if (want && img.getAttribute('src') !== want) img.setAttribute('src', want);
-      const hd = img.dataset.hd; if (hdImg && hd && !hdImg.src.endsWith(hd)) { hdImg.remove(); hdImg.src = hd; }
-      pickSrc(); } };
+    setTheme: t => { theme = t; const want = img.dataset[t]; if (want && img.getAttribute('src') !== want) img.setAttribute('src', want); loadHd(); pickSrc(); } };
   document.getElementById('zin').onclick  = window.map2d.zoomIn;
   document.getElementById('zout').onclick = window.map2d.zoomOut;
   const zfitBtn = document.getElementById('zfit'); if (zfitBtn) zfitBtn.onclick = fit;
@@ -3960,7 +4148,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
 (() => {
   const box = document.getElementById('srch'), inp = document.getElementById('srchIn'), list = document.getElementById('srchList'); if (!box || !inp) return;
   const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  if (/Mac|iPhone|iPad/.test(navigator.platform)) document.getElementById('srchKey').textContent = '⇧⌘F';
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) document.getElementById('srchIn').placeholder = 'Search ⇧⌘F';
   let items = [], sel = 0;
   const isOpen = () => list.classList.contains('open');
   let staggerT = 0;   // rows cascade in when the list opens (and for the first few letters typed), not on every keystroke after
