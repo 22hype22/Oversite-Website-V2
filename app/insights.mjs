@@ -8,9 +8,9 @@ const DAY = 864e5, HOUR = 3600e3;
 const has = t => !!q("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
 const DEPT_OF_KIND = { pd: 'pd', fd: 'fd', dot: 'dot' };
 
-// the CAD's Unit Availability chart: every 10 minutes over the last 12 hours, how many people were on duty and how many of them
+// the CAD's Unit Availability chart: every 2 minutes over the last 12 hours, how many people were on duty and how many of them
 // weren't on a call. Someone is on a call from when they answer it (in game, or put on it by dispatch) until it ends. Kept a minute.
-const AV = new Map(), STEP = 6e5, POINTS = 73;
+const AV = new Map(), STEP = 12e4, POINTS = 361;
 export const availability = cid => { const t = now(), hit = AV.get(cid); if (hit && t - hit.t < 60000) return hit.v;
   const end = Math.floor(t / STEP) * STEP, from = end - (POINTS - 1) * STEP, busy = [];
   const shifts = has('shifts') ? q("SELECT rid, start, end FROM shifts WHERE community_id = ? AND end > ? AND dept IN ('pd', 'fd', 'dot')").all(cid, from) : [];
