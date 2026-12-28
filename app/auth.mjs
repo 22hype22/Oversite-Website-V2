@@ -1,11 +1,12 @@
 // Sign-in (Discord, or an owner code until Discord is set up), sessions, and Roblox account linking.
 import { rude, RUDE_MSG } from './clean.mjs';
+import * as activity from './activity.mjs';
 import { users, sessions, roblox, token, communities, members, codes, codeOk, newCodeOk, normCode, newCode } from './db.mjs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 export const cookies = req => Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map(c => { const i = c.indexOf('='); return [c.slice(0, i), decodeURIComponent(c.slice(i + 1))]; }));
 const secure = req => ((req.headers['x-forwarded-proto'] || '').startsWith('https') ? '; Secure' : '');
-export const setCookie = (req, name, value, maxAge) => `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure(req)}`;
+export const setCookie = (req, name, value, maxAge) => activity.inside(req) ? activity.cookie(name, value, maxAge) : `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure(req)}`;
 export const currentUser = req => sessions.user(cookies(req).ov_sess);
 export const signIn = (req, userId) => setCookie(req, 'ov_sess', sessions.create(userId), 30 * 86400);
 export const signOut = req => { sessions.drop(cookies(req).ov_sess); return setCookie(req, 'ov_sess', '', 0); };
@@ -26,20 +27,26 @@ export const discordFinish = async (req, params) => {
     body: new URLSearchParams({ client_id: DID, client_secret: DSECRET, grant_type: 'authorization_code', code: params.get('code') || '', redirect_uri: base(req) + '/auth/discord/callback' }) }).then(r => r.json()).catch(() => ({}));
   if (!tok.access_token) { console.log(`discord sign-in: Discord refused the code: ${tok.error || 'no answer'}${tok.error_description ? ' (' + tok.error_description + ')' : ''}`);
     throw new Error(tok.error === 'invalid_client' ? 'Oversite’s Discord sign-in keys are out of date. The site owner has been told.' : 'Discord did not accept the sign-in. Please try again.'); }
-  const me = await fetch(DAPI + '/users/@me', { headers: { authorization: `Bearer ${tok.access_token}` } }).then(r => r.json());
+  return { user: await discordUser(tok.access_token, currentUser(req)), next: safeNext(next) }; };
+// whoever that Discord sign-in belongs to: their account, made on the first visit
+export const discordUser = async (access, current = null) => {
+  const me = await fetch(DAPI + '/users/@me', { headers: { authorization: `Bearer ${access}` } }).then(r => r.json());
   if (!me.id) throw new Error('Could not read your Discord account.');
   const name = me.global_name || me.username, avatar = me.avatar ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=64` : null;
-  let u = users.byDiscord(me.id); const current = currentUser(req);
+  let u = users.byDiscord(me.id);
   if (!u && current && !current.discord_id) { users.update(current.id, { discord_id: me.id, name, avatar }); u = users.byId(current.id); }   // an owner signed in with the code links their Discord
   else if (!u) u = users.byId(users.create({ discord_id: me.id, name, avatar }));
   else users.update(u.id, { name, avatar });
   // the Roblox account they verified on Discord (Settings, Connections) becomes their Roblox link: no phrase needed
-  try { const conns = await fetch(DAPI + '/users/@me/connections', { headers: { authorization: `Bearer ${tok.access_token}` } }).then(r => r.json());
+  try { const conns = await fetch(DAPI + '/users/@me/connections', { headers: { authorization: `Bearer ${access}` } }).then(r => r.json());
     const rb = Array.isArray(conns) && conns.find(c => c.type === 'roblox' && c.verified !== false);
     if (rb && rb.id) { const rid = String(rb.id), existing = users.byRoblox(rid);
       if (existing && existing.id !== u.id) { if (!existing.discord_id || existing.discord_id === me.id) { users.merge(u.id, existing.id); users.update(existing.id, { discord_id: me.id, name, avatar, roblox_name: rb.name, roblox_via: 'discord' }); u = users.byId(existing.id); } }   // same person, another device
       else { users.update(u.id, { roblox_id: rid, roblox_name: rb.name, roblox_via: 'discord' }); roblox.clear(u.id); u = users.byId(u.id); } } } catch (e) {}
-  return { user: u, next: safeNext(next) }; };
+  return u; };
+// opened inside Discord: the code its window handed over (it has no return address to send)
+export const discordCode = async code => { const tok = await fetch(DAPI + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: DID, client_secret: DSECRET, grant_type: 'authorization_code', code }) }).then(r => r.json()).catch(() => ({}));
+  if (!tok.access_token) { console.log(`discord activity: Discord refused the code: ${tok.error || 'no answer'}`); throw new Error('Discord did not accept the sign-in. Please try again.'); } return tok.access_token; };
 
 // ── the visitor's IP, for rate limits. Railway's edge sets X-Real-IP to the visitor's address (one sent by the browser is
 // overwritten; checked on the live site), while X-Forwarded-For can start with anything the browser made up and ends with
@@ -59,7 +66,9 @@ const OWNER_CODE = (process.env.OWNER_CODE || '').trim();   // its own code only
 export const ownerLoginOn = () => !!OWNER_CODE && process.env.OWNER_LOGIN === '1';   // site-wide owner sign-in: off unless asked for; server codes replace it
 const tries = new Map();
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
-export const ownerLogin = (req, code) => { const ip = clientIp(req), a = tries.get(ip) || { n: 0, until: 0 }; prune(tries);
+// inside Discord everyone arrives from Discord's own few addresses: someone signed in there is counted as themselves
+const who = req => { const u = activity.inside(req) && currentUser(req); return u ? `user:${u.id}` : clientIp(req); };
+export const ownerLogin = (req, code) => { const ip = who(req), a = tries.get(ip) || { n: 0, until: 0 }; prune(tries);
   if (Date.now() < a.until) return { error: 'Too many tries. Wait a minute.' };
   if (!ownerLoginOn() || !same(code, OWNER_CODE)) { a.n++; if (a.n >= 5) { a.n = 0; a.until = Date.now() + 60000; } tries.set(ip, a); return { error: 'That code is not right.' }; }
   tries.delete(ip); let u = users.localOwner(); if (!u) u = users.byId(users.create({ name: 'Owner', is_local_owner: 1 })); return { user: u }; };
@@ -122,7 +131,7 @@ export const robloxUnlink = user => users.update(user.id, { roblox_id: null, rob
 
 // ── server codes: create a server with your own owner code, or sign in to one with the code its owner gave you ──
 const limits = new Map();
-export const limited = (req, kind, max, windowMs) => { prune(limits, windowMs); const k = kind + clientIp(req), now = Date.now(), a = (limits.get(k) || []).filter(t => now - t < windowMs); if (a.length >= max) return true; a.push(now); limits.set(k, a); return false; };
+export const limited = (req, kind, max, windowMs) => { prune(limits, windowMs); const k = kind + who(req), now = Date.now(), a = (limits.get(k) || []).filter(t => now - t < windowMs); if (a.length >= max) return true; a.push(now); limits.set(k, a); return false; };
 export const codeSignIn = (req, user, code) => {
   if (limited(req, 'code', 8, 60000)) return { error: 'Too many tries. Wait a minute and try again.' };
   const hit = codes.find(code); if (!hit) return { error: 'No server uses that invite code. Check it with your server.' };

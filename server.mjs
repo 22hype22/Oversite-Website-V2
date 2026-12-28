@@ -81,6 +81,7 @@ import * as automations from './app/automations.mjs';
 import * as radio from './app/radio.mjs';
 import * as insights from './app/insights.mjs';
 import * as discordbot from './app/discordbot.mjs';
+import * as activity from './app/activity.mjs';
 import * as bots from './app/bots.mjs';
 import * as devpage from './app/devpage.mjs';
 import * as profile from './app/profile.mjs';
@@ -101,15 +102,17 @@ const LEGACY_KEY = join(DATA, existsSync('/data') ? 'erlc.key' : '.erlc.key');  
 const LAG = monitorEventLoopDelay({ resolution: 10 }); LAG.enable(); setInterval(() => LAG.reset(), 600000).unref();
 
 // ── small helpers ──
-const html = (res, body, status = 200, extra = {}) => { squash.send(res, String(body), status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'SAMEORIGIN', ...extra }); };
+const html = (res, body, status = 200, extra = {}) => { if (res.act) return squash.send(res, activity.wrap(String(body)), status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...extra });   // inside Discord
+  squash.send(res, String(body), status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'SAMEORIGIN', ...extra }); };
 const json = (res, obj, status = 200, extra = {}) => { squash.send(res, String(JSON.stringify(res.au && obj && typeof obj.error === 'string' ? { ...obj, error: auText(obj.error) } : obj)), status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra }); };
 const jsonGz = (req, res, obj) => { const s = JSON.stringify(obj); if (s.length < 2000 || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return json(res, obj); gzip(s, (e, b) => { if (e) return json(res, obj); res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-encoding': 'gzip', 'content-length': b.length }); res.end(b); }); };   // recordings are big and squash well
-const redirect = (res, to, extra = {}, code = 303) => { res.writeHead(code, { location: to, 'cache-control': 'no-store', ...extra }); res.end(); };
+const redirect = (res, to, extra = {}, code = 303) => { if (res.act) to = activity.mapped(to); if (res.act && /^https?:/.test(to) && !to.startsWith(PUBLIC() + '/')) { const p = res.req.url; return html(res, activity.outside(p.startsWith('/auth/') ? `${PUBLIC()}/auth/discord?next=${encodeURIComponent(p)}` : to)); }   // Discord's window can't leave this site: open it in the browser
+  res.writeHead(code, { location: to, 'cache-control': 'no-store', ...extra }); res.end(); };
 // bytes are joined before decoding, so a character split across two chunks (and the Stripe signature over it) stays intact
 const body = (req, limit = 1e5) => new Promise(resolve => { const parts = []; let n = 0; req.on('data', c => { n += c.length; if (n > limit) return req.destroy(); parts.push(c); }); req.on('end', () => resolve(Buffer.concat(parts).toString('utf8'))); req.on('error', () => resolve('')); req.on('close', () => { if (n > limit) resolve(''); }); });
 const jsonBody = async req => { try { return JSON.parse(await body(req) || '{}'); } catch (e) { return {}; } };
 const formBody = async req => new URLSearchParams(await body(req));
-const sameOrigin = req => { const o = req.headers.origin || req.headers.referer; if (!o) return true; try { return new URL(o).host === req.headers.host; } catch (e) { return false; } };
+const sameOrigin = req => { const o = req.headers.origin || req.headers.referer; if (!o) return true; try { const h = new URL(o).host; return h === req.headers.host || (!!activity.HOST && h === activity.HOST); } catch (e) { return false; } };
 const page = (res, p, status) => html(res, p, status);
 const watched = (p, c, on) => on ? p.replace(/<\/body>/i, () => `${pages.oversightBar(c)}</body>`) : p;   // the moderation bar on a server's pages
 const msg = (res, user, title, text, action, status = 200) => page(res, pages.message({ logo: LOGO, user, title, text, action, code: status }), status);
@@ -1036,6 +1039,12 @@ const globalApi = async (req, res, rest) => {
   if (rest === 'discord/interactions' && req.method === 'POST') { const raw = await body(req, 1e5);
     if (!await discordbot.signed(raw, String(req.headers['x-signature-ed25519'] || ''), String(req.headers['x-signature-timestamp'] || ''))) return json(res, { error: 'Bad signature.' }, 401);
     let x; try { x = JSON.parse(raw); } catch (e) { return json(res, { error: 'Bad request.' }, 400); } return json(res, await discordbot.handle(x)); }
+  // opened inside Discord: sign in with the code Discord's window gave, then say which CAD belongs to this Discord and whether they have bots
+  if (rest === 'activity/login' && req.method === 'POST') { if (!activity.fromDiscord(req) || req.headers['x-oversite'] !== '1') return json(res, { error: 'Open Oversite from Discord.' }, 400);
+    const j = await jsonBody(req), did = String(j.guild || ''); let tok, user; try { tok = await auth.discordCode(String(j.code || '')); user = await auth.discordUser(tok); } catch (e) { return json(res, { error: /^(Discord|Could)/.test(e.message) ? e.message : 'Discord did not answer. Try again in a moment.' }, 400); }
+    const [shop] = await Promise.all([activity.shopSession(tok), discordlink.autoJoin(user).catch(() => 0)]); supporter.retry(user.id);
+    const c = /^\d{15,21}$/.test(did) && communities.withDiscord().find(x => !x.suspended && String(x.settings.discord?.guild_id) === did), servers = user.suspended ? [] : communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name }));
+    return json(res, { token: tok, shop, servers, here: c ? { slug: c.slug, name: c.name } : null, tab: discordbot.wants(user.discord_id) }, 200, { 'set-cookie': [auth.signIn(req, user.id), activity.cookie('ov_act', '1', 30 * 86400)] }); }
   // a Premium server's own Discord bot reads its CAD with the key from Settings: Authorization: Bot <key>
   if (rest.startsWith('bot/v1/')) return botApi(req, res, rest.slice(7));
   const user = auth.currentUser(req); if (rest === 'explore' && req.method === 'GET') return json(res, { servers: profile.directory(user) });   // Explore's live refresh: open to everyone
@@ -1250,6 +1259,7 @@ const route = async (req, res) => {
   const stranded = user => user && !user.discord_id && !user.roblox_id && !communities.forUser(user.id).length;
   if (path === '/' || path === '/dashboard') { const user = auth.currentUser(req); if (stranded(user)) return redirect(res, '/', { 'set-cookie': auth.signOut(req) }); }
   // signed in: straight to your account (or the Roblox link step first); signed out: the sign-in page
+  if (path === '/' && res.act && url.searchParams.has('frame_id')) { res.act = false; res.setHeader('content-security-policy', activity.FRAMES); return squash.send(res, activity.shell({ logo: LOGO }), 200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); }   // Oversite opened in Discord
   if (path === '/') { const user = auth.currentUser(req); if (user) return redirect(res, user.roblox_name ? '/account' : '/dashboard'); return page(res, pages.landing({ logo: LOGO, servers: communities.all().filter(c => !c.suspended).length, discord: auth.discordReady(), roblox: auth.robloxOAuthReady(), owner: auth.ownerLoginOn(), next: auth.safeNext(url.searchParams.get('next')) })); }
   // anyone can browse, signed in or not; voting, joining and reporting ask them to sign in
   if (path === '/explore') { const user = auth.currentUser(req);
@@ -1306,9 +1316,9 @@ const route = async (req, res) => {
     if (!ph) { res.writeHead(404, { 'cache-control': 'public, max-age=60' }); return res.end(); }
     res.writeHead(200, { 'content-type': ph.mime, 'cache-control': 'public, max-age=86400', 'content-length': ph.data.length, 'x-content-type-options': 'nosniff' }); return res.end(ph.data); }
   if ((m0r = path.match(/^\/rbx\/bust\/(\d{1,20})$/))) { const url = await headshot(m0r[1], 'bust'); if (!url) { res.writeHead(404, { 'cache-control': 'public, max-age=600' }); return res.end(); }
-    res.writeHead(302, { location: url, 'cache-control': 'public, max-age=3600' }); return res.end(); }
+    res.writeHead(302, { location: res.act ? activity.mapped(url) : url, 'cache-control': 'public, max-age=3600' }); return res.end(); }
   if ((m0r = path.match(/^\/rbx\/avatar\/(\d{1,20})$/))) { const url = await headshot(m0r[1]); if (!url) { res.writeHead(404, { 'cache-control': 'public, max-age=600' }); return res.end(); }
-    res.writeHead(302, { location: url, 'cache-control': 'public, max-age=3600' }); return res.end(); }
+    res.writeHead(302, { location: res.act ? activity.mapped(url) : url, 'cache-control': 'public, max-age=3600' }); return res.end(); }
   // for search engines: what to crawl, and every public page (servers listed on Explore included once the site is open)
   if (path === '/robots.txt') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' });
     return res.end(['User-agent: *', 'Disallow: /api/', 'Disallow: /c/', 'Disallow: /auth/', 'Disallow: /account', 'Disallow: /admin', 'Disallow: /dashboard', 'Disallow: /lock', '', `Sitemap: ${pages.SITE}/sitemap.xml`, ''].join('\n')); }
@@ -1516,19 +1526,21 @@ const gate = async (req, res) => {
   if (path.includes('/api/')) return json(res, { error: 'locked' }, 401);
   return html(res, lockPage(), path === '/' ? 200 : 401); };   // the front door answers 200, so search engines can list Oversite while it's in preview
 
-http.createServer((req, res) => {
+const site = http.createServer((req, res) => {
   if (handoff(req, res, { db: _hdb, dir: dirname(DB_FILE), file: DB_FILE })) return;   // moving to a new server (app/handoff.mjs)
   // on every answer: no sniffing file types, no other site framing Oversite (clickjacking), no plugins, and https only once seen over https
   res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
-  res.setHeader('content-security-policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
+  const act = activity.inside(req) || (/^\/\?(?=.*\bframe_id=)(?=.*\binstance_id=)/.test(req.url || '') && !!activity.HOST); res.act = act;
+  res.setHeader('content-security-policy', act ? activity.FRAMES : "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
   if ((req.headers['x-forwarded-proto'] || '').startsWith('https')) res.setHeader('strict-transport-security', 'max-age=15552000');
   const host = (req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
   if (CANON.startsWith('www.') && host === CANON.slice(4)) { res.writeHead(301, { location: `https://${CANON}${req.url}`, 'cache-control': 'no-store' }); return res.end(); }
-  gate(req, res).catch(e => { console.error(e); if (res.headersSent) return res.end();
+  (async () => { if (await activity.route(req, res)) return; return gate(req, res); })().catch(e => { console.error(e); if (res.headersSent) return res.end();
     if ((req.url || '').startsWith('/api/') || /json/.test(req.headers.accept || '') && !/html/.test(req.headers.accept || '')) return json(res, { error: 'Server error.' }, 500);
     let u = null; try { u = auth.currentUser(req); } catch {}   // the database may be what broke
-    msg(res, u, 'Something went wrong', 'Oversite hit an error loading this page. Try again in a moment. If it keeps happening, let us know.', { href: '/', label: 'Home' }, 500); }); })
-  .listen(PORT, () => console.log(`Oversite on http://localhost:${PORT} (${communities.all().length} communities; ${CODE ? 'preview lock on' : 'site open'}; Discord sign-in ${auth.discordReady() ? 'on' : 'off'})`));
+    msg(res, u, 'Something went wrong', 'Oversite hit an error loading this page. Try again in a moment. If it keeps happening, let us know.', { href: '/', label: 'Home' }, 500); }); });
+site.on('upgrade', activity.upgrade(PORT));   // live updates inside Discord
+site.listen(PORT, () => console.log(`Oversite on http://localhost:${PORT} (${communities.all().length} communities; ${CODE ? 'preview lock on' : 'site open'}; Discord sign-in ${auth.discordReady() ? 'on' : 'off'})`));
 // Status & Updates: what each part of a server looks like right now (see app/status.mjs for what the states mean)
 const probeStatus = c => { const f = feeds.get(c.id), t = Date.now(), watching = !!f && f.clients.size > 0, E = c.settings.profile?.erlc, P = { cad: { s: 'ok' } };
   if (!communities.key(c.id)) P.erlc = { s: 'down', why: 'No ER:LC server key is connected. The owner adds it in Settings → General.' };
@@ -1590,6 +1602,7 @@ const boardUnit = async (c, unit, name) => { const u = String(unit || '').trim()
 const setUnitStatus = (c, unit, st, by) => { const r = police.setStatus(c.id, unit, st, by); if (r.ok) { feedFor(c).bcast('unitstatus', JSON.stringify({ unit: r.unit, st: r.st })); bots.emit(c, 'unit.status', { unit: r.unit, status: r.st, label: r.label, by }); } return r; };
 bots.gate(c => features.on(c, 'bots')); bots.limit((c, i) => i < bots.max(premium.isPremium(c)));
 career.hooks.shift = (cid, kind, d) => { const c = communities.byId(cid); if (c) bots.emit(c, kind, d); };
+discordbot.app().catch(() => null);   // whether the CAD can open inside Discord, known before the first /cad
 discordbot.wire({ community: gid => communities.withDiscord().find(c => String(c.settings.discord?.guild_id) === gid) || null, on: c => features.on(c, 'discordcmds'), link: c => `${PUBLIC()}/${c.slug}`,
   coursesOn: c => features.on(c, 'courses'),
   // who a Discord user is on this server, for /course: their Oversite account and rank (Discord staff roles count), or why not
@@ -1612,7 +1625,7 @@ const addCommandsEverywhere = async () => { if (!discordbot.connected() || !disc
   for (const c of communities.withDiscord()) { if (discordbot.current(c.settings.discord) || c.settings.discord.cmdsErr) continue; await addCommands(c).catch(() => null); await new Promise(r => setTimeout(r, 1500)); } };
 setTimeout(addCommandsEverywhere, 30000);
 const discordCmdsInfo = async () => { let a = null, err = ''; try { a = await discordbot.app(true); } catch (e) { err = e.message; }
-  const L = communities.withDiscord(); return { ready: discordlink.ready() && !!a, error: err || undefined, name: a?.name || '', endpoint: a?.endpoint || '', ours: interactionsUrl(), connected: discordbot.connected(),
+  const L = communities.withDiscord(); return { ready: discordlink.ready() && !!a, error: err || undefined, name: a?.name || '', endpoint: a?.endpoint || '', ours: interactionsUrl(), connected: discordbot.connected(), activity: !!a?.embedded,
     linked: L.length, added: L.filter(c => discordbot.current(c.settings.discord)).length, failed: L.filter(c => c.settings.discord.cmdsErr).length }; };
 // a record changing on file (served, recalled, denied, cleared, a stop ending); an approval goes out as record.created instead
 // a character's change goes to the player behind it

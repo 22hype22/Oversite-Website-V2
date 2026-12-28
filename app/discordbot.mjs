@@ -8,7 +8,7 @@ import { siteSettings } from './db.mjs';
 import * as courses from './courses.mjs';
 import { randomBytes } from 'node:crypto';
 
-const DAPI = process.env.DISCORD_API || 'https://discord.com/api', BOT = process.env.DISCORD_BOT_TOKEN || '', VERSION = 2;
+const DAPI = process.env.DISCORD_API || 'https://discord.com/api', BOT = process.env.DISCORD_BOT_TOKEN || '', VERSION = 3;
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const COLOR = 0x3987E5, EPHEMERAL = 64;
 export const COMMANDS = [
@@ -16,7 +16,8 @@ export const COMMANDS = [
   { name: 'calls', description: 'The open 911 calls and who is on them' },
   { name: 'units', description: 'Units on duty in each department, with their status' },
   { name: 'lookup', description: 'Look up a plate in the police records (staff and police only)', options: [{ type: 3, name: 'plate', description: 'The license plate', required: true, max_length: 12 }] },
-  { name: 'cad', description: 'A link to this server’s CAD' },
+  { name: 'cad', description: 'Open this server’s CAD', options: [{ type: 5, name: 'post', description: 'Post an Open CAD button in this channel for everyone (needs Manage Server)', required: false }] },
+  { name: 'bots', description: 'Open your Oversite bot dashboard' },
   { name: 'course', description: 'Take one of your server’s courses', options: [{ type: 3, name: 'name', description: 'The course', required: true, autocomplete: true },
     { type: 5, name: 'public', description: 'Post it in this channel so anyone can take it (public courses only)', required: false }] }];
 
@@ -26,7 +27,13 @@ const api = async (path, opt = {}) => { const r = await fetch(DAPI + path, { ...
 // the Discord application behind the bot token: its id, public key and where it sends interactions now
 let APP = null;
 export const app = async (fresh = false) => { if (!BOT) return null; if (APP && !fresh) return APP;
-  const a = await api('/applications/@me'); APP = { id: String(a.id), name: a.name || '', verify_key: a.verify_key || '', endpoint: a.interactions_endpoint_url || '' }; return APP; };
+  const a = await api('/applications/@me'); APP = { id: String(a.id), name: a.name || '', verify_key: a.verify_key || '', endpoint: a.interactions_endpoint_url || '', embedded: !!((a.flags || 0) & (1 << 17)), at: Date.now() }; return APP; };
+// whether Activities is switched on for the application, so the CAD can open inside Discord; looked at again every few minutes
+const embedded = () => { if (!APP || Date.now() - APP.at > 300000) app(true).catch(() => {}); return !!APP?.embedded; };
+// /bots opens the same window as /cad: remembered for a minute, so it opens on the right tab
+const TAB = new Map(); export const wants = did => { const t = TAB.get(String(did)); TAB.delete(String(did)); return t && Date.now() - t < 60000 ? 'bots' : 'cad'; };
+const LAUNCH = { type: 12 }, SHOP = 'https://oversite.shop/dashboard';
+const linkBtn = (label, url) => ({ type: 2, style: 5, label, url });
 export const connected = () => siteSettings.get('discord_cmds') === '1';
 
 // Discord signs every interaction with Ed25519 over timestamp + body; anything not signed by our application is turned away
@@ -137,6 +144,10 @@ const courseInteraction = async (x, c) => { const did = String(x.member?.user?.i
   r.i++; return { type: 7, data: r.i < r.course.questions.length ? question(r) : await finish(r, x) }; };
 
 export const handle = async x => { if (x.type === 1) return { type: 1 };
+  const uid = String(x.member?.user?.id || x.user?.id || '');
+  if (x.type === 2 && x.data?.name === 'bots') { if (!embedded()) return { type: 4, data: { ...say('Your bots are on your Oversite dashboard.'), components: [{ type: 1, components: [linkBtn('Open dashboard', SHOP)] }] } }; if (TAB.size > 5000) TAB.clear(); TAB.set(uid, Date.now()); return LAUNCH; }
+  if (x.type === 3 && x.data?.custom_id === 'act:cad') { const c = x.guild_id ? H.community(String(x.guild_id)) : null; if (c && embedded() && !c.suspended) { TAB.delete(uid); return LAUNCH; }
+    return { type: 4, data: c ? { ...say(`Open the CAD: ${H.link(c)}`) } : say('This Discord isn’t linked to an Oversite server any more.') }; }
   if (![2, 3, 4, 5].includes(x.type)) return { type: 4, data: say('Oversite doesn’t do that yet.') };
   if (x.type !== 2 || x.data?.name === 'course') { const c = x.guild_id ? H.community(String(x.guild_id)) : null;
     if (!c) return x.type === 4 ? { type: 8, data: { choices: [] } } : { type: 4, data: say('This Discord isn’t linked to an Oversite server. Its owner links it in the server’s Settings, under Discord.') };
@@ -147,6 +158,11 @@ export const handle = async x => { if (x.type === 1) return { type: 1 };
   if (!c) return { type: 4, data: say('This Discord isn’t linked to an Oversite server. Its owner links it in the server’s Settings, under Discord.') };
   if (c.suspended) return { type: 4, data: say('This Oversite server is suspended.') };
   if (!H.on(c)) return { type: 4, data: say('This server has switched off Discord commands in its Oversite settings.') };
+  if (x.data?.name === 'cad') { const link = linkBtn('Open in browser', H.link(c));
+    if (x.data.options?.find(o => o.name === 'post')?.value) { let may = false; try { may = !!(BigInt(x.member?.permissions || 0) & 0x28n); } catch (e) {}   // Administrator or Manage Server
+      if (!may) return { type: 4, data: say('Only people with Manage Server can post the button. Use /cad on its own to open the CAD.') };
+      return { type: 4, data: { embeds: [{ color: 0xFFFFFF, title: T(c.name, 200), description: embedded() ? 'Open the CAD here in Discord, or in your browser.' : 'Open the CAD in your browser.' }], components: [{ type: 1, components: [...(embedded() ? [BTN('act:cad', 'Open CAD', 1)] : []), link] }], allowed_mentions: { parse: [] } } }; }
+    if (embedded()) { TAB.delete(uid); return LAUNCH; } }
   const priv = x.data?.name === 'lookup', work = answer(x, c).catch(e => say('Something went wrong: ' + e.message));
   const quick = await Promise.race([work, new Promise(r => setTimeout(() => r(null), 2200))]); if (quick) return { type: 4, data: quick };
   work.then(d => fetch(`${DAPI}/webhooks/${x.application_id}/${x.token}/messages/@original`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...d, flags: undefined }) })).catch(() => {});

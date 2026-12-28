@@ -151,7 +151,7 @@ export const GROUPS = [
     F('safezones', 'Safe zones', 'Areas with no crime, drawn in the CAD under Server Staff, Mapping: players are told when they walk in, and killers in one are warned.'),
     F('bots', 'Connected bots', 'Your own Discord bots (department, roleplay, economy, moderation) reading and changing the CAD with the keys you make under Bots.'),
     F('courses', 'Staff courses', 'Courses your staff take on the Staff page or with /course in Discord, with a pass mark. Public courses are open to every member.'),
-    F('discordcmds', 'Discord commands', 'Slash commands in your Discord: /status, /calls, /units, /lookup and /cad, answered by the Oversite bot.'),
+    F('discordcmds', 'Discord commands', 'Slash commands in your Discord, answered by the Oversite bot: /status, /calls, /units and /lookup. /cad opens the CAD inside Discord, and /cad with post puts an Open CAD button in the channel.'),
     F('automations', 'Automations', 'The rules you set under Automations: alerts, Discord posts, in-game messages and calls when things happen.'),
     F('roads', 'Road fixes', 'Owners fixing roads the GPS gets wrong, from the CAD’s admin panel.', { hide: ['#adRoads'] }),
     F('serverlogo', 'Server logo in the CAD', 'Your server’s logo on the CAD and MDT.', { tag: 'Premium' }),
