@@ -175,7 +175,7 @@
   .card{background:var(--glass);box-shadow:0 10px 40px rgba(0,0,0,.28);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
     border:1px solid var(--hair);border-radius:14px}
   /* ───────── left rail: the unit panel ─────────
-     Flush to the left edge under the top bar. Three near blacks: the panel, the tray the cards sit in, and the cards, with no borders. Outfit, thin and quiet. Amber is kept for what needs a look. Cards: unitCard() below. */
+     Flush to the left edge under the top bar. The tray the cards sit in lies straight on the map, with no panel behind it and no borders. Outfit, thin and quiet. Amber is kept for what needs a look. Cards: unitCard() below. */
   .rail{--rk:#1C1C1C;--ring:#151515;--rw:300;--rt:#D9DBDB;--rd:#7C7E7F;--rf:#58595A;--ro:#E08A3C;
     font-family:"Outfit",var(--f);font-weight:300;font-variant-numeric:normal;color:var(--rt);-webkit-font-smoothing:antialiased;
     top:0;left:0;bottom:0;width:calc(var(--rail) + var(--gap));border-top:calc(var(--barh) + 2px) solid transparent;padding:4px 9px 14px;
@@ -1372,7 +1372,7 @@
   .prem-lock .pl-go{display:inline-block;margin-top:16px;padding:9px 16px;border-radius:999px;background:#F0F2F5;color:#0B0C0E;font-weight:500;font-size:13.5px;text-decoration:none}.prem-lock .pl-go:hover{background:#fff}
 
   /* ───────── the Dispatch page: one look for everything on it ─────────
-     The unit panel takes 30% of the width. Everything else is dark glass over the night map with no borders: Outfit for words, Inter Tight for the
+     The unit list takes about a quarter of the width. Everything else is dark glass over the night map with no borders: Outfit for words, Inter Tight for the
      title and the big numbers, white for what matters, amber and red only for what needs a look. */
   :root{--num:"Inter Tight","Helvetica Neue",Helvetica,Arial,sans-serif;--glassy:rgba(27,31,31,.74)}
   .view{background:#0A0E15} body.theme-light .view{background:#386069} body.theme-night .world img{filter:none}
@@ -1383,22 +1383,23 @@
   .bar button,.bar input,.stage button,.stage input{font-family:inherit}
 
   @media (min-width:761px){
-    :root{--barh:clamp(58px,8.4vh,90px)}
+    :root{--barh:clamp(54px,7.4vh,80px)}
     .bar{gap:0;padding:0 34px 0 28px;height:calc(var(--barh) + 10px)}
-    .mark{height:36px;margin-right:clamp(16px,3.4vw,66px)} .mark img{height:36px}
-    .menu{gap:2px} .menu button{font-size:14px;font-weight:300;padding:10px 17px;color:#C9CCCC;text-shadow:0 1px 6px rgba(0,0,0,.7)}
-    .menu button[aria-selected="true"]{color:#fff;font-weight:300;padding:10px 20px}
+    .mark{height:32px;margin-right:clamp(14px,2.8vw,56px)} .mark img{height:32px}
+    .menu{gap:2px} .menu button{font-size:12.5px;font-weight:300;padding:8px 15px;color:#C9CCCC;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+    .menu button[aria-selected="true"]{color:#fff;font-weight:300;padding:8px 18px}
     .menu-pill{background:rgba(66,68,69,.78);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-    .search{height:40px;padding:0 17px 0 16px;min-width:clamp(180px,14vw,290px);margin-left:14px;font-size:12.5px;background:rgba(48,54,52,.66);border-color:transparent}
+    .search{height:35px;padding:0 15px 0 14px;min-width:clamp(170px,12.5vw,260px);margin-left:14px;font-size:12.5px;background:rgba(48,54,52,.66);border-color:transparent}
     .search input{font-size:12.5px;font-weight:300} .search svg{order:3;width:17px;height:17px;color:#D9DBDB} .search kbd{display:none}
-    .icons{gap:9px;margin-left:12px} .icons button,.icons a.mdt-btn{width:38px;height:38px;color:#D9DBDB;background:rgba(48,54,52,.6);border:0}
-    .icons svg{width:17px;height:17px} .avatar{width:38px;height:38px;margin-left:4px;border:0}
+    .icons{gap:9px;margin-left:12px} .icons button,.icons a.mdt-btn{width:33px;height:33px;color:#D9DBDB;background:rgba(48,54,52,.6);border:0}
+    .icons svg{width:15px;height:15px} .avatar{width:33px;height:33px;margin-left:4px;border:0}
   }
-  @media (max-width:1500px) and (min-width:761px){.menu button{font-size:13px;padding:9px 11px}.menu button[aria-selected="true"]{padding:9px 15px}.icons{gap:5px}.mark{margin-right:22px}}
+  @media (max-width:1500px) and (min-width:761px){.menu button{font-size:12px;padding:8px 10px}.menu button[aria-selected="true"]{padding:9px 15px}.icons{gap:5px}.mark{margin-right:22px}}
 
   @media (min-width:981px){
-    :root{--rail:clamp(330px,calc(29.8vw - 14px),860px)}
-    .rail{padding:4px 0 14px clamp(9px,1.45vw,40px);background:linear-gradient(#0C0C0C,#0C0C0C) padding-box,linear-gradient(90deg,#0B0B0C 50%,rgba(11,11,12,.55) 76%,transparent 96%) border-box;border-radius:0}
+    :root{--ui:.86;--rail:clamp(292px,25.6vw,740px)}   /* --ui: the size of every panel on this page */
+    .tray,.title,.under,.mapctl,.warn,.foot{zoom:var(--ui)}
+    .rail{padding:4px 0 14px clamp(9px,1.25vw,34px);background:none;border-radius:0}
     .tray{gap:6px;padding:7px;border-radius:26px;background:var(--ring)}
     .chips,.stats{gap:6px} .fleet{gap:6px}
     .chips button{height:46px;font-size:13.5px}
@@ -1430,15 +1431,15 @@
   .mapctl button[aria-pressed="true"]{color:#101112;background:#E9EBEB}
 
   /* the picked unit: a grey disc in a dashed ring, and its card */
-  .focus{width:118px;height:118px;border:0;background:radial-gradient(circle,rgba(200,206,206,.16),rgba(200,206,206,.07))}
+  .focus{width:100px;height:100px;border:0;background:radial-gradient(circle,rgba(200,206,206,.16),rgba(200,206,206,.07))}
   .focus::before{inset:0;border:1.4px dashed rgba(255,255,255,.62);animation:ringturn 60s linear infinite} @keyframes ringturn{to{transform:rotate(360deg)}}
-  .focus .nav{width:47px;height:47px;background:rgba(150,156,156,.82);box-shadow:none} .focus .nav svg{width:15px;height:15px} .focus .nav svg path{fill:#fff}
+  .focus .nav{width:40px;height:40px;background:rgba(150,156,156,.82);box-shadow:none} .focus .nav svg{width:15px;height:15px} .focus .nav svg path{fill:#fff}
   .pin.nohead .nav::after{background:#fff}
-  .tip{font-family:"Outfit",var(--f);font-weight:300;font-variant-numeric:normal;width:198px;min-width:0;height:106px;padding:13px 18px;border:0;border-radius:20px;background:rgba(44,49,48,.72);box-shadow:none;display:flex;flex-direction:column}
+  .tip{font-family:"Outfit",var(--f);font-weight:300;font-variant-numeric:normal;width:172px;min-width:0;height:92px;padding:11px 15px;border:0;border-radius:18px;background:rgba(44,49,48,.72);box-shadow:none;display:flex;flex-direction:column}
   .pins .tip{transform:translate(18px,-50%)} #pins .tip[style]{transform:translate(calc(-100% - 25px),9px)!important}
-  .tip .k{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14.5px;line-height:1.25;color:#F3F4F4;white-space:nowrap} .tip .k span{overflow:hidden;text-overflow:ellipsis} .tip .k svg{flex:none;width:12px;height:12px}
-  .tip .s{margin-top:1px;font-size:11.5px;line-height:1.3;color:#9CA2A1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tip .v,.tip .v.un{display:flex;align-items:baseline;margin-top:auto;font-family:var(--num);font-size:25px;font-weight:300;line-height:1;letter-spacing:-.02em;color:#F5F6F6} .tip .v small{margin-left:4px;font:300 11.5px/1 "Outfit",sans-serif;letter-spacing:0;color:#9CA2A1} .tip .v em{margin-left:auto;font:300 11.5px/1 "Outfit",sans-serif;letter-spacing:0;color:#8FD3A4} .tip .v em.busy{color:#F0B36E}
+  .tip .k{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;line-height:1.25;color:#F3F4F4;white-space:nowrap} .tip .k span{overflow:hidden;text-overflow:ellipsis} .tip .k svg{flex:none;width:12px;height:12px}
+  .tip .s{margin-top:1px;font-size:10.5px;line-height:1.3;color:#9CA2A1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tip .v,.tip .v.un{display:flex;align-items:baseline;margin-top:auto;font-family:var(--num);font-size:22px;font-weight:300;line-height:1;letter-spacing:-.02em;color:#F5F6F6} .tip .v small{margin-left:4px;font:300 11.5px/1 "Outfit",sans-serif;letter-spacing:0;color:#9CA2A1} .tip .v em{margin-left:auto;font:300 11.5px/1 "Outfit",sans-serif;letter-spacing:0;color:#8FD3A4} .tip .v em.busy{color:#F0B36E}
   /* everyone else: discs with their department's mark */
   .pin:not(.call) .veh-dot{display:grid;place-items:center;width:25px;height:25px;box-shadow:0 0 0 3.5px color-mix(in srgb,var(--dc) 24%,transparent)!important;background:var(--dc)!important}
   .pin:not(.call) .veh-dot::before{content:"";width:13px;height:13px;background:#0C0E10;-webkit-mask:var(--dm) center/contain no-repeat;mask:var(--dm) center/contain no-repeat}
@@ -3316,7 +3317,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   let shown = !window.HOSTED, fly = null;                                                       // { x0,y0,s0, x1,y1,s1, t0, ms }
   const ease = t => 1 - Math.pow(1 - t, 3);
   const track = () => { if (fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.ms), e = ease(k); tx = fly.x0 + (fly.x1 - fly.x0) * e; ty = fly.y0 + (fly.y1 - fly.y0) * e; s = fly.s0 + (fly.s1 - fly.s0) * e; if (k >= 1) fly = null; } apply(); requestAnimationFrame(track); }; requestAnimationFrame(track);
-  const flyTo = (x, y, ns = 1.6) => { const r = stage.getBoundingClientRect(); const wide = innerWidth > 980, foot = wide ? document.querySelector('.foot').offsetHeight : 0, [cx, cy] = wide ? [r.left + r.width * .37, r.top + Math.max(170, (r.height - foot) * .43)] : [r.left + r.width * .5, r.top + r.height * .45];   // clear of the panels
+  const flyTo = (x, y, ns = 1.6) => { const r = stage.getBoundingClientRect(); const wide = innerWidth > 980, foot = wide ? document.querySelector('.foot').getBoundingClientRect().height : 0, [cx, cy] = wide ? [r.left + r.width * .37, r.top + Math.max(170, (r.height - foot) * .43)] : [r.left + r.width * .5, r.top + r.height * .45];   // clear of the panels
     fly = { x0: tx, y0: ty, s0: s, x1: cx - x * ns, y1: cy - y * ns, s1: ns, t0: performance.now(), ms: 700 }; };
   addEventListener('showcall', e => { const c = e.detail; if (c && Number.isFinite(c.x)) flyTo(c.x, c.y, 2.2); });   // "Show on live map" from a call card
   const fit = () => {
