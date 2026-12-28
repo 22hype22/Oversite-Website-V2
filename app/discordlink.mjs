@@ -77,6 +77,12 @@ const locksOf = (c, mine) => { const L0 = c.settings.discord?.locks || {};
 export const previewAs = (c, roleIds) => { const d = c.settings.discord || {}, role = levelOf(d, roleIds) || 'member'; return { role, locks: RANK[role] >= RANK.admin ? {} : locksOf(c, roleIds) }; };
 
 // after a Discord sign-in: join every community whose Discord server makes this person staff
-export const autoJoin = async user => { if (!ready() || !user?.discord_id) return 0; let n = 0;
-  for (const c of communities.withDiscord()) { if (members.role(c.id, user.id)) continue; if (await levelFor(c, user.discord_id)) { members.add(c.id, user.id, 'member'); n++; } }
-  return n; };
+// (one question to Discord for each linked server, so: the Discord they came from first, then six at a time, and whoever is waiting to
+// be let in waits three seconds at most while the rest carries on)
+const JOINING = new Map();
+export const autoJoin = (user, gid = '') => { if (!ready() || !user?.discord_id) return Promise.resolve(0); let n = 0; const id = user.id;
+  const one = async c => { try { if (members.role(c.id, id)) return; if (await levelFor(c, user.discord_id) && !members.role(c.id, id)) { members.add(c.id, id, 'member'); n++; } } catch (e) {} };
+  const all = communities.withDiscord(), here = gid ? all.find(c => String(c.settings.discord?.guild_id) === String(gid)) : null, L = all.filter(c => c !== here);
+  const first = here ? one(here) : null;
+  if (!JOINING.has(id)) JOINING.set(id, (async () => { await first; await Promise.all(Array.from({ length: 6 }, async () => { for (let c; (c = L.shift());) await one(c); })); })().finally(() => JOINING.delete(id)));
+  return Promise.race([gid ? first : JOINING.get(id), new Promise(r => setTimeout(r, 3000).unref?.())]).then(() => n); };

@@ -1042,7 +1042,7 @@ const globalApi = async (req, res, rest) => {
   // opened inside Discord: sign in with the code Discord's window gave, then say which CAD belongs to this Discord and whether they have bots
   if (rest === 'activity/login' && req.method === 'POST') { if (!activity.fromDiscord(req) || req.headers['x-oversite'] !== '1') return json(res, { error: 'Open Oversite from Discord.' }, 400);
     const j = await jsonBody(req), did = String(j.guild || ''); let tok, user; try { tok = await auth.discordCode(String(j.code || '')); user = await auth.discordUser(tok); } catch (e) { return json(res, { error: /^(Discord|Could)/.test(e.message) ? e.message : 'Discord did not answer. Try again in a moment.' }, 400); }
-    const [shop] = await Promise.all([activity.shopSession(tok), discordlink.autoJoin(user).catch(() => 0)]); supporter.retry(user.id);
+    const [shop] = await Promise.all([activity.shopSession(tok), discordlink.autoJoin(user, did).catch(() => 0)]); supporter.retry(user.id);
     const c = /^\d{15,21}$/.test(did) && communities.withDiscord().find(x => !x.suspended && String(x.settings.discord?.guild_id) === did), servers = user.suspended ? [] : communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name }));
     return json(res, { token: tok, shop, servers, here: c ? { slug: c.slug, name: c.name } : null, tab: discordbot.wants(user.discord_id) }, 200, { 'set-cookie': [auth.signIn(req, user.id), activity.cookie('ov_act', '1', 30 * 86400)] }); }
   // a Premium server's own Discord bot reads its CAD with the key from Settings: Authorization: Bot <key>

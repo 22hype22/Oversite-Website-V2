@@ -49,7 +49,7 @@ addEventListener('click', e => { if (!e.target.closest('#srv,#menu')) { $('menu'
 // ── opening: always as whoever is using Discord right now, never whoever was here before on this computer ──
 const start = async () => { cover('Signing you in'); for (const k of Object.keys(F)) { F[k].remove(); delete F[k]; } shopIn = null; $('bar').hidden = true; try { localStorage.removeItem(STORE); } catch (e) {}
   try { const { code } = await sdk.commands.authorize({ client_id: APP, response_type: 'code', state: '', prompt: 'none', scope: ['identify', 'connections'] });
-    ME = await post('/api/activity/login', { code, guild: sdk.guildId || '' }, { 'x-oversite': '1' }); sdk.commands.authenticate({ access_token: ME.token }).catch(() => {}); delete ME.token; }
+    ME = await soon(post('/api/activity/login', { code, guild: sdk.guildId || '' }, { 'x-oversite': '1' }), 25000, 'Signing in took too long. Try again.'); sdk.commands.authenticate({ access_token: ME.token }).catch(() => {}); delete ME.token; }
   catch (e) { const no = /denied|cancel|4001|4006/i.test(e?.message || '') || e?.code === 4001 || e?.code === 5000; return cover(no ? 'Oversite needs to know which Discord account is yours to open your CAD.' : e.message || 'Discord did not answer. Try again.', [[no ? 'Sign in' : 'Try again', start]]); }
   $('bar').hidden = false; $('tabs').hidden = !ME.shop?.bots; const one = ME.servers.length < 2 && (!ME.here || ME.servers.some(s => s.slug === ME.here.slug)); $('srv').disabled = one;
   slug = ME.here?.slug || (ME.servers.length === 1 ? ME.servers[0].slug : ''); $('srvN').textContent = ME.servers.find(s => s.slug === slug)?.name || ME.here?.name || '';
