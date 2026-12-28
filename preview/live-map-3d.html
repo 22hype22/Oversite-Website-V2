@@ -1496,6 +1496,17 @@
   }
   body.mode-3d .bar .menu button[aria-selected="true"]{background:none} body.mode-3d .search,body.mode-3d .icons button,body.mode-3d .icons a.mdt-btn{background:rgba(34,37,38,.9)} body.mode-3d .mark{background:none}
   body.mode-3d,body.lowgpu{--glassy:rgba(25,28,29,.93)} body.mode-3d .tip,body.lowgpu .tip{background:rgba(44,49,48,.9)}
+  /* every button answers like Search: a quick press, then what it opens springs out of it with a little overshoot and its rows slide in one after another */
+  :is(.icons button,.icons a,.mapctl button,.foot .qb,.foot .ar,.warn .snd,.warn .fold,.under .chip,.warn .go,.warn .clr,.rail .chips button){transition:transform .14s ease,background .18s,color .18s}
+  :is(.icons button,.icons a,.mapctl button,.foot .ar,.warn .snd,.warn .fold).press{transform:scale(.88)} :is(.foot .qb,.under .chip,.warn .go,.warn .clr,.rail .chips button).press{transform:scale(.95)}
+  body :is(.va-pop,.av-pop,.pickr .lst){transform-origin:top right;transition:opacity .16s ease,transform .34s cubic-bezier(.34,1.56,.64,1),display .34s;transition-behavior:allow-discrete} body .pickr .lst{transform-origin:top left}
+  body :is(.va-pop,.av-pop,.pickr .lst)[hidden]{opacity:0;transform:scale(.9);pointer-events:none}
+  @starting-style{body :is(.va-pop,.av-pop,.pickr .lst):not([hidden]){opacity:0;transform:scale(.9)}}
+  body .tmenu{transform:scale(.9);transform-origin:bottom left} body .tmenu.open{transform:none;transition:opacity .16s ease,transform .34s cubic-bezier(.34,1.56,.64,1),visibility 0s}
+  .under .layers .fly{transform:scale(.9);transform-origin:top left} .under .layers:hover .fly,.under .layers:focus-within .fly{transform:none;transition:opacity .16s ease,transform .34s cubic-bezier(.34,1.56,.64,1),visibility 0s}
+  body .admin{transform:scale(.9);transform-origin:top right;visibility:hidden;transition:opacity .16s ease,transform .34s cubic-bezier(.34,1.56,.64,1),visibility 0s .34s} body.admin-open .admin{transform:none;visibility:visible;transition:opacity .16s ease,transform .34s cubic-bezier(.34,1.56,.64,1),visibility 0s}
+  .spring-in>*{animation:srchRow .32s cubic-bezier(.34,1.4,.64,1) both} .spring-in>:nth-child(2){animation-delay:26ms} .spring-in>:nth-child(3){animation-delay:52ms} .spring-in>:nth-child(4){animation-delay:78ms} .spring-in>:nth-child(5){animation-delay:104ms} .spring-in>:nth-child(6){animation-delay:130ms} .spring-in>:nth-child(n+7){animation-delay:156ms}
+  @media (prefers-reduced-motion:reduce){body :is(.va-pop,.av-pop,.pickr .lst,.tmenu,.tmenu.open,.admin),body.admin-open .admin,.under .layers .fly,.under .layers:hover .fly{transition:none;transform:none} .press{transform:none!important} .spring-in>*{animation:none}}
   /* frosted glass: the map behind each panel is blurred, a little richer and darker, under a thin see-through fill, so text stays easy to read on any map.
      Not in 3D or on a slow graphics card, where blurring a moving picture costs too much: those keep the solid panels */
   @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){@media (min-width:981px) and (prefers-reduced-transparency:no-preference){
@@ -2379,7 +2390,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
       if (d > 160) T.length = 0;
       if (!T.length || d > 5) { const back = T.findIndex((q, i) => i < T.length - 2 && Math.hypot(u.x - q[0], u.y - q[1]) < 12); if (back >= 0) T.length = back + 1; T.push([u.x, u.y]); if (T.length > 90) T.shift(); u.trailN = (u.trailN || 0) + 1; }
       const el = document.querySelector(`.rail .veh[data-unit="${CSS.escape(u.id)}"]`); if (!el) continue;
-      const art = artOf(u), a = el.querySelector('.art'); if (a.dataset.art !== art) { a.dataset.art = art; a.style.backgroundImage = `url("units/${art}.webp")`; a.parentNode.title = u.model || ''; }
+      const art = artOf(u), a = el.querySelector('.art'); if (a.dataset.art !== art) { a.dataset.art = art; a.style.backgroundImage = `url("units/${art}.webp?v=2")`; a.parentNode.title = u.model || ''; }
       const st = (window.UNIT_STATUS || {})[u.name], c = callOf(u); el.classList.toggle('oncall', !!c);
       put(el.querySelector('.on i'), st || (c ? ['Assigned', 'En route', 'On scene'][c.stage || 0] || 'On call' : 'Online'));
       put(el.querySelector('.pc'), u.postal ? 'P' : ''); put(el.querySelector('.no'), String(u.postal || u.uid || '')); el.querySelector('.id').title = u.postal ? 'Postal ' + u.postal : '';
@@ -4129,6 +4140,17 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
   addEventListener('keydown', e => { const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
     if ((mod && e.shiftKey && k === 'f') || (mod && !e.shiftKey && k === 'k')) { e.preventDefault(); if (box.offsetParent === null) return; inp.focus(); inp.select(); } }, true);
   addEventListener('units', () => { if (isOpen()) draw(); }); addEventListener('calls', () => { if (isOpen()) draw(); });
+})();
+</script>
+<script>
+/* buttons press like the Search box, and the rows of what they open slide in (the springs are in the styles) */
+(() => { const B = '.icons button,.icons a,.mapctl button,.foot .qb,.foot .ar,.warn .snd,.warn .fold,.under .chip,.warn .go,.warn .clr,.rail .chips button';
+  const press = b => { b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 140); };
+  document.addEventListener('pointerdown', e => { const b = !e.button && e.target.closest?.(B); if (b) press(b); }, true);
+  const OPENS = { viewAsBtn: '.va-pop', aiViewBtn: '.av-pop', unitBtn: '#unitList', tuserBtn: '#tMenu', adminToggle: '#admin' }; let t = 0;
+  document.addEventListener('click', e => { const b = e.target.closest?.('button[id]'), el = b && OPENS[b.id] && document.querySelector(OPENS[b.id]); if (!el) return;
+    if (!e.detail) press(b);   // opened with the keyboard
+    el.classList.add('spring-in'); clearTimeout(t); t = setTimeout(() => document.querySelectorAll('.spring-in').forEach(x => x.classList.remove('spring-in')), 620); }, true);
 })();
 </script>
 <aside class="admin" id="admin" aria-label="Admin panel" aria-hidden="true">
