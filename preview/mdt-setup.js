@@ -1,7 +1,7 @@
 // A Premium person's own MDT setup, shared by the CAD and the MDT setup on the account page, so the preview there is exactly
 // what the MDT plays and shows: the alert sounds (MdtSounds) and the tablet's accent, wallpaper and colour (MdtLook).
 // Sounds:
-// All drawn with Web Audio: nothing to download. At the default volume (90) they play exactly as loud as before. 'station' and 'erlc' are the sounds the MDT always had.
+// All drawn with Web Audio: nothing to download. 'station' and 'erlc' are the standard ones.
 // 'custom' is their own uploaded file (MdtSounds.useFiles, or window.OVERSITE.setup.files in the CAD): played at their volume, cut off
 // after a few seconds, never on top of itself, and the built-in sound plays instead when the file can't be loaded.
 (() => {
@@ -11,8 +11,13 @@
   const tone = (c, out, t, f1, f2, d, g, type = 'square') => { const o = c.createOscillator(), e = c.createGain(); o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.linearRampToValueAtTime(f2, t + d);
     e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(g, t + Math.min(0.015, d / 4)); e.gain.setValueAtTime(g, t + Math.max(0.02, d - 0.03)); e.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.connect(e).connect(out); o.start(t); o.stop(t + d + 0.02); };
+  // one soft bell note: a gentle start, then it fades by itself
+  const bell = (c, out, t, f, d, g) => { const o = c.createOscillator(), e = c.createGain(); o.type = 'sine'; o.frequency.value = f;
+    e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(g, t + 0.03); e.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(e).connect(out); o.start(t); o.stop(t + d + 0.02); };
   const CALL = {
-    station: (c, o, t, pri) => { for (let b = 0; b < (pri === 1 ? 3 : 2); b++) { const s = t + b * 0.75; tone(c, o, s, 740, 740, 0.16, 0.35); tone(c, o, s + 0.2, 880, 880, 0.16, 0.35); tone(c, o, s + 0.4, 1046, 1180, 0.26, 0.4); } },
+    // the standard sound: two quiet low notes, played twice for an urgent call. 'loud' is what 'station' used to be
+    station: (c, o, t, pri) => { for (let r = 0; r < (pri === 1 ? 2 : 1); r++) { bell(c, o, t + r * 0.7, 523, 0.45, 0.13); bell(c, o, t + r * 0.7 + 0.16, 659, 0.6, 0.11); } },
+    loud: (c, o, t, pri) => { for (let b = 0; b < (pri === 1 ? 3 : 2); b++) { const s = t + b * 0.75; tone(c, o, s, 740, 740, 0.16, 0.35); tone(c, o, s + 0.2, 880, 880, 0.16, 0.35); tone(c, o, s + 0.4, 1046, 1180, 0.26, 0.4); } },
     pager: (c, o, t, pri) => { for (let i = 0; i < (pri === 1 ? 8 : 4); i++) tone(c, o, t + i * 0.14, i % 2 ? 1050 : 1400, i % 2 ? 1050 : 1400, 0.11, 0.22); },
     chime: (c, o, t, pri) => { for (let r = 0; r < (pri === 1 ? 2 : 1); r++) [1318, 1046, 784].forEach((f, i) => tone(c, o, t + r * 1.1 + i * 0.22, f, f, 0.6, 0.5, 'sine')); },
     soft: (c, o, t, pri) => { for (let r = 0; r < (pri === 1 ? 2 : 1); r++) { tone(c, o, t + r * 0.5, 620, 880, 0.18, 0.45, 'sine'); tone(c, o, t + r * 0.5 + 0.2, 880, 880, 0.22, 0.4, 'sine'); } },
@@ -43,7 +48,7 @@
     const go = () => { const m = c.createGain(); m.gain.value = Math.max(0, Math.min(100, vol ?? 100)) / 100; m.connect(c.destination); (set[kind] || Object.values(set)[0])(c, m, c.currentTime + 0.02, ...a); };
     if (c.state === 'running') go(); else c.resume().then(go, () => {}); return true; };
   window.MdtSounds = {
-    CALL: { station: 'Station alert', pager: 'Pager', chime: 'Chime', soft: 'Soft' }, PANIC: { erlc: 'ER:LC beeps', siren: 'Siren', klaxon: 'Klaxon' },
+    CALL: { station: 'Standard', loud: 'Loud station alert', pager: 'Pager', chime: 'Chime', soft: 'Soft' }, PANIC: { erlc: 'ER:LC beeps', siren: 'Siren', klaxon: 'Klaxon' },
     CUSTOM: 'Your own sound',
     useFiles: f => { files = f || {}; },
     unlock: ac, call: (kind, pri, vol) => play(CALL, kind, vol, pri), panic: (kind, vol) => play(PANIC, kind, vol) };

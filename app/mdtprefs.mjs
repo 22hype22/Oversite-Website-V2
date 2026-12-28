@@ -9,7 +9,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS user_sounds (user_id INTEGER NOT NULL REFERE
 const q = sql => db.prepare(sql);
 
 export const OPTIONS = {
-  call: ['station', 'pager', 'chime', 'soft', 'custom'], panic: ['erlc', 'siren', 'klaxon', 'custom'],   // custom: their own uploaded file
+  call: ['station', 'loud', 'pager', 'chime', 'soft', 'custom'], panic: ['erlc', 'siren', 'klaxon', 'custom'],   // custom: their own uploaded file
   accent: ['dept', 'blue', 'teal', 'violet', 'amber', 'gold', 'rose'], wall: ['none', 'grid', 'topo', 'carbon', 'glow'], frame: ['graphite', 'silver', 'gold', 'white'],
   map: ['', '2d-night', '2d-day', '2d-dark'] };   // a saved choice of anything else (3D, 2D Labels, the old 2d-light) falls back to the default, the night map
 export const DEFAULTS = { call: 'station', panic: 'erlc', vol: 90, accent: 'dept', wall: 'none', frame: 'graphite', map: '' };
