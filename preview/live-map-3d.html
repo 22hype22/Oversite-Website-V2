@@ -176,13 +176,14 @@
     border:1px solid var(--hair);border-radius:14px}
   /* ───────── left rail: the unit panel ─────────
      Flush to the left edge under the top bar. Three near blacks: the panel, the tray the cards sit in, and the cards, with no borders. Outfit, thin and quiet. Amber is kept for what needs a look. Cards: unitCard() below. */
-  .rail{--rk:#1B1B1C;--ring:#131414;--rt:#D9DBDB;--rd:#7C7E7F;--rf:#58595A;--ro:#E08A3C;
+  .rail{--rk:#1C1C1C;--ring:#151515;--rw:300;--rt:#D9DBDB;--rd:#7C7E7F;--rf:#58595A;--ro:#E08A3C;
     font-family:"Outfit",var(--f);font-weight:300;font-variant-numeric:normal;color:var(--rt);-webkit-font-smoothing:antialiased;
     top:0;left:0;bottom:0;width:calc(var(--rail) + var(--gap));border-top:calc(var(--barh) + 2px) solid transparent;padding:4px 9px 14px;
-    background:#0A0B0B}
+    background:#0C0C0C}
   .tray{flex:1 0 auto;display:flex;flex-direction:column;gap:5px;padding:5px;border-radius:24px;background:var(--ring)}
-  @media (min-width:981px){body[data-view="dispatch"]:not(.mdt-open) .view .vig{background:linear-gradient(90deg,rgba(10,11,11,.94) var(--rail),rgba(10,11,11,.6) calc(var(--rail) + 70px),rgba(10,11,11,.2) calc(var(--rail) + 170px),transparent calc(var(--rail) + 280px)),linear-gradient(180deg,rgba(11,11,12,.12),transparent 16%,transparent 80%,rgba(11,11,12,.22))}}
-  body.mode-3d .rail{box-shadow:0 0 70px 20px rgba(8,9,9,.7)}
+  @media (min-width:981px){body[data-view="dispatch"]:not(.mdt-open) .view .vig{background:linear-gradient(90deg,#0C0C0C calc(var(--rail) + var(--gap) + 6px),rgba(12,12,12,.93) calc(var(--rail) + 60px),rgba(12,12,12,.74) calc(var(--rail) + 115px),rgba(12,12,12,.46) calc(var(--rail) + 180px),rgba(12,12,12,.2) calc(var(--rail) + 255px),rgba(12,12,12,.06) calc(var(--rail) + 325px),transparent calc(var(--rail) + 390px)),linear-gradient(180deg,rgba(11,11,12,.12),transparent 16%,transparent 80%,rgba(11,11,12,.22))}}
+  /* card text is drawn thinner on ordinary screens, where Windows thickens light type over a picture */
+  .veh{--rw:280} @media (max-resolution:1.4dppx){.veh{--rw:250}}
   .rail button{font-family:inherit}
   .rail .card,.rail .chips button{background:var(--rk);border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
   .rail .card{border-radius:18px}
@@ -220,29 +221,29 @@
 
   .fleet{display:grid;grid-template-columns:1fr 1fr;gap:6px 5px}
   .fleet .empty{grid-column:1/-1}
-  .rail .veh{position:relative;isolation:isolate;container-type:inline-size;overflow:hidden;display:flex;flex-direction:column;min-width:0;height:264px;padding:15px 13px 12px;text-align:left;color:var(--rt);
+  .rail .veh{position:relative;isolation:isolate;container-type:inline-size;overflow:hidden;display:flex;flex-direction:column;min-width:0;height:264px;padding:15px 13px 12px;text-align:left;font-weight:var(--rw);color:var(--rt);
     transition:transform .2s cubic-bezier(.32,.72,0,1)}
   .rail .veh[hidden]{display:none}
   .rail .veh:active{transform:scale(.985)}
   .rail .veh:hover::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.025);pointer-events:none}
   /* the light behind the picked card: warm from the top left, cooler to the right, gone by the map. Amber for a unit on a call */
   .veh::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .35s;
-    background:linear-gradient(180deg,transparent 40%,rgba(12,13,13,.82) 74%),radial-gradient(75% 46% at 4% 0,rgba(170,170,150,.72),transparent),radial-gradient(90% 48% at 100% 58%,rgba(84,78,68,.5),transparent),linear-gradient(112deg,#686E66 0,#4B5653 34%,#334043 66%,#293335)}
-  .veh.oncall::before{opacity:.3;background:linear-gradient(180deg,transparent 40%,rgba(14,12,10,.82) 74%),radial-gradient(75% 46% at 4% 0,rgba(222,152,84,.72),transparent),radial-gradient(90% 48% at 100% 58%,rgba(104,64,34,.5),transparent),linear-gradient(112deg,#94602F 0,#704623 34%,#4A311F 66%,#33251B)}
+    background:url(units/glow.webp) 0 0/100% 100%}
+  .veh.oncall::before{opacity:.3;background-image:url(units/glow-call.webp)}
   .veh[aria-pressed="true"]::before{opacity:1}
   .veh .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
   .veh .hd>span{min-width:0} .veh .hd b,.veh .since{display:block;white-space:nowrap}
-  .veh .hd b{font-size:14px;font-weight:300;line-height:1.2;overflow:hidden;text-overflow:ellipsis;color:#E2E3E3} .veh .since{margin-top:3px;font-size:10.5px;line-height:1.2;color:var(--rd)}
-  .veh[aria-pressed="true"] .since,.veh.oncall .since{color:rgba(255,255,255,.44)}
+  .veh .hd b{font-size:14px;font-weight:var(--rw);line-height:1.2;overflow:hidden;text-overflow:ellipsis;color:#F0F1F1} .veh .since{margin-top:3px;font-size:10.5px;line-height:1.2;color:var(--rd)}
+  .veh[aria-pressed="true"] .since,.veh.oncall .since{color:rgba(255,255,255,.4)}
   .veh .hd svg{flex:none;width:12px;height:12px;margin:9px 1px 0 -8px;transition:transform .2s cubic-bezier(.32,.72,0,1)} .veh:hover .hd svg{transform:translate(1px,-1px)}
   .veh .pic{position:relative;flex:none;display:grid;place-items:center;height:44px;margin-top:15px}
   .veh .art{display:block;width:66%;height:100%;background:center/contain no-repeat;opacity:.62} .veh[aria-pressed="true"] .art,.veh.oncall .art{opacity:.7}
-  .veh .id{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);display:flex;align-items:center;height:19px;padding-right:9px;border-radius:10px;font-size:10.5px;white-space:nowrap;color:#D3D5D5;background:rgba(98,100,101,.62)}
-  .veh .id .pc{display:grid;place-items:center;width:21px;height:21px;margin:0 6px 0 -2px;border-radius:50%;font-size:10px;background:#5C5E5F;box-shadow:0 0 0 1.5px rgba(34,35,36,.75)} .veh .id .pc:empty{width:0;margin:0 0 0 9px;box-shadow:none}
+  .veh .id{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);display:flex;align-items:center;height:20px;padding-right:9px;border-radius:10px;font-size:10.5px;white-space:nowrap;color:#ECEDED;background:rgba(112,115,115,.6)}
+  .veh .id .pc{display:grid;place-items:center;width:20px;height:20px;margin:0 7px 0 -1px;border-radius:50%;font-size:10px;background:rgba(112,115,115,.35);box-shadow:0 0 0 1.5px rgba(38,40,40,.62)} .veh .id .pc:empty{width:0;margin:0 0 0 9px;box-shadow:none}
   .veh .pic:has([data-art^="foot"]) .art{width:54px;margin-right:58px;opacity:.62} .veh .art[data-art^="foot"]+.id{left:calc(50% + 24px)}
-  .veh .meta{display:flex;align-items:center;gap:8px;margin-top:15px;font-size:10.5px;color:#CBCDCD}
+  .veh .meta{display:flex;align-items:center;gap:8px;margin-top:15px;font-size:10.5px;color:#DADCDC}
   .veh .meta span{display:flex;align-items:center;gap:4px} .veh .meta svg{flex:none;width:11px;height:11px}
-  .veh .meta .on{margin-right:auto;min-width:0;height:22px;padding:0 8px;border-radius:11px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.13)}
+  .veh .meta .on{margin-right:auto;min-width:0;height:22px;padding:0 8px;border-radius:11px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
   .veh .meta .on i{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .veh:not([aria-pressed="true"]):not(.oncall) .meta .on{color:#4F9E60;box-shadow:inset 0 0 0 1px rgba(79,158,96,.2)}
   .veh:not([aria-pressed="true"]) .gps svg{color:#A87243} .veh:not([aria-pressed="true"]) .lte svg{color:#4C8A5A}
@@ -256,10 +257,10 @@
   .rail .mini .pin{position:absolute;left:50%;top:50%;width:12px;height:20px;margin:-18px 0 0 -6px;transform:none;animation:none;background:none;box-shadow:none;border-radius:0} .rail .mini .pin svg{display:block;width:12px;height:20px}
   .veh .tl{display:flex;justify-content:space-between;margin-top:auto;font-size:10.5px;line-height:1.2;color:#A9ABAB}
   .veh .bar2{position:relative;display:block;height:16px;margin-top:3px}
-  .veh .bar2::before{content:"";position:absolute;left:20px;right:12px;top:3px;bottom:3px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.34) 0 1.5px,transparent 1.5px 3.5px);
-    -webkit-mask-image:linear-gradient(90deg,transparent,#000 55%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 55%,#000 82%,transparent)}
+  .veh .bar2::before{content:"";position:absolute;left:14px;right:14px;top:3px;bottom:3px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.42) 0 1px,transparent 1px 3px);--m:linear-gradient(90deg,transparent,rgba(0,0,0,.3) 24%,rgba(0,0,0,.3) 78%,transparent),radial-gradient(46% 200% at calc(6% + 88% * var(--p,0) / 100) 50%,rgba(0,0,0,.72),transparent);
+    -webkit-mask-image:var(--m);mask-image:var(--m)}
   .veh .bar2::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 4px 50%,#E2E3E3 0 1.6px,rgba(255,255,255,.12) 2.2px 3.6px,transparent 4.2px),radial-gradient(circle at calc(100% - 4px) 50%,#E2E3E3 0 1.6px,rgba(255,255,255,.12) 2.2px 3.6px,transparent 4.2px)}
-  .veh .bar2 i{position:absolute;z-index:1;top:0;left:calc(12px + (100% - 40px) * var(--p,0) / 100);width:16px;height:16px;display:grid;place-items:center;border-radius:5px;background:#4A4B4C;color:#EDEEEE}
+  .veh .bar2 i{position:absolute;z-index:1;top:0;left:calc(12px + (100% - 40px) * var(--p,0) / 100);width:16px;height:16px;display:grid;place-items:center;border-radius:5px;background:#2B2B2B;color:#E4E5E5}
   .veh .bar2 i svg{width:11px;height:11px}
   @media (max-width:980px){.rail{border-top:1px solid var(--hair2);box-shadow:none} .rail{padding:8px 4px 14px} .tray{background:none}}
   @container (max-width:140px){.veh .meta{gap:5px;font-size:10px} .veh .meta svg{width:10px;height:10px} .veh .meta span{gap:3px} .veh .meta .on{padding:0 6px} .veh .since{font-size:10px;letter-spacing:-.01em}}
@@ -2278,11 +2279,11 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
       put(el.querySelector('.on i'), st || (c ? ['Assigned', 'En route', 'On scene'][c.stage || 0] || 'On call' : 'Online'));
       put(el.querySelector('.pc'), u.postal ? 'P' : ''); put(el.querySelector('.no'), String(u.postal || u.uid || '')); el.querySelector('.id').title = u.postal ? 'Postal ' + u.postal : '';
       el.querySelector('.gps').classList.toggle('late', !!u.gone); const span = Math.max(8, Math.ceil((Date.now() - u.startedAt) / 36e5 / 4) * 4) * 36e5; put(el.querySelector('.since'), stamp(u.startedAt)); put(el.querySelector('.from'), hourOf(u.startedAt)); put(el.querySelector('.to'), hourOf(u.startedAt + span));
-      el.querySelector('.bar2 i').style.setProperty('--p', Math.min(100, (Date.now() - u.startedAt) / span * 100).toFixed(1)); } };
+      el.querySelector('.bar2').style.setProperty('--p', Math.min(100, (Date.now() - u.startedAt) / span * 100).toFixed(1)); } };
   addEventListener('calls', () => window.dressCards(units)); addEventListener('unitsupdate', () => window.dressCards(units));
   // the map's streets as a plain dark picture, one for Liberty County and one for ERA's Redgum
   const ERA = window.OVERSITE?.game === 'era';
-  const railMap = () => ERA ? 'units/streets-era.webp?v=2' : 'units/streets.webp?v=2';
+  const railMap = () => ERA ? 'units/streets-era.webp?v=3' : 'units/streets.webp?v=3';
   // straighten a line: drop the points that sit within e of it
   const tidy = (P, e) => { if (P.length < 3) return P; const [ax, ay] = P[0], [bx, by] = P[P.length - 1], L = Math.hypot(bx - ax, by - ay); let k = 0, far = 0;
     for (let i = 1; i < P.length - 1; i++) { const d = L ? Math.abs((bx - ax) * (P[i][1] - ay) - (by - ay) * (P[i][0] - ax)) / L : Math.hypot(P[i][0] - ax, P[i][1] - ay); if (d > far) { far = d; k = i; } }
@@ -2332,15 +2333,14 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   }));
 
   const MAP = document.getElementById('mapsrc-mini')?.getAttribute('href') || document.getElementById('mapsrc')?.getAttribute('href') || document.querySelector('.view img')?.getAttribute('src');
-  let minis = [], timers = [], spds = [], bars = [];
+  let minis = [], timers = [], spds = [];
   // a map box can change size after it was measured (the MDT home grows when a call is assigned); the picture must follow, or the
   // map slides out from under the dots, so every box is watched and re-measured when it resizes
   const ro = window.ResizeObserver ? new ResizeObserver(es => { for (const e of es) { const m = minis.find(x => x.el === e.target); if (!m) continue; const r = e.target.getBoundingClientRect(); m.w = r.width; m.h = r.height; } if (minis[0]) { w = minis[0].w || 0; h = minis[0].h || 0; } }) : null;
   const bind = () => { const find = el => units.find(x => x.id === el.dataset.unit);
     minis = [...document.querySelectorAll('.mini.live')].map(el => ({ el, u: find(el), rail: !!el.closest('.rail') })).filter(m => m.u); watchCards(); if (ro) { ro.disconnect(); for (const m of minis) ro.observe(m.el); }
     timers = [...document.querySelectorAll('.timer[data-unit]')].map(el => ({ el, u: find(el) })).filter(m => m.u);
-    spds = [...document.querySelectorAll('.spd[data-unit]')].map(el => ({ el, u: find(el) })).filter(m => m.u);
-    bars = [...document.querySelectorAll('.veh[data-unit]')].map(el => ({ el: el.querySelector('.bar2'), u: find(el) })).filter(m => m.u); };
+    spds = [...document.querySelectorAll('.spd[data-unit]')].map(el => ({ el, u: find(el) })).filter(m => m.u); };
   bind(); addEventListener('rebind', () => { bind(); if (curMap) setMini(curMap); measure(); });
   setTimeout(() => addEventListener('units', () => { units = window.UNITS || []; countUnits(); bind(); if (MAP) setMini(MAP); measure(); const f = document.querySelector('.chips [aria-pressed="true"]')?.dataset.filter || 'all';
     for (const card of document.querySelectorAll('.veh[data-unit]')) card.hidden = f !== 'all' && !card.classList.contains('dept-' + f); }), 0);
@@ -2391,8 +2391,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
       for (const { el, u } of spds) el.textContent = MEAS.speed(u.live ? u.mph : (u.task ? (u.task.i >= u.task.path.length - 1 ? 0 : Math.round(u.task.mps * 2.237)) : Math.round(u.speed * seg[u.route][seg[u.route].length-1] * 2.237 * (0.92 + 0.16 * Math.abs(Math.sin(ts / 4000 + u.t * 9))))));
       for (const { el, u } of timers) { const s = Math.floor((now - u.startedAt) / 1000);
         el.textContent = `${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
-      dressCards(units);
-      for (const { el, u } of bars) if (el) el.style.setProperty('--p', Math.min(100, (now - u.startedAt) / 36e5 / 8 * 100).toFixed(1) + '%'); }
+      dressCards(units); }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
