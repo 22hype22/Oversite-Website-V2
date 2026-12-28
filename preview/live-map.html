@@ -1474,18 +1474,23 @@
   body .admin{transform:scale(.9);transform-origin:top right;visibility:hidden;transition:opacity .16s ease,transform .34s cubic-bezier(.34,1.56,.64,1),visibility 0s .34s} body.admin-open .admin{transform:none;visibility:visible;transition:opacity .16s ease,transform .34s cubic-bezier(.34,1.56,.64,1),visibility 0s}
   .spring-in>*{animation:srchRow .32s cubic-bezier(.34,1.4,.64,1) both} .spring-in>:nth-child(2){animation-delay:26ms} .spring-in>:nth-child(3){animation-delay:52ms} .spring-in>:nth-child(4){animation-delay:78ms} .spring-in>:nth-child(5){animation-delay:104ms} .spring-in>:nth-child(6){animation-delay:130ms} .spring-in>:nth-child(n+7){animation-delay:156ms}
   @media (prefers-reduced-motion:reduce){body :is(.va-pop,.av-pop,.pickr .lst,.tmenu,.tmenu.open,.admin),body.admin-open .admin,.under .layers .fly,.under .layers:hover .fly{transition:none;transform:none} .press{transform:none!important} .spring-in>*{animation:none}}
-  /* frosted glass: the map behind each panel is blurred, a little richer and darker, under a thin see-through fill, so text stays easy to read on any map.
+  /* frosted glass, one recipe for every panel on this page: the map behind is blurred and a little richer, under a thin white sheen with a light edge.
+     The only extra is the darkening of what is behind, set per map, so white text reads the same over a beach as over the sea.
      Not in 3D or on a slow graphics card, where blurring a moving picture costs too much: those keep the solid panels */
   @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){@media (min-width:981px) and (prefers-reduced-transparency:no-preference){
-    body.mode-2d:not(.lowgpu){--frost:blur(18px) saturate(1.7) brightness(.62);--frostin:inset 0 0 0 1px rgba(255,255,255,.055),inset 0 1px 0 rgba(255,255,255,.07)}
-    body.mode-2d:not(.lowgpu) :is(.warn,.foot .card,.under .chip,.under .layers .flyout,.mapctl button,.tip,.bar .search,.bar .icons button,.bar .icons a.mdt-btn){backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost);box-shadow:var(--frostin)}
-    body.mode-2d:not(.lowgpu) :is(.warn,.foot .card){background:rgba(38,43,43,.42)}
-    body.mode-2d.theme-night:not(.lowgpu){--frost:blur(16px) saturate(1.5) brightness(.95)} body.mode-2d.theme-night:not(.lowgpu) :is(.warn,.foot .card){background:rgba(46,52,52,.46)}
-    body.mode-2d:not(.lowgpu) :is(.under .chip,.mapctl button,.tip,.bar .search,.bar .icons button,.bar .icons a.mdt-btn){background:rgba(58,64,63,.38)}
-    body.mode-2d:not(.lowgpu) :is(.under .chip,.mapctl button,.bar .icons button,.bar .icons a.mdt-btn):hover{background:rgba(84,91,90,.5)}
-    body.mode-2d:not(.lowgpu) .under .layers .flyout{background:rgba(38,43,43,.55)}
-    body.mode-2d:not(.lowgpu) :is(.warn .empty,.wsec .h span,.foot .thr,.foot .ph2 h3 button:not([aria-current]),.foot .big b em,.foot .big b span){color:#A3A9A8}
-    body.mode-2d:not(.lowgpu) .alert{background:rgba(150,44,44,.36)} body.mode-2d:not(.lowgpu) .alert:hover{background:rgba(162,50,50,.44)}
+    body.mode-2d:not(.lowgpu){--dark:.4;--frost:blur(14px) saturate(160%) brightness(var(--dark));--fill:rgba(255,255,255,.12);--edge:rgba(255,255,255,.2)} body.mode-2d.theme-night:not(.lowgpu){--dark:.6}
+    body.mode-2d:not(.lowgpu) :is(.tray,.warn,.foot .card,.under .chip,.under .layers .flyout,.pickr .lst,.mapctl button,.tip,.bar .search,.bar .icons button,.bar .icons a.mdt-btn,.bar .menu-pill,.admin,.va-pop,.av-pop){background:var(--fill);backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost);border:0;box-shadow:inset 0 0 0 1px var(--edge),0 12px 32px rgba(0,0,0,.18)}
+    body.mode-2d:not(.lowgpu) :is(.under .chip,.mapctl button,.bar .icons button,.bar .icons a.mdt-btn):hover{background:rgba(255,255,255,.22)}
+    body.mode-2d:not(.lowgpu) :is(.admin,.va-pop,.av-pop,.pickr .lst,.under .layers .flyout){--frost:blur(14px) saturate(160%) brightness(.4)}
+    body.mode-2d:not(.lowgpu) :is(.va-pop p,.va-pop label,.av-pop p,.av-pop label,.admin .ad-note,.admin label span,.pickr .lst button small){color:#C2C6C5}
+    /* cards inside a glass panel are a lighter sheet of the same glass, not a second blur */
+    body.mode-2d:not(.lowgpu) .rail{--rk:rgba(255,255,255,.07);--rd:#B4B8B8;--rf:#A0A5A5} body.mode-2d:not(.lowgpu) .rail .chips button:hover{background:rgba(255,255,255,.12)} body.mode-2d:not(.lowgpu) .rail .chips button[aria-pressed="true"]{background:rgba(255,255,255,.2);color:#fff}
+    body.mode-2d:not(.lowgpu) :is(.warn .empty,.wsec .h span,.foot .thr,.foot .ph2 h3 button:not([aria-current]),.foot .big b em,.foot .big b span,.aff .r small,.alert .t small){color:#B9BEBD}
+    body.mode-2d:not(.lowgpu) :is(.pick .lbl,.pick small,.pick .u small,.asg2 .lbl,.un small,.calls .row .c-u.no,.foot .rows small,.veh[aria-pressed="true"] .since,.veh.oncall .since){color:#C2C6C5!important}
+    body.mode-2d:not(.lowgpu) .rail .veh:not([aria-pressed="true"]) .meta .on{color:#7FE0A2;border-color:rgba(127,224,162,.45)} body.mode-2d:not(.lowgpu) .rail .veh .art{opacity:.88}
+    body.mode-2d:not(.lowgpu) .rail .veh::before{-webkit-mask-image:linear-gradient(180deg,#000 15%,transparent 70%);mask-image:linear-gradient(180deg,#000 15%,transparent 70%)}
+    body.mode-2d:not(.lowgpu) .bar .search input::placeholder{color:#C3C7C6}
+    body.mode-2d:not(.lowgpu) .alert{background:rgba(190,48,48,.34)} body.mode-2d:not(.lowgpu) .alert:hover{background:rgba(200,54,54,.42)}
   }}
   body.mode-3d .foot .card,body.mode-3d .warn,body.mode-3d .under .chip,body.mode-3d .mapctl button{background:rgba(25,28,29,.93)}
   @media (prefers-reduced-motion:reduce){.focus::before{animation:none;opacity:1}}
