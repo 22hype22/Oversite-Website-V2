@@ -8,16 +8,19 @@ import { siteSettings } from './db.mjs';
 import * as courses from './courses.mjs';
 import { randomBytes } from 'node:crypto';
 
-const DAPI = process.env.DISCORD_API || 'https://discord.com/api', BOT = process.env.DISCORD_BOT_TOKEN || '', VERSION = 3;
+const DAPI = process.env.DISCORD_API || 'https://discord.com/api', BOT = process.env.DISCORD_BOT_TOKEN || '', VERSION = 4;
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const COLOR = 0x3987E5, EPHEMERAL = 64;
+// /cad and /bots are the application's own commands: they are in every Discord with Oversite in it, linked to a CAD or not, and
+// for anyone who adds Oversite to their account. The rest answer about one server, so they go in the Discords linked to one
+const WIDE = [
+  { name: 'cad', description: 'Open your Oversite CAD', integration_types: [0, 1], contexts: [0, 1, 2], options: [{ type: 5, name: 'post', description: 'Post an Open CAD button in this channel for everyone (needs Manage Server)', required: false }] },
+  { name: 'bots', description: 'Open your Oversite bot dashboard', integration_types: [0, 1], contexts: [0, 1, 2] }];
 export const COMMANDS = [
   { name: 'status', description: 'How the server is doing: players, units on duty and open calls' },
   { name: 'calls', description: 'The open 911 calls and who is on them' },
   { name: 'units', description: 'Units on duty in each department, with their status' },
   { name: 'lookup', description: 'Look up a plate in the police records (staff and police only)', options: [{ type: 3, name: 'plate', description: 'The license plate', required: true, max_length: 12 }] },
-  { name: 'cad', description: 'Open this server’s CAD', options: [{ type: 5, name: 'post', description: 'Post an Open CAD button in this channel for everyone (needs Manage Server)', required: false }] },
-  { name: 'bots', description: 'Open your Oversite bot dashboard' },
   { name: 'course', description: 'Take one of your server’s courses', options: [{ type: 3, name: 'name', description: 'The course', required: true, autocomplete: true },
     { type: 5, name: 'public', description: 'Post it in this channel so anyone can take it (public courses only)', required: false }] }];
 
@@ -47,7 +50,9 @@ export const signed = async (raw, sig, ts) => { const k = await publicKey(); if 
 
 // putting the commands in one linked Discord: one at a time, so commands the application has there for anything else stay
 export const register = async gid => { const a = await app(); if (!a) return { error: 'Oversite’s Discord bot isn’t set up.' };
-  try { for (const cmd of COMMANDS) await api(`/applications/${a.id}/guilds/${gid}/commands`, { method: 'POST', body: JSON.stringify(cmd) }); return { ok: true, version: VERSION }; }
+  try { const has = await api(`/applications/${a.id}/guilds/${gid}/commands`).catch(() => []);   // older ones that are everywhere now would show twice
+    for (const o of Array.isArray(has) ? has : []) if (WIDE.some(w => w.name === o.name)) await api(`/applications/${a.id}/guilds/${gid}/commands/${o.id}`, { method: 'DELETE' });
+    for (const cmd of COMMANDS) await api(`/applications/${a.id}/guilds/${gid}/commands`, { method: 'POST', body: JSON.stringify(cmd) }); return { ok: true, version: VERSION }; }
   catch (e) { return { error: e.status === 403 ? 'The bot can’t add commands to that Discord. Add the bot again from Settings → Discord so it can.' : e.message }; } };
 export const current = d => d?.cmds === VERSION;
 
@@ -57,11 +62,20 @@ export const connect = async url => { const a = await app(true); if (!a) return 
   try { await api('/applications/@me', { method: 'PATCH', body: JSON.stringify({ interactions_endpoint_url: url }) }); }
   catch (e) { return { error: e.status === 400 ? 'Discord couldn’t reach Oversite’s commands link to check it. Make sure the site is up on its public address, then try again.' : e.message }; }
   siteSettings.set('discord_cmds', '1'); await app(true).catch(() => null); return { ok: true }; };
+// at start: the first time, connect by itself when nothing else answers this application's commands (a site admin who disconnected
+// it stays disconnected), then make sure /cad and /bots are there. What happened is kept for /health
+export let state = 'starting';
+export const ready = async url => { try { const a = await app(true); if (!a) return state = 'no bot';
+    const own = await api(`/applications/${a.id}/commands`), ours = new Set([...WIDE, ...COMMANDS].map(c => c.name)), other = own.filter(c => c.type !== 4 && !ours.has(c.name));   // type 4 is Discord's own Launch command
+    if (!connected()) { if (siteSettings.get('discord_cmds') === 'off') return state = 'switched off'; if (other.length || (a.endpoint && a.endpoint !== url)) return state = 'something else answers them'; const r = await connect(url); if (r.error) return state = 'not connected: ' + r.error; }
+    else if (a.endpoint !== url) return state = 'points somewhere else';
+    for (const cmd of WIDE) await api(`/applications/${a.id}/commands`, { method: 'POST', body: JSON.stringify(cmd) }); return state = 'on'; }
+  catch (e) { return state = 'failed: ' + e.message; } };
 export const disconnect = async url => { const a = await app(true).catch(() => null), prev = siteSettings.get('discord_prev_endpoint') || '';
   let note = '';   // what was there before goes back; if Discord can't reach it any more, the link is cleared so commands go back over the gateway
   if (a && a.endpoint === url) { const set = v => api('/applications/@me', { method: 'PATCH', body: JSON.stringify({ interactions_endpoint_url: v }) });
     try { await set(prev || null); } catch (e) { if (!prev) return { error: e.message }; try { await set(null); note = `Discord couldn’t reach the old link (${prev}), so the application now has none.`; } catch (x) { return { error: x.message }; } } }
-  siteSettings.set('discord_cmds', ''); await app(true).catch(() => null); return { ok: true, note }; };
+  siteSettings.set('discord_cmds', 'off'); await app(true).catch(() => null); return { ok: true, note }; };
 
 // the server's hands, set up by server.mjs:
 // { community(gid), snapshot(c) -> { live, players, max, calls }, units(c), lookup(c, plate), canLookup(c, discordId) -> true | message, link(c), on(c) }
@@ -155,6 +169,7 @@ export const handle = async x => { if (x.type === 1) return { type: 1 };
     if (x.type === 2 || x.type === 4 || String(x.data?.custom_id || '').startsWith('crs:')) return courseInteraction(x, c);
     return { type: 4, data: say('Oversite doesn’t do that yet.') }; }
   const c = x.guild_id ? H.community(String(x.guild_id)) : null;
+  if (!c && x.data?.name === 'cad' && !x.data.options?.find(o => o.name === 'post')?.value) { if (embedded()) { TAB.delete(uid); return LAUNCH; } return { type: 4, data: { ...say('Open the CAD in your browser.'), components: [{ type: 1, components: [linkBtn('Open CAD', 'https://www.oversitescad.com')] }] } }; }   // the window lets them pick one of their servers
   if (!c) return { type: 4, data: say('This Discord isn’t linked to an Oversite server. Its owner links it in the server’s Settings, under Discord.') };
   if (c.suspended) return { type: 4, data: say('This Oversite server is suspended.') };
   if (!H.on(c)) return { type: 4, data: say('This server has switched off Discord commands in its Oversite settings.') };
