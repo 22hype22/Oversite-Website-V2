@@ -338,7 +338,7 @@ const communityApi = async (req, res, slug, rest) => {
     if (rest === 'radio/talk' && M === 'POST') { const r = radio.talk(c, user, ch, !!j.on); return json(res, r, r.error ? 400 : 200); }
     return json(res, { error: 'Not found.' }, 404); }
   // Settings → Insights: activity, departments, records, the economy and moderation over 7 or 30 days
-  if (rest === 'availability' && M === 'GET') return json(res, insights.availability(c.id));
+  if (rest === 'callactivity' && M === 'GET') return json(res, insights.callActivity(c.id));
   if (rest === 'insights' && M === 'GET') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can see insights.' }, 403); return json(res, insights.view(c, +new URL(req.url, 'http://x').searchParams.get('days'))); }
   // Settings → Automations: the rules, what can be used in them, what ran lately; a test run with made-up details
   if (rest === 'automations' && M === 'GET') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can see automations.' }, 403); return json(res, { rules: automations.rules(c), recent: automations.recent(c.id) }); }

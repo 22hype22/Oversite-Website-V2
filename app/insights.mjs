@@ -8,19 +8,13 @@ const DAY = 864e5, HOUR = 3600e3;
 const has = t => !!q("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
 const DEPT_OF_KIND = { pd: 'pd', fd: 'fd', dot: 'dot' };
 
-// the CAD's Unit Availability chart: every 2 minutes over the last 12 hours, how many people were on duty and how many of them
-// weren't on a call. Someone is on a call from when they answer it (in game, or put on it by dispatch) until it ends. Kept a minute.
-const AV = new Map(), STEP = 12e4, POINTS = 361;
-export const availability = cid => { const t = now(), hit = AV.get(cid); if (hit && t - hit.t < 60000) return hit.v;
-  const end = Math.floor(t / STEP) * STEP, from = end - (POINTS - 1) * STEP, busy = [];
-  const shifts = has('shifts') ? q("SELECT rid, start, end FROM shifts WHERE community_id = ? AND end > ? AND dept IN ('pd', 'fd', 'dot')").all(cid, from) : [];
-  if (has('call_log')) { const ends = new Map();
-    for (const c of q('SELECT key, units, cleared, last_seen FROM call_log WHERE community_id = ? AND last_seen > ?').all(cid, from)) { const e = c.cleared || c.last_seen; ends.set(c.key, e);
-      for (const u of JSON.parse(c.units)) busy.push(['u' + u.name, u.at, e]); }
-    if (has('call_resp')) for (const r of q('SELECT call, rid, at FROM call_resp WHERE community_id = ? AND at > ?').all(cid, from - HOUR)) { const e = ends.get(r.call.replace(':', '@')); if (e) busy.push(['p' + r.rid, r.at, e]); } }
-  const points = []; for (let at = from; at <= end; at += STEP) { const on = new Set(shifts.filter(s => s.start <= at + STEP / 2 && s.end >= at - STEP / 2).map(s => s.rid)).size; if (!on) continue;
-    const B = new Set(busy.filter(b => b[1] <= at && b[2] >= at).map(b => b[0])), n = k => [...B].filter(x => x[0] === k).length; points.push([at, on, Math.max(0, on - Math.max(n('u'), n('p')))]); }
-  const v = { points }; if (AV.size > 2000) AV.clear(); AV.set(cid, { t, v }); return v; };
+// the CAD's Call Activity chart: when each call of the last 13 hours came in (each point looks back an hour). Copies of one call,
+// the same words at the same place within a minute, count once. Kept a minute.
+const CA = new Map();
+export const callActivity = cid => { const t = now(), hit = CA.get(cid); if (hit && t - hit.to < 60000) return hit; const calls = [], last = new Map();
+  if (has('call_log')) for (const c of q('SELECT type, where_txt, received FROM call_log WHERE community_id = ? AND received > ? AND received <= ? ORDER BY received').all(cid, t - 13 * HOUR, t)) { const k = c.type + '|' + (c.where_txt || ''), p = last.get(k);
+    last.set(k, c.received); if (!p || c.received - p > 60000) calls.push(c.received); }
+  const v = { calls, to: t }; if (CA.size > 2000) CA.clear(); CA.set(cid, v); return v; };
 
 export const view = (c, days) => { days = days === 30 ? 30 : 7; const t = now(), from = t - days * DAY, cid = c.id, D = c.settings.depts || {};
   // players online: the average each hour, and the average for each weekday and hour (for the busiest-times grid)

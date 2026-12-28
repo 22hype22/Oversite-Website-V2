@@ -26,7 +26,7 @@
     --blur:blur(40px) saturate(1.25);
     --f:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
     --barh:58px;
-    --rail:clamp(330px,26vw,392px);
+    --rail:clamp(330px,28vw,560px);
     --footh:clamp(160px,20vh,196px);
     --gap:14px;
   }
@@ -175,13 +175,12 @@
   .card{background:var(--glass);box-shadow:0 10px 40px rgba(0,0,0,.28);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
     border:1px solid var(--hair);border-radius:14px}
   /* ───────── left rail: the unit panel ─────────
-     Flush to the left edge under the top bar. Three near blacks: the panel, the tray the cards sit in, and the cards, with no borders. Outfit, thin and quiet. Amber is kept for what needs a look. Cards: unitCard() below. */
+     Flush to the left edge under the top bar. Three near blacks: the cards sit straight on the map, with no panel behind them and no borders. Outfit, thin and quiet. Amber is kept for what needs a look. Cards: unitCard() below. */
   .rail{--rk:#1C1C1C;--ring:#151515;--rw:300;--rt:#D9DBDB;--rd:#7C7E7F;--rf:#58595A;--ro:#E08A3C;
     font-family:"Outfit",var(--f);font-weight:300;font-variant-numeric:normal;color:var(--rt);-webkit-font-smoothing:antialiased;
     top:0;left:0;bottom:0;width:calc(var(--rail) + var(--gap));border-top:calc(var(--barh) + 2px) solid transparent;padding:4px 9px 14px;
-    background:#0C0C0C}
-  .tray{flex:1 0 auto;display:flex;flex-direction:column;gap:5px;padding:5px;border-radius:24px;background:var(--ring)}
-  @media (min-width:981px){body[data-view="dispatch"]:not(.mdt-open) .view .vig{background:linear-gradient(90deg,#0C0C0C calc(var(--rail) + var(--gap) + 6px),rgba(12,12,12,.93) calc(var(--rail) + 60px),rgba(12,12,12,.74) calc(var(--rail) + 115px),rgba(12,12,12,.46) calc(var(--rail) + 180px),rgba(12,12,12,.2) calc(var(--rail) + 255px),rgba(12,12,12,.06) calc(var(--rail) + 325px),transparent calc(var(--rail) + 390px)),linear-gradient(180deg,rgba(11,11,12,.12),transparent 16%,transparent 80%,rgba(11,11,12,.22))}}
+    background:none}
+  .tray{flex:1 0 auto;display:flex;flex-direction:column;gap:5px;padding:5px}
   /* card text is drawn thinner on ordinary screens, where Windows thickens light type over a picture */
   .veh{--rw:280} @media (max-resolution:1.4dppx){.veh{--rw:250}}
   .rail button{font-family:inherit}
@@ -220,7 +219,7 @@
   .plot .hov b{color:#fff;font-weight:400} .plot .hov[hidden]{display:none}
 
   .fleet{display:grid;grid-template-columns:1fr 1fr;gap:6px 5px}
-  .fleet .empty{grid-column:1/-1}
+  .rail .fleet:has(>.empty){display:block;flex:none;min-height:0;padding:0} .rail .fleet .empty{margin:0;max-width:none;padding:18px !important;border-radius:18px;background:var(--rk)}
   .rail .veh{position:relative;isolation:isolate;container-type:inline-size;overflow:hidden;display:flex;flex-direction:column;min-width:0;height:264px;padding:15px 13px 12px;text-align:left;font-weight:var(--rw);color:var(--rt);
     transition:transform .2s cubic-bezier(.32,.72,0,1)}
   .rail .veh[hidden]{display:none}
@@ -262,7 +261,12 @@
   .veh .bar2::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 4px 50%,#E2E3E3 0 1.6px,rgba(255,255,255,.12) 2.2px 3.6px,transparent 4.2px),radial-gradient(circle at calc(100% - 4px) 50%,#E2E3E3 0 1.6px,rgba(255,255,255,.12) 2.2px 3.6px,transparent 4.2px)}
   .veh .bar2 i{position:absolute;z-index:1;top:0;left:calc(12px + (100% - 40px) * var(--p,0) / 100);width:16px;height:16px;display:grid;place-items:center;border-radius:5px;background:#2B2B2B;color:#E4E5E5}
   .veh .bar2 i svg{width:11px;height:11px}
-  @media (max-width:980px){.rail{border-top:1px solid var(--hair2);box-shadow:none} .rail{padding:8px 4px 14px} .tray{background:none}}
+  @media (max-width:980px){.rail{border-top:1px solid var(--hair2);box-shadow:none} .rail{padding:8px 4px 14px}}
+  /* wide screens: a wider rail, and everything in it grows with it */
+  @media (min-width:1600px){.chips button{height:50px;font-size:14px} .rail .stat{height:102px;padding:23px 24px 28px 21px} .rail .stat .l{font-size:14px} .rail .stat .l svg{width:16px;height:16px} .rail .stat .n{font-size:32px}
+    .rail .eff{padding:19px 19px 15px} .rail .eff h3{font-size:16px} .eff .big{font-size:42px} .eff .big small,.plot .ax,.plot .xs{font-size:11.5px} .eff .tgt{font-size:12px}
+    .rail .veh{height:326px;padding:19px 17px 15px} .veh .hd b{font-size:16.5px} .veh .since,.veh .meta,.veh .tl{font-size:12px} .veh .pic{height:62px;margin-top:18px} .veh .meta{margin-top:18px} .veh .meta svg{width:13px;height:13px} .veh .meta .on{height:25px;padding:0 10px;border-radius:13px}
+    .veh .id{height:23px;border-radius:12px;font-size:12px} .veh .id .pc{width:23px;height:23px;font-size:11px} .rail .veh .mini{height:160px}}
   @container (max-width:140px){.veh .meta{gap:5px;font-size:10px} .veh .meta svg{width:10px;height:10px} .veh .meta span{gap:3px} .veh .meta .on{padding:0 6px} .veh .since{font-size:10px;letter-spacing:-.01em}}
   @media (prefers-reduced-motion:reduce){.rail .veh,.veh::before,.veh .hd svg{transition:none}.rail .veh:active{transform:none}}
 
@@ -1511,10 +1515,10 @@
   </div>
 
   <div class="card eff" id="avail">
-    <h3>Unit Availability <span class="go"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M9 7h8v8"/></svg></span></h3>
-    <div class="big"><span id="avNum">—</span><small>%</small></div>
-    <div class="tgt" id="avSub">Target:</div>
-    <div class="plot" id="avPlot" tabindex="0" aria-label="Unit availability over the shift">
+    <h3>Call Activity <span class="go"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M9 7h8v8"/></svg></span></h3>
+    <div class="big"><span id="avNum">0</span><small>past hour</small></div>
+    <div class="tgt" id="avSub">Average:</div>
+    <div class="plot" id="avPlot" tabindex="0" aria-label="Call activity">
       <svg id="avSvg" viewBox="0 0 300 92" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="ax" id="avAx"></div>
       <div class="xs" id="avXs"></div>
@@ -2256,7 +2260,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   document.querySelector('.fleet').addEventListener('click', e => { const el = e.target.closest('.veh'); if (!el) return; for (const x of document.querySelectorAll('.rail .veh')) x.setAttribute('aria-pressed', x === el);
     const u = units.find(x => x.id === el.dataset.unit), in3d = document.body.classList.contains('mode-3d'), m = in3d ? window.map3d : window.map2d; if (u && m?.flyTo) in3d ? m.flyTo(u.x, u.y, 420, 0.9, true) : m.flyTo(u.x, u.y, 1.6); });
   let units = HOSTED ? [] : JSON.parse(document.getElementById('units').textContent);
-  if (HOSTED) { const fl = document.querySelector('.fleet'); if (fl) fl.innerHTML = '<div class="empty" style="padding:18px 6px;color:var(--dim);font-size:12.5px;line-height:1.5">No units on duty. Players on a mapped team appear here as soon as the server link is set up.</div>';
+  if (HOSTED) { const fl = document.querySelector('.fleet'); if (fl) fl.innerHTML = '<div class="empty" style="padding:18px;color:var(--dim);font-size:12.5px;line-height:1.5">No units on duty. Players on a mapped team appear here as soon as the server link is set up.</div>';
     const on = document.getElementById('statOnline'); if (on) on.textContent = '0'; }
   const seg = {}; for (const k in ROUTES) { const r = ROUTES[k], L = [0]; for (let i = 1; i < r.length; i++) L.push(L[i-1] + Math.hypot(r[i][0]-r[i-1][0], r[i][1]-r[i-1][1])); seg[k] = L; }
   const at = (k, t) => { const r = ROUTES[k], L = seg[k], d = t * L[L.length-1]; let i = 1; while (i < L.length-1 && L[i] < d) i++;
@@ -2356,59 +2360,55 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
 })();
 </script>
 <script>
-/* ── Unit Availability: the share of units on duty that are free, over the last 12 hours ── */
+/* ── Call Activity: how many calls came in during the hour before each moment, over the last 12 hours ── */
 (() => {
   const $ = id => document.getElementById(id), svg = $('avSvg'), num = $('avNum'), sub = $('avSub'), xs = $('avXs'), ax = $('avAx'), hov = $('avHov'), plot = $('avPlot');
   if (!svg) return;
-  const TARGET = 80, LOW = 50, STEP = 12e4, N = 361, H = 98, FLOOR = 25, TOP = 12, BOT = 94, HOSTED = window.HOSTED;   // a reading every 2 minutes; the scale is 25 to 100%
-  let W = 300, data = [];                                       // { at, on, free }: on 0 = nobody was on duty, so no line there
-  let v0 = 0;                                                   // first reading shown: the chart covers the time there is something to show, 20 minutes at least
-  const slot = t => Math.floor(t / STEP) * STEP;
-  const blank = () => { const end = slot(Date.now()); return Array.from({ length: N }, (_, i) => ({ at: end - (N - 1 - i) * STEP, on: 0, free: 0 })); };
-  data = blank();
-  if (!HOSTED) { let seed = 23, v = 78; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    data.forEach((d, i) => { v += (rnd() - .5) * 7 + ((i < 130 ? 58 : 76) - v) * .09; const h = (c, w, a) => Math.max(0, 1 - Math.abs(i - c) / w) * a; d.on = 1000; d.free = Math.round(Math.max(26, Math.min(99, v - h(38, 9, 24) + h(152, 12, 16) + h(292, 11, 18))) * 10); }); }
-  const pct = d => d.on ? d.free / d.on * 100 : null;
-  const X = i => (i - v0) / (N - 1 - v0) * W, Y = v => BOT - (Math.max(FLOOR, v) - FLOOR) / (100 - FLOOR) * (BOT - TOP), F = n => n.toFixed(1);
-  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const runs = ok => { const out = []; let a = -1; for (let i = v0; i <= N; i++) { const v = i < N ? pct(data[i]) : null, y = v !== null && ok(v); if (y && a < 0) a = i; if (!y && a >= 0) { out.push([a, i - 1]); a = -1; } } return out; };
-  const line = (a, b) => { let d = '', up = false; for (let i = a; i <= b; i++) { const v = pct(data[i]); if (v === null) { up = false; continue; } d += (up ? 'L' : 'M') + F(X(i)) + ' ' + F(Y(v)); up = true; } return d; };
-  const best = r => Math.max(...data.slice(r[0], r[1] + 1).map(pct));
+  const STEP = 12e4, HOUR = 36e5, N = 361, H = 98, TOP = 12, BOT = 94;   // a point every 2 minutes
+  let W = 300, data = [], v0 = 0, avg = 0, max = 3;             // v0: first point shown. The chart starts just before the first call, and covers an hour at least
+  let filed = [], filedTo = 0; const heard = new Set();         // when calls came in: from the server's records, and seen live since
+  if (!window.OVERSITE) { let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, t = Date.now();   // demo
+    const bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2)); for (let m = 780; m > 0; m--) { const x = 1 - m / 720, rate = 5 + 3 * x + 9 * bump(x, .42, .035) + 8 * bump(x, .8, .035) - 4 * bump(x, .14, .06); if (rnd() < rate / 60) filed.push(t - m * 6e4); } }
+  const X = i => (i - v0) / (N - 1 - v0) * W, Y = v => BOT - v / max * (BOT - TOP), F = n => n.toFixed(1);
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), calls = n => n + (n === 1 ? ' call' : ' calls');
+  const runs = ok => { const out = []; let a = -1; for (let i = v0; i <= N; i++) { const y = i < N && ok(data[i].n); if (y && a < 0) a = i; if (!y && a >= 0) { out.push([a, i - 1]); a = -1; } } return out; };
+  const line = (a, b) => { let d = ''; for (let i = a; i <= b; i++) d += (d ? 'L' : 'M') + F(X(i)) + ' ' + F(Y(data[i].n)); return d; };
+  const best = r => Math.max(...data.slice(r[0], r[1] + 1).map(d => d.n));
+  const count = () => { const now = Date.now(), T = [...filed, ...heard].sort((a, b) => a - b); data = Array.from({ length: N }, (_, i) => ({ at: now - (N - 1 - i) * STEP, n: 0 }));
+    let a = 0, b = 0; for (const d of data) { while (b < T.length && T[b] <= d.at) b++; while (a < b && T[a] <= d.at - HOUR) a++; d.n = b - a; }
+    const first = data.findIndex(d => d.n), shown = T.filter(t => t > data[0].at).length; v0 = first < 0 ? 0 : Math.max(0, Math.min(N - 31, first - 3));
+    avg = shown / ((N - 1 - v0) * STEP / HOUR); max = Math.max(3, Math.ceil(Math.max(...data.map(d => d.n)) / 3) * 3); return shown; };
 
-  const render = () => { const first = data.findIndex(d => d.on); v0 = Math.min(N - 11, first < 0 ? 0 : Math.max(0, first)); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const render = () => { const shown = count(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     let g = '<defs><linearGradient id="avBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient></defs>';
-    // the best stretches stand out, unless it was above target nearly all day
-    const top = runs(v => v > TARGET).filter(r => r[1] - r[0] >= 3 && r[1] - r[0] < (N - v0) / 5).sort((a, b) => best(b) - best(a)).slice(0, 2), low = runs(v => v < LOW).filter(r => r[1] - r[0] >= 2 && r[1] - r[0] < (N - v0) / 4);
-    for (const [a, b] of top) g += `<rect x="${F(X(a))}" y="${Y(TARGET)}" width="${F(X(b) - X(a))}" height="${BOT - Y(TARGET)}" fill="url(#avBar)"/>`;
-    // hours with nobody on duty are bridged faintly
-    let gap = '', at = -1; for (let i = v0; i < N; i++) if (data[i].on) { if (at >= 0 && i - at > 1) gap += `M${F(X(at))} ${F(Y(pct(data[at])))}L${F(X(i))} ${F(Y(pct(data[i])))}`; at = i; }
-    if (gap) g += `<path d="${gap}" fill="none" stroke="#3A3B3C" stroke-width=".8" stroke-dasharray="1.5 3"/>`;
+    // the two busiest stretches stand out in white, the quietest one between them in amber
+    const top = runs(v => v > avg).filter(r => r[1] - r[0] >= 3 && r[1] - r[0] < (N - v0) / 3 && best(r) >= avg * 1.25).sort((a, b) => best(b) - best(a)).slice(0, 2);
+    const low = runs(v => v < avg * .5).filter(r => r[0] > v0 + 30 && r[1] < N - 1 && r[1] - r[0] >= 3 && r[1] - r[0] < (N - v0) / 5).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])).slice(0, 1);
+    for (const [a, b] of top) g += `<rect x="${F(X(a))}" y="${F(Y(avg))}" width="${F(X(b) - X(a))}" height="${F(BOT - Y(avg))}" fill="url(#avBar)"/>`;
     g += `<path d="${line(v0, N - 1)}" fill="none" stroke="#6A6C6D" stroke-width=".8" stroke-linejoin="round"/>`;
-    g += `<line x1="0" y1="${Y(TARGET)}" x2="${W}" y2="${Y(TARGET)}" stroke="#8A8C8D" stroke-width=".7" stroke-dasharray="5 4"/>`;
-    const mark = ([a, b], c) => { const p = line(a, b); return `<path d="${p}" fill="none" stroke="${c}" stroke-width="1" stroke-linejoin="round"/>` + [a, b].map(i => `<circle cx="${F(X(i))}" cy="${F(Y(pct(data[i])))}" r="1.9" fill="${c}"/>`).join(''); };
+    if (shown) g += `<line x1="0" y1="${F(Y(avg))}" x2="${W}" y2="${F(Y(avg))}" stroke="#8A8C8D" stroke-width=".7" stroke-dasharray="5 4"/>`;
+    const mark = ([a, b], c) => `<path d="${line(a, b)}" fill="none" stroke="${c}" stroke-width="1" stroke-linejoin="round"/>` + [a, b].map(i => `<circle cx="${F(X(i))}" cy="${F(Y(data[i].n))}" r="1.9" fill="${c}"/>`).join('');
     for (const r of low) g += mark(r, '#D98B45'); for (const r of top) g += mark(r, '#F2F3F3');
     g += `<line id="avCur" x1="-10" y1="${TOP}" x2="-10" y2="${BOT}" stroke="rgba(255,255,255,.35)"/>`; svg.innerHTML = g;
-    const last = data[N - 1], p = pct(last); if (p === null) num.textContent = '—'; else num.innerHTML = p.toFixed(1).replace('.', '.<span class="d">') + '</span>';
-    num.nextElementSibling.hidden = p === null; num.parentNode.style.color = p !== null && p < LOW ? 'var(--ro)' : '';
-    plot.parentNode.title = !last.on ? 'No units on duty' : HOSTED || last.on < 1000 ? `${last.free} of ${last.on} ${last.on === 1 ? 'unit' : 'units'} free` : ''; plot.setAttribute('aria-label', 'Unit availability. Target 80%. ' + plot.parentNode.title);
-    ax.innerHTML = `<span class="t" style="top:3px">&gt;${TARGET}%</span>` + [100, 75, 50, 25].map(v => `<span style="top:${Y(v)}px">${v}%</span>`).join('');
+    num.textContent = data[N - 1].n; sub.textContent = shown ? `Average: ${avg.toFixed(1)} an hour` : 'No calls in the last 12 hours';
+    plot.parentNode.title = `${calls(shown)} in the last 12 hours`; plot.setAttribute('aria-label', `Call activity. ${calls(data[N - 1].n)} in the past hour. ${sub.textContent}. ${plot.parentNode.title}`);
+    ax.innerHTML = [3, 2, 1, 0].map(k => `<span style="top:${Y(max * k / 3)}px">${max * k / 3}</span>`).join('');
     xs.innerHTML = [0, 1, 2, 3, 4, 5].map(k => { const d = new Date(data[Math.round(v0 + (N - 1 - v0) * k / 5)].at); return `<span>${[d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, '0')).join(':')}</span>`; }).join(''); };
 
   // hover and arrow keys read out one moment
-  const show = i => { const d = data[i], p = pct(d); hov.innerHTML = `${clock(d.at)} <b>${p === null ? 'Nobody on duty' : Math.round(p) + '% free'}</b>`; hov.hidden = false;
+  const show = i => { const d = data[i]; hov.innerHTML = `${clock(d.at)} <b>${calls(d.n)} in an hour</b>`; hov.hidden = false;
     const half = hov.offsetWidth / 2; hov.style.left = Math.min(Math.max(X(i), half), plot.clientWidth - half) + 'px'; const cur = svg.querySelector('#avCur'); cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); };
   const hide = () => { hov.hidden = true; const cur = svg.querySelector('#avCur'); cur.setAttribute('x1', -10); cur.setAttribute('x2', -10); };
   plot.addEventListener('pointermove', e => { const x = e.clientX - svg.getBoundingClientRect().left; if (x < 0 || x > W) return hide(); show(Math.round(v0 + x / W * (N - 1 - v0))); });
   plot.addEventListener('pointerleave', hide); plot.addEventListener('blur', hide); let ki = N - 1;
   plot.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') ki = Math.max(v0, ki - Math.ceil((N - v0) / 60)); else if (e.key === 'ArrowRight') ki = Math.min(N - 1, ki + Math.ceil((N - v0) / 60)); else return; e.preventDefault(); show(ki); });
 
-  // the newest reading is the roster right now: units on duty, minus those on a call
-  const roll = () => { const end = slot(Date.now()); while (data[N - 1].at < end) { const l = data[N - 1]; data.push({ at: l.at + STEP, on: l.on, free: l.free }); data.shift(); } };
-  const live = () => { roll(); const U = window.UNITS || []; if (HOSTED || U.length) { const C = window.CALLS || [], l = data[N - 1]; l.on = U.length; l.free = U.filter(u => !C.some(c => onIt(c, u.name))).length; } if (hov.hidden) render(); };
-  // what the server has on record for the hours before this page was opened
-  const past = async () => { const api = window.OVERSITE?.api; if (!api) return; try { const r = await fetch(api + '/availability', { credentials: 'same-origin' }); if (!r.ok) return; const j = await r.json(); roll();
-      for (const [at, on, free] of j.points || []) { const d = data.find(x => x.at === at); if (d && d !== data[N - 1]) { d.on = on; d.free = free; } } live(); } catch (e) {} };
-  addEventListener('units', live); addEventListener('calls', live); setInterval(live, 60000); live(); past(); setInterval(past, 3e5);
+  // a call counts the moment it comes in; the server's records fill in the hours before this page was opened
+  const onFile = t => filed.some(x => Math.abs(x - t) < (t > filedTo ? 1500 : 60000));   // an older call may be on file as one of its copies
+  const live = () => { if (window.OVERSITE) for (const c of window.CALLS || []) if (!c.panic && !onFile(c.startedAt)) heard.add(c.startedAt); if (hov.hidden) render(); };
+  const past = async () => { const api = window.OVERSITE?.api; if (!api) return; try { const r = await fetch(api + '/callactivity', { credentials: 'same-origin' }); if (!r.ok) return; const j = await r.json();
+      filed = j.calls || []; filedTo = j.to || 0; for (const t of heard) if (onFile(t)) heard.delete(t); live(); } catch (e) {} };
+  addEventListener('calls', live); setInterval(live, 30000); live(); past(); setInterval(past, 3e5);
   const size = () => { const w = svg.clientWidth; if (w && Math.abs(w - W) > .5) { W = w; render(); } }; if (window.ResizeObserver) new ResizeObserver(size).observe(plot); size(); render();
 })();
 </script>
