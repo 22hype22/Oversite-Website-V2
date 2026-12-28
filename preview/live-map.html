@@ -6,7 +6,7 @@
 <title>Oversite Live Map</title>
 <link rel="icon" href="/favicon.ico?v=5" sizes="32x32"><link rel="icon" type="image/png" sizes="192x192" href="/icon-search-192.png"><link rel="icon" type="image/png" sizes="48x48" href="/icon-search-48.png"><link rel="icon" type="image/svg+xml" href="/icon-tab.svg?v=5"><link rel="icon" type="image/png" href="/icon-tab.png?v=5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Caveat:wght@500&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Outfit:wght@200;300;400&family=Caveat:wght@500&family=Special+Elite&display=swap">
 <style>
   :root{
     --bg:#0B0B0C;
@@ -174,64 +174,98 @@
   .rail::-webkit-scrollbar{display:none}
   .card{background:var(--glass);box-shadow:0 10px 40px rgba(0,0,0,.28);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
     border:1px solid var(--hair);border-radius:14px}
-  .chips{display:flex;gap:6px}
-  .chips button{flex:1;display:flex;align-items:baseline;justify-content:center;gap:5px;
-    padding:9px 6px;border-radius:999px;background:var(--glass);border:1px solid var(--hair);
-    backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);font-size:11.5px;color:var(--dim);white-space:nowrap;
-    transition:border-color .18s,color .18s}
-  .chips button b{font-weight:500;color:var(--ink)}
-  .chips button:hover{border-color:var(--hair2);color:var(--ink)}
-  .chips button[aria-pressed="true"]{border-color:var(--hair2);color:var(--ink)}
+  /* ───────── left rail: the unit panel ─────────
+     Flush to the left edge under the top bar, near black, in Outfit. Black and white, with amber kept for what needs a look
+     (a unit on a call, availability under half). The unit cards are drawn by unitCard() below. */
+  .rail{--rk:#1A1B1C;--rl:rgba(255,255,255,.055);--rt:#F3F4F4;--rd:#8E9091;--rf:#66686A;--ro:#E08A3C;
+    font-family:"Outfit",var(--f);font-weight:300;color:var(--rt);
+    top:0;left:0;bottom:0;width:calc(var(--rail) + var(--gap));border-top:calc(var(--barh) + 4px) solid transparent;padding:4px 12px 14px;gap:8px;
+    background:linear-gradient(90deg,rgba(12,13,14,.97) 78%,rgba(12,13,14,.93));backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+  .rail button{font-family:inherit}
+  .rail .card,.rail .chips button{background:var(--rk);border:1px solid var(--rl);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .rail .card{border-radius:16px}
+  .rail :focus-visible{outline:2px solid rgba(255,255,255,.75);outline-offset:2px}
+  .chips{display:flex;gap:6px;flex:none}
+  .chips button{flex:1;display:flex;align-items:baseline;justify-content:center;gap:6px;height:42px;line-height:40px;padding:0 6px;border-radius:14px;
+    font-size:13px;font-weight:300;color:#B9BBBC;white-space:nowrap;transition:background .18s,color .18s,border-color .18s}
+  .chips button b{font-weight:300;color:inherit}
+  .rail .chips button:hover{color:var(--rt);background:#212223}
+  .rail .chips button[aria-pressed="true"]{color:#fff;background:#2B2C2D;border-color:rgba(255,255,255,.1)}
 
-  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .stat{padding:14px 14px 12px;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;min-height:74px}
-  .stat .l{display:flex;flex-direction:column;gap:12px;color:var(--dim);font-size:11.5px}
-  .stat .l svg{display:block}
-  .stat .feed{display:block;font-size:10.5px;line-height:1.2;margin-top:-6px;color:var(--dim);white-space:nowrap}
-  .stat .feed.on{color:#46D07C}
-  .stat .feed.stale{color:#E8B04B}
-  .stat .feed.off{color:#F0616B}
-  .stat .n{font-size:26px;font-weight:300;letter-spacing:-.02em;line-height:1}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+  .rail .stat{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;min-height:84px;padding:13px 15px 12px}
+  .rail .stat .l{display:flex;flex-direction:column;justify-content:space-between;align-self:stretch;min-width:0;font-size:13.5px;line-height:1.25;color:var(--rt)}
+  .rail .stat .l svg{display:block;width:15px;height:15px}
+  .rail .stat .feed{position:absolute;right:13px;top:14px;max-width:calc(100% - 44px);overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:1.2;color:var(--rf);white-space:nowrap}
+  .rail .stat .feed.stale{color:var(--rd)} .rail .stat .feed.off{color:var(--ro)}
+  .rail .stat .n{font-size:32px;font-weight:200;letter-spacing:-.02em;line-height:.86}
 
-  .eff{padding:14px 14px 10px}
+  .rail .eff{flex:none;padding:14px 15px 11px}
   .card h3{margin:0;font-size:12px;font-weight:400;color:var(--dim);display:flex;align-items:center;justify-content:space-between}
   .card h3 .go{color:var(--faint)}
-  .eff .big{font-size:30px;font-weight:300;letter-spacing:-.03em;line-height:1;margin-top:10px}
-  .eff .big .d{color:var(--dim)}
-  .eff .big small{font-size:12px;color:var(--dim);margin-left:3px;letter-spacing:0}
-  .eff .tgt{font-size:11px;color:var(--faint);margin-top:2px}
-  .plot{position:relative;margin-top:8px}
-  .plot svg{width:100%;height:auto}
-  .plot .ax{position:absolute;right:0;top:0;bottom:16px;display:flex;flex-direction:column;justify-content:space-between;
-    font-size:9.5px;color:var(--faint);text-align:right}
-  .plot .xs{display:flex;justify-content:space-between;font-size:9.5px;color:var(--faint);padding:2px 46px 0 2px}
+  .rail .eff h3{font-size:14.5px;font-weight:300;color:var(--rt)} .rail .eff h3 .go{color:var(--rt)}
+  .eff .big{margin-top:12px;font-size:36px;font-weight:200;letter-spacing:-.025em;line-height:1}
+  .eff .big .d{color:var(--rf)} .eff .big small{margin-left:6px;font-size:11px;font-weight:300;letter-spacing:0;color:var(--rd)}
+  .eff .tgt{margin-top:10px;font-size:11px;color:var(--rd)} .eff .tgt .sep{margin:0 6px;color:var(--rf)}
+  .plot{position:relative;margin-top:6px;padding-right:38px;cursor:crosshair;outline:0}
+  .plot svg{display:block;width:100%;height:92px}
+  .plot .ax{position:absolute;right:0;top:0;height:92px;font-size:10px;color:var(--rd)}
+  .plot .ax span{position:absolute;right:0;transform:translateY(-50%)}
+  .plot .xs{position:relative;height:15px;margin-top:5px;font-size:10px;color:var(--rd)} .plot .xs span{position:absolute;transform:translateX(-50%)}
+  .plot .hov{position:absolute;top:0;z-index:2;transform:translate(-50%,-4px);padding:5px 9px;border-radius:9px;white-space:nowrap;
+    background:#2B2C2D;border:1px solid rgba(255,255,255,.1);font-size:11px;color:#B9BBBC;pointer-events:none}
+  .plot .hov b{color:#fff;font-weight:400} .plot .hov[hidden]{display:none}
 
-  .fleet{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .veh{padding:12px 12px 10px;display:flex;flex-direction:column;gap:8px;text-align:left;
-    transition:background .2s cubic-bezier(.32,.72,0,1),border-color .2s}
-  .veh:hover{border-color:var(--hair2)}
-  .veh[aria-pressed="true"]{background:var(--sel);border-color:var(--hair2)}
-  .veh .hd{display:flex;justify-content:space-between;align-items:flex-start}
-  .veh .hd b{font-weight:500;font-size:12.5px;display:block}
-  .veh .hd small{font-size:10px;color:var(--faint);display:block;margin-top:1px}
-  .veh .hd .go{color:var(--faint);margin-top:2px}
-  .veh .pic{position:relative;height:52px;display:flex;align-items:center;justify-content:space-between;gap:6px}
-  .veh .pic>svg{height:66px;width:auto;flex:none;max-width:74%;margin-top:-8px}
-  .veh .id svg{width:8px;height:8px}
-  .veh .id{flex:none;font-size:9.5px;color:var(--dim);padding:2px 6px;border-radius:5px;
-    background:rgba(240,242,245,.06);border:1px solid var(--hair);display:flex;align-items:center;gap:4px}
-  .veh .meta{display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--dim)}
-  .veh .meta .on{color:var(--dim)}
-  .veh .meta span{display:flex;align-items:center;gap:3px;margin-left:auto}
-  .veh .meta span+span{margin-left:0}
-  .veh .mini{height:64px;border-radius:8px;background:rgba(240,242,245,.03);border:1px solid var(--hair);overflow:hidden;position:relative}
-  .veh .mini svg{width:100%;height:100%}
-  .veh .tl{display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:var(--faint)}
-  .veh .tl .bar2{flex:1;height:2px;margin:0 8px;background:rgba(240,242,245,.1);border-radius:2px;position:relative}
-  .veh .tl .bar2::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p,40%);background:#C9CDD3;border-radius:2px}
-  .veh .tl .bar2::before{content:"";position:absolute;right:0;top:0;bottom:0;width:22%;background:repeating-linear-gradient(90deg,rgba(240,242,245,.35) 0 3px,transparent 3px 6px)}
-  .veh.compact .pic{height:48px}
-  .veh.compact .pic>svg{height:56px}
+  .fleet{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .fleet .empty{grid-column:1/-1}
+  .rail .veh{position:relative;isolation:isolate;container-type:inline-size;overflow:hidden;display:flex;flex-direction:column;min-width:0;height:252px;padding:13px 13px 11px;text-align:left;color:var(--rt);
+    transition:border-color .2s,transform .2s cubic-bezier(.32,.72,0,1)}
+  .rail .veh[hidden]{display:none}
+  .rail .veh:hover{border-color:rgba(255,255,255,.14)} .rail .veh:active{transform:scale(.985)}
+  /* the light behind the picked card; amber when the unit is on a call */
+  .veh::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .35s;
+    background:radial-gradient(120% 62% at 78% 0,rgba(196,205,196,.62),rgba(126,136,130,.34) 42%,transparent 78%),linear-gradient(180deg,rgba(92,98,95,.5),transparent 62%)}
+  .veh[aria-pressed="true"]{border-color:rgba(255,255,255,.16)}
+  .veh.oncall::before{background:radial-gradient(120% 64% at 70% 0,rgba(214,132,58,.78),rgba(150,88,36,.44) 44%,transparent 80%),linear-gradient(180deg,rgba(120,72,32,.42),transparent 64%);opacity:.42}
+  .rail .veh.oncall{border-color:rgba(224,138,60,.28)}
+  .veh[aria-pressed="true"]::before{opacity:1}
+  .veh .hd{display:flex;justify-content:space-between;gap:8px;line-height:1.25}
+  .veh .hd>span{min-width:0} .veh .hd b,.veh .crew{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .veh .hd b{font-size:15px;font-weight:300} .veh .crew{margin-top:1px;font-size:11px;color:var(--rd)}
+  .veh[aria-pressed="true"] .crew,.veh.oncall .crew{color:rgba(255,255,255,.62)}
+  .veh .hd svg{flex:none;width:13px;height:13px;margin-top:3px;transition:transform .2s cubic-bezier(.32,.72,0,1)} .veh:hover .hd svg{transform:translate(1px,-1px)}
+  .veh .pic{position:relative;flex:none;display:grid;place-items:center;height:58px;margin-top:7px}
+  .veh .art{display:block;width:100%;height:100%;background:center/contain no-repeat;opacity:.62} .veh[aria-pressed="true"] .art,.veh.oncall .art{opacity:.86}
+  .veh .art[data-art^="foot"]{opacity:.8}
+  .veh .id{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;height:21px;border-radius:11px;font-size:11px;white-space:nowrap;
+    background:rgba(84,86,87,.72);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+  .veh .art[data-art^="foot"]+.id{left:auto;right:0;transform:translate(0,-50%)} .veh .pic:has([data-art^="foot"]) .art{background-position:22% 50%}
+  .veh .id>span{padding:0 9px 0 6px} .veh .id .pc{height:21px;line-height:21px;min-width:21px;padding:0 7px;border-radius:11px;text-align:center;background:rgba(120,122,123,.62)} .veh .id .pc:empty{display:none} .veh .id .pc:empty+span{padding-left:9px}
+  .veh .meta{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:11px}
+  .veh .meta span{display:flex;align-items:center;gap:3px} .veh .meta svg{flex:none;width:11px;height:11px}
+  .veh .meta .on{margin-right:auto;min-width:0;height:22px;padding:0 8px;border-radius:11px;border:1px solid rgba(255,255,255,.2)}
+  .veh .meta .on i{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .veh:not([aria-pressed="true"]):not(.oncall) .meta .on{color:#7FC793;border-color:rgba(90,170,112,.34)}
+  .veh.oncall:not([aria-pressed="true"]) .meta .on{color:#F0B27A;border-color:rgba(224,138,60,.45)}
+  .veh .gps.late{color:var(--ro)}
+  /* streets, the unit, and where it has driven (or its way to the call): the lower half of the card */
+  .rail .veh .mini{position:absolute;left:0;right:0;bottom:0;height:116px;z-index:-1;background:center/cover no-repeat;border:0;border-radius:0;overflow:hidden;
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 26%,#000 58%,rgba(0,0,0,.12));mask-image:linear-gradient(180deg,transparent,#000 26%,#000 58%,rgba(0,0,0,.12))}
+  .rail .mini svg.way{position:absolute;inset:0;width:100%;height:100%} .rail .mini svg.way path{fill:none;stroke:#fff;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+  .rail .mini .pin{position:absolute;left:50%;top:50%;width:14px;height:18px;margin:-18px 0 0 -7px;transform:none;animation:none;background:none;box-shadow:none;border-radius:0} .rail .mini .pin svg{display:block;width:14px;height:18px}
+  .rail .mini svg.way circle{fill:#1A1B1C;stroke:#fff;stroke-width:1.3;vector-effect:non-scaling-stroke}
+  .veh .kph{color:var(--rd);font-size:11px;align-self:center} .stats:has(.feed.off)~.fleet .lte,.stats:has(.feed.off)~.fleet .gps{color:var(--ro)}
+  .veh .tl{display:flex;justify-content:space-between;margin-top:auto;font-size:12px;color:#C9CBCB}
+  .veh .timer{font-variant-numeric:tabular-nums}
+  .veh .bar2{position:relative;display:block;height:18px;margin-top:4px}
+  .veh .bar2::before{content:"";position:absolute;left:14px;right:14px;top:3px;bottom:3px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.62) 0 1px,transparent 1px 3.5px);
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 45%,#000 70%,transparent);mask-image:linear-gradient(90deg,transparent,#000 45%,#000 70%,transparent)}
+  .veh .bar2::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 5px 50%,#D5D7D7 0 2.2px,rgba(255,255,255,.14) 2.8px 5px,transparent 5.6px),radial-gradient(circle at calc(100% - 5px) 50%,#D5D7D7 0 2.2px,rgba(255,255,255,.14) 2.8px 5px,transparent 5.6px)}
+  .veh .bar2 i{position:absolute;z-index:1;top:0;left:calc(12px + (100% - 42px) * var(--p,0) / 100);width:18px;height:18px;display:grid;place-items:center;border-radius:6px;background:#3A3B3C}
+  .veh .bar2 i svg{width:12px;height:12px}
+  @media (max-width:980px){.rail{border-top:1px solid var(--hair2)} .rail>*+*{margin-top:8px}}
+  @container (max-width:140px){.veh .meta{gap:5px;font-size:10px} .veh .meta svg{width:10px;height:10px} .veh .meta .on{padding:0 6px} .veh .tl{font-size:11px} .veh .kph{font-size:10px}}
+  @media (prefers-reduced-motion:reduce){.rail .veh,.veh::before,.veh .hd svg{transition:none}.rail .veh:active{transform:none}}
 
   /* ───────── stage: everything over the map, right of the rail ───────── */
   .stage{position:fixed;left:var(--rail);right:0;top:var(--barh);bottom:0;z-index:4;pointer-events:none;padding:var(--gap)}
@@ -333,65 +367,9 @@
     .search{display:none}
   }
   @media (prefers-reduced-motion:reduce){.focus::before{animation:none;opacity:.4}}
-  /* unit render backdrop + availability chart */
-  .veh .pic::before{content:"";position:absolute;left:-2px;right:34%;top:-6px;bottom:-4px;border-radius:12px;
-    background:radial-gradient(ellipse 70% 80% at 48% 55%,rgba(240,242,245,.13),rgba(240,242,245,.03) 60%,rgba(240,242,245,0) 100%);
-    pointer-events:none}
-  .veh.compact .pic::before{right:40%}
-  .veh .pic>svg{position:relative}
-  .veh[aria-pressed="true"] .pic::before{background:radial-gradient(ellipse 70% 80% at 48% 55%,rgba(240,242,245,.18),rgba(240,242,245,.05) 60%,rgba(240,242,245,0) 100%)}
-  .eff .tgt b{color:var(--dim);font-weight:500}
-  .eff .tgt .sep{margin:0 6px;color:var(--faint)}
-  .plot{cursor:crosshair;outline:0}
-  .plot .hov{position:absolute;top:0;transform:translate(-50%,-4px);padding:5px 8px;border-radius:7px;white-space:nowrap;
-    background:rgba(20,20,23,.92);border:1px solid var(--hair2);font-size:10px;color:var(--dim);pointer-events:none;z-index:2}
-  .plot .hov b{color:var(--ink);font-weight:500}
-  .plot .hov[hidden]{display:none}
-  /* rail backdrop: map → dark panel → cards */
-  .rail{background:rgba(12,12,14,.76);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
-    border-right:1px solid var(--hair);box-shadow:12px 0 40px rgba(0,0,0,.25)}
-  .rail .card{background:rgba(30,30,34,.66);border-color:rgba(240,242,245,.07);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
-  .rail .chips button{background:rgba(30,30,34,.66);border-color:rgba(240,242,245,.07);backdrop-filter:none;-webkit-backdrop-filter:none}
-  .rail .chips button[aria-pressed="true"]{background:rgba(40,40,45,.8);border-color:var(--hair2)}
-  .rail .veh[aria-pressed="true"]{background:rgba(64,64,70,.78)}
-  .rail .veh .mini{background:rgba(240,242,245,.035)}
   .vig{background:none}
-  /* the rail floats as its own rounded box, inset from the edges */
-  .rail{top:calc(var(--barh) + var(--gap));left:var(--gap);bottom:var(--gap);border-radius:18px;
-    border:1px solid var(--hair);box-shadow:0 20px 60px rgba(0,0,0,.35);padding:12px}
   .stage{left:calc(var(--rail) + var(--gap))}
   @media (max-width:980px){.stage{left:0}}
-  /* live unit cards, coloured by department */
-  .veh{--acc:#C9CDD3;position:relative;overflow:hidden}
-  .veh.dept-pd{--acc:#4C8DFF} .veh.dept-fd{--acc:#E24B4B} .veh.dept-dot{--acc:#E9C24C}
-  .veh::after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,var(--acc),transparent 70%);opacity:.55}
-  .veh .hd .crew{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:118px}
-  .veh .pic{height:50px}
-  .veh .pic>svg{height:48px;max-width:70%;margin-top:0;color:var(--acc)}
-  .veh .pic::before{right:32%;background:radial-gradient(ellipse 70% 80% at 48% 55%,color-mix(in srgb,var(--acc) 22%,rgba(240,242,245,.10)),rgba(240,242,245,.03) 60%,transparent 100%)}
-  .veh .id svg{color:var(--acc)}
-  .veh .mini.live{background:#0E1013 center/cover no-repeat;position:relative;image-rendering:auto}
-  .veh .mini.live::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 24px rgba(0,0,0,.55);pointer-events:none}
-  .veh .mini .pin{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--acc);
-    box-shadow:0 0 0 2px #0B0B0C,0 0 10px var(--acc)}
-  .veh .mini .pin::after{content:"";position:absolute;left:50%;top:-9px;margin-left:-3px;border:3px solid transparent;border-bottom:6px solid var(--acc);transform-origin:50% 14px}
-  .veh .mini .ring{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:1px solid var(--acc);opacity:.5;
-    animation:ringpulse 2.2s cubic-bezier(.32,.72,0,1) infinite}
-  @keyframes ringpulse{0%{transform:scale(.6);opacity:.7}100%{transform:scale(1.8);opacity:0}}
-  .veh .tl .bar2::after{background:var(--acc);opacity:.85}
-  .veh .tl .bar2::before{display:none}
-  .veh .tl .timer{color:var(--ink);font-variant-numeric:tabular-nums}
-  @media (prefers-reduced-motion:reduce){.veh .mini .ring{animation:none}}
-  /* unit tile: icon badge + vehicle model + live status, no drawn vehicles */
-  .veh .pic{height:auto;min-height:44px;align-items:center;gap:10px;padding:6px 8px 6px 6px;border-radius:10px}
-  .veh .pic::before{inset:0;right:0;border-radius:10px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 14%,rgba(240,242,245,.05)),rgba(240,242,245,.03) 70%)}
-  .veh .badge{position:relative;flex:none;width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;
-    color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,rgba(11,11,12,.6));border:1px solid color-mix(in srgb,var(--acc) 35%,transparent)}
-  .veh .vinfo{position:relative;flex:1;min-width:0;line-height:1.25}
-  .veh .vinfo b{display:block;font-weight:500;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .veh .vinfo small{display:block;font-size:9.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .veh .vinfo .code{color:var(--acc);font-weight:500}
-  .veh .pic .id{position:relative}
   /* bottom lists: on-duty roster and active calls */
   :root{--footh:clamp(196px,24vh,250px)}
   .foot{grid-template-columns:1fr 1.15fr}
@@ -1529,80 +1507,23 @@
   </div>
 
   <div class="stats">
-    <div class="card stat"><div class="l"><svg width="14" height="14" viewBox="0 0 24 24" fill="#46D07C"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="#0B0B0C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Online<small class="feed" id="statFeed" hidden></small></div><div class="n" id="statOnline">65</div></div>
+    <div class="card stat"><div class="l"><svg width="14" height="14" viewBox="0 0 24 24" fill="#46D07C"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="#0B0B0C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Online</div><small class="feed" id="statFeed" hidden></small><div class="n" id="statOnline">65</div></div>
     <div class="card stat"><div class="l"><svg width="14" height="14" viewBox="0 0 24 24" fill="#E24B4B"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 17.5v.5" stroke="#0B0B0C" stroke-width="2" stroke-linecap="round"/></svg>Active Calls</div><div class="n" id="callCount">7</div></div>
   </div>
 
   <div class="card eff" id="avail">
     <h3>Unit Availability <span class="go"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M9 7h8v8"/></svg></span></h3>
     <div class="big"><span id="avNum">—</span><small>%</small></div>
-    <div class="tgt">Target: <b>80%</b><span class="sep">·</span><span id="avSub">—</span></div>
+    <div class="tgt">Target: 80%<span class="sep">·</span><span id="avSub">—</span></div>
     <div class="plot" id="avPlot" tabindex="0" aria-label="Unit availability over the shift">
-      <svg id="avSvg" viewBox="0 0 300 86" preserveAspectRatio="none" aria-hidden="true"></svg>
-      <div class="ax"><span>100%</span><span>75%</span><span>50%</span><span>25%</span></div>
+      <svg id="avSvg" viewBox="0 0 300 92" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="ax" id="avAx"></div>
       <div class="xs" id="avXs"></div>
       <div class="hov" id="avHov" hidden></div>
     </div>
   </div>
 
-  <div class="fleet" role="list" aria-label="Units">
-<button class="card veh dept-pd" role="listitem" data-unit="pd-6023" aria-pressed="true">
-  <div class="hd"><div><b>PD 6023</b><small class="crew" title="22hype22, sppoklex, relukt">22hype22, sppoklex, relukt</small></div><span class="id"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/></svg>45623</span></div>
-  <div class="pic"><span class="badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg></span><div class="vinfo"><b>Explorer PPV</b><small><span class="code">10-8</span> · <span class="spd" data-unit="pd-6023">0</span> mph</small></div></div>
-  <div class="meta"><span class="on">Online</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="5"/></svg>GPS</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h4v-4H2zM9 20h4v-8H9zM16 20h4V6h-4z"/></svg>LTE</span></div>
-  <div class="mini live" data-unit="pd-6023" aria-label="Live position of PD 6023"><span class="ring"></span><span class="pin"></span></div>
-  <div class="tl"><span>Active</span><span class="bar2"></span><span class="timer" data-unit="pd-6023">0:00:00</span></div>
-</button>
-<button class="card veh dept-fd" role="listitem" data-unit="fd-4120" aria-pressed="false">
-  <div class="hd"><div><b>FD 4120</b><small class="crew" title="marlowe_j, ttx_ash">marlowe_j, ttx_ash</small></div><span class="id"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/></svg>31564</span></div>
-  <div class="pic"><span class="badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span><div class="vinfo"><b>Pierce Engine</b><small><span class="code">10-8</span> · <span class="spd" data-unit="fd-4120">0</span> mph</small></div></div>
-  <div class="meta"><span class="on">Online</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="5"/></svg>GPS</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h4v-4H2zM9 20h4v-8H9zM16 20h4V6h-4z"/></svg>LTE</span></div>
-  <div class="mini live" data-unit="fd-4120" aria-label="Live position of FD 4120"><span class="ring"></span><span class="pin"></span></div>
-  <div class="tl"><span>Active</span><span class="bar2"></span><span class="timer" data-unit="fd-4120">0:00:00</span></div>
-</button>
-<button class="card veh dept-dot" role="listitem" data-unit="dot-2209" aria-pressed="false">
-  <div class="hd"><div><b>DOT 2209</b><small class="crew" title="cone_daddy">cone_daddy</small></div><span class="id"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/></svg>34654</span></div>
-  <div class="pic"><span class="badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span><div class="vinfo"><b>F-350 Arrow Board</b><small><span class="code">10-8</span> · <span class="spd" data-unit="dot-2209">0</span> mph</small></div></div>
-  <div class="meta"><span class="on">Online</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="5"/></svg>GPS</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h4v-4H2zM9 20h4v-8H9zM16 20h4V6h-4z"/></svg>LTE</span></div>
-  <div class="mini live" data-unit="dot-2209" aria-label="Live position of DOT 2209"><span class="ring"></span><span class="pin"></span></div>
-  <div class="tl"><span>Active</span><span class="bar2"></span><span class="timer" data-unit="dot-2209">0:00:00</span></div>
-</button>
-<button class="card veh dept-pd" role="listitem" data-unit="pd-1207" aria-pressed="false">
-  <div class="hd"><div><b>PD 1207</b><small class="crew" title="nova.k, bryce_v">nova.k, bryce_v</small></div><span class="id"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/></svg>34664</span></div>
-  <div class="pic"><span class="badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg></span><div class="vinfo"><b>Charger Pursuit</b><small><span class="code">10-8</span> · <span class="spd" data-unit="pd-1207">0</span> mph</small></div></div>
-  <div class="meta"><span class="on">Online</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="5"/></svg>GPS</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h4v-4H2zM9 20h4v-8H9zM16 20h4V6h-4z"/></svg>LTE</span></div>
-  <div class="mini live" data-unit="pd-1207" aria-label="Live position of PD 1207"><span class="ring"></span><span class="pin"></span></div>
-  <div class="tl"><span>Active</span><span class="bar2"></span><span class="timer" data-unit="pd-1207">0:00:00</span></div>
-</button>
-<button class="card veh dept-pd" role="listitem" data-unit="pd-3310" aria-pressed="false">
-  <div class="hd"><div><b>PD 3310</b><small class="crew" title="ghostrider44">ghostrider44</small></div><span class="id"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/></svg>38812</span></div>
-  <div class="pic"><span class="badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg></span><div class="vinfo"><b>Tahoe PPV</b><small><span class="code">10-8</span> · <span class="spd" data-unit="pd-3310">0</span> mph</small></div></div>
-  <div class="meta"><span class="on">Online</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="5"/></svg>GPS</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h4v-4H2zM9 20h4v-8H9zM16 20h4V6h-4z"/></svg>LTE</span></div>
-  <div class="mini live" data-unit="pd-3310" aria-label="Live position of PD 3310"><span class="ring"></span><span class="pin"></span></div>
-  <div class="tl"><span>Active</span><span class="bar2"></span><span class="timer" data-unit="pd-3310">0:00:00</span></div>
-</button>
-<button class="card veh dept-fd" role="listitem" data-unit="fd-2201" aria-pressed="false">
-  <div class="hd"><div><b>FD 2201</b><small class="crew" title="ember_lux, dan.holt, mk_ruiz">ember_lux, dan.holt, mk_ruiz</small></div><span class="id"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/></svg>29907</span></div>
-  <div class="pic"><span class="badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span><div class="vinfo"><b>Rescue 1</b><small><span class="code">10-8</span> · <span class="spd" data-unit="fd-2201">0</span> mph</small></div></div>
-  <div class="meta"><span class="on">Online</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="5"/></svg>GPS</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h4v-4H2zM9 20h4v-8H9zM16 20h4V6h-4z"/></svg>LTE</span></div>
-  <div class="mini live" data-unit="fd-2201" aria-label="Live position of FD 2201"><span class="ring"></span><span class="pin"></span></div>
-  <div class="tl"><span>Active</span><span class="bar2"></span><span class="timer" data-unit="fd-2201">0:00:00</span></div>
-</button>
-<button class="card veh dept-dot" role="listitem" data-unit="dot-1180" aria-pressed="false">
-  <div class="hd"><div><b>DOT 1180</b><small class="crew" title="plow_king, ash_dot">plow_king, ash_dot</small></div><span class="id"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/></svg>36012</span></div>
-  <div class="pic"><span class="badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span><div class="vinfo"><b>Plow Truck</b><small><span class="code">10-8</span> · <span class="spd" data-unit="dot-1180">0</span> mph</small></div></div>
-  <div class="meta"><span class="on">Online</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="5"/></svg>GPS</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h4v-4H2zM9 20h4v-8H9zM16 20h4V6h-4z"/></svg>LTE</span></div>
-  <div class="mini live" data-unit="dot-1180" aria-label="Live position of DOT 1180"><span class="ring"></span><span class="pin"></span></div>
-  <div class="tl"><span>Active</span><span class="bar2"></span><span class="timer" data-unit="dot-1180">0:00:00</span></div>
-</button>
-<button class="card veh dept-pd" role="listitem" data-unit="pd-4501" aria-pressed="false">
-  <div class="hd"><div><b>PD 4501</b><small class="crew" title="kzz_mike">kzz_mike</small></div><span class="id"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/></svg>41155</span></div>
-  <div class="pic"><span class="badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg></span><div class="vinfo"><b>Explorer PPV</b><small><span class="code">10-8</span> · <span class="spd" data-unit="pd-4501">0</span> mph</small></div></div>
-  <div class="meta"><span class="on">Online</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="5"/></svg>GPS</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h4v-4H2zM9 20h4v-8H9zM16 20h4V6h-4z"/></svg>LTE</span></div>
-  <div class="mini live" data-unit="pd-4501" aria-label="Live position of PD 4501"><span class="ring"></span><span class="pin"></span></div>
-  <div class="tl"><span>Active</span><span class="bar2"></span><span class="timer" data-unit="pd-4501">0:00:00</span></div>
-</button>
-  </div>
+  <div class="fleet" role="list" aria-label="Units"></div>
 </aside>
 
 
@@ -2275,6 +2196,57 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
       if (t > T1 + T2 + T3 + T4 || !svg.isConnected) return stop(); raf = requestAnimationFrame(step); };
     g._stop = stop; svg.classList.add('rfx-on'); raf = requestAnimationFrame(step); };
   const HOSTED = window.HOSTED = /^https?:$/.test(location.protocol);   // the hosted site has no demo: units come from the server only
+  // ── the unit cards in the left rail ──
+  // One template for the demo and live units. dressCards() keeps the changing parts right: what the unit drives, where it is, its
+  // status and whether it's on a call. railWay() draws the way to its call, or where it has just driven, over the streets.
+  const cardEsc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ART = [['suv', /\bsuv\b|interceptor utility|explorer|camion|tahoe|traverse|expedition|scout/i], ['ambulance', /ambulance|medic|special operations|command/i], ['ladder', /ladder|aerial|platform|tower\b/i],
+    ['engine', /engine|pumper|tanker|fire ?truck|heavy rescue|squad/i], ['tow', /\btow\b|flatbed|wrecker|rollback|recovery/i], ['pickup', /pick ?up|truck|\bf-?\d{3}|advance|silverado|cone|brush|roadside|salt|plow|loader|sweeper/i]];
+  const artOf = u => { const m = u.model || '', own = { pd: 'sedan', fd: 'engine', dot: 'pickup' }[u.dept] || 'sedan';
+    return /on foot/i.test(m) ? 'foot-' + (u.dept || 'pd') : !m || /in a vehicle/i.test(m) ? own : (ART.find(a => a[1].test(m)) || ['sedan'])[0]; };
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const callOf = u => (window.CALLS || []).find(c => window.onIt(c, u.name));
+  window.unitCard = (u, sel) => { const crew = cardEsc((u.crew || []).join(', '));
+    return `<button class="card veh dept-${u.dept}" role="listitem" data-unit="${u.id}" aria-pressed="${sel ? 'true' : 'false'}">
+  <span class="mini live" data-unit="${u.id}" aria-hidden="true"><svg class="way" preserveAspectRatio="none"><path/><circle r="0"/></svg><span class="pin"><svg viewBox="0 0 14 18"><path d="M7 0a7 7 0 0 0-7 7c0 4.6 7 11 7 11s7-6.4 7-11a7 7 0 0 0-7-7Z" fill="#fff"/><circle cx="7" cy="7" r="2.6" fill="#1A1B1C"/></svg></span></span>
+  <span class="hd"><span><b>${cardEsc(u.name)}</b><span class="crew" title="${crew}">${crew}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 19 19 5M8 5h11v11"/></svg></span>
+  <span class="pic"><span class="art"></span><span class="id"><span class="pc"></span><span class="no"></span></span></span>
+  <span class="meta"><span class="on"><i>Online</i></span><span class="gps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="1.6"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8"/></svg>GPS</span><span class="lte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 9.5a13 13 0 0 1 18 0M6.4 13.2a8 8 0 0 1 11.2 0M9.7 16.8a3.4 3.4 0 0 1 4.6 0"/></svg>LTE</span></span>
+  <span class="tl"><span class="from" title="On duty since"></span><span class="kph"><span class="spd" data-unit="${u.id}">0</span> ${window.MEAS.spd}</span><span class="timer" data-unit="${u.id}" title="Time on duty">0:00:00</span></span>
+  <span class="bar2" aria-hidden="true"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-3.2l2-.8 2.2-4.2h8.2L18.6 12l2.4.8V16h-2.4M8.6 16h6.8M5.4 16H3"/><circle cx="7" cy="16.4" r="1.7"/><circle cx="17" cy="16.4" r="1.7"/></svg></i></span>
+</button>`; };
+  const put = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
+  window.dressCards = list => { for (const u of list) {
+      const T = u.trail ||= [], l = T[T.length - 1], d = l ? Math.hypot(u.x - l[0], u.y - l[1]) : 0;       // where it has driven while this page was open
+      if (d > 160) T.length = 0; if (!l || d > 5) { T.push([u.x, u.y]); if (T.length > 70) T.shift(); u.trailN = (u.trailN || 0) + 1; }
+      const el = document.querySelector(`.rail .veh[data-unit="${CSS.escape(u.id)}"]`); if (!el) continue;
+      const art = artOf(u), a = el.querySelector('.art'); if (a.dataset.art !== art) { a.dataset.art = art; a.style.backgroundImage = `url("units/${art}.webp")`; a.parentNode.title = u.model || ''; }
+      const st = (window.UNIT_STATUS || {})[u.name], c = callOf(u); el.classList.toggle('oncall', !!c);
+      put(el.querySelector('.on i'), st || (c ? ['Assigned', 'En route', 'On scene'][c.stage || 0] || 'On call' : 'Online'));
+      put(el.querySelector('.pc'), u.postal ? 'P' : ''); put(el.querySelector('.no'), String(u.postal || u.uid || '')); el.querySelector('.id').title = u.postal ? 'Postal ' + u.postal : '';
+      el.querySelector('.gps').classList.toggle('late', !!u.gone); put(el.querySelector('.from'), clock(u.startedAt)); } };
+  addEventListener('calls', () => window.dressCards(units)); addEventListener('unitsupdate', () => window.dressCards(units));
+  // the map's streets as a plain dark picture, one for Liberty County and one for ERA's Redgum
+  const ERA = window.OVERSITE?.game === 'era';
+  const railMap = () => ERA ? 'units/streets-era.webp' : 'units/streets.webp';
+  const railWay = m => { const { el, u } = m, svg = el.querySelector('.way'), c = callOf(u), go = c && Number.isFinite(c.x) && !ERA; let pts;
+    if (go) { const off = m.route ? Math.hypot(u.x - m.route[0][0], u.y - m.route[0][1]) : 0, t = performance.now();
+      if (!m.route || m.rFor !== c.startedAt || m.rGen !== window.ROUTE_GEN || (off > 14 && t - m.rAt > 1500)) { m.route = window.roadRoute(u.x, u.y, c.x, c.y); m.rFor = c.startedAt; m.rGen = window.ROUTE_GEN; m.rAt = t; m.rN = (m.rN || 0) + 1; }
+      pts = [[u.x, u.y], ...m.route.slice(1)]; }
+    else { m.route = null; pts = [...u.trail || [], [u.x, u.y]]; }
+    // frame the unit and its call together when they're near enough, otherwise stay on the unit
+    let cx = u.x, cy = u.y, view = 380; if (go) { const dx = Math.abs(c.x - u.x), dy = Math.abs(c.y - u.y), need = Math.max(380, dx * 1.5 + 60, (dy * 1.9 + 60) * m.w / m.h); if (need <= 1100) { view = need; cx = (u.x + c.x) / 2; cy = (u.y + c.y) / 2; } }
+    m.view += (view - m.view) * .12; m.ox = (m.ox || 0) + (cx - u.x - (m.ox || 0)) * .12; m.oy = (m.oy || 0) + (cy - u.y - (m.oy || 0)) * .12;
+    const s = m.w / m.view, vw = m.view, vh = m.h / s; m.cx = u.x + m.ox; m.cy = u.y + m.oy + vh * .15;
+    svg.setAttribute('viewBox', `${(m.cx - vw / 2).toFixed(1)} ${(m.cy - vh / 2).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
+    const key = `${go ? 'c' + m.rN : 't' + (u.trailN || 0)}|${u.x.toFixed(0)}|${u.y.toFixed(0)}`; if (key !== m.wKey) { m.wKey = key; svg.firstChild.setAttribute('d', pts.length > 1 ? 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') : ''); }
+    const dst = svg.lastChild; if (go) { dst.setAttribute('cx', c.x); dst.setAttribute('cy', c.y); } dst.setAttribute('r', go ? (3.2 / s).toFixed(2) : 0); };
+  // cards scrolled out of the rail aren't redrawn
+  const seen = window.IntersectionObserver ? new IntersectionObserver(es => { for (const e of es) e.target.offscreen = !e.isIntersecting; }) : null;
+  const watchCards = () => { if (seen) { seen.disconnect(); for (const el of document.querySelectorAll('.rail .mini.live')) seen.observe(el); } };
+  // pick a card: it lights up and the map goes to the unit
+  document.querySelector('.fleet').addEventListener('click', e => { const el = e.target.closest('.veh'); if (!el) return; for (const x of document.querySelectorAll('.rail .veh')) x.setAttribute('aria-pressed', x === el);
+    const u = units.find(x => x.id === el.dataset.unit), in3d = document.body.classList.contains('mode-3d'), m = in3d ? window.map3d : window.map2d; if (u && m?.flyTo) in3d ? m.flyTo(u.x, u.y, 420, 0.9, true) : m.flyTo(u.x, u.y, 1.6); });
   let units = HOSTED ? [] : JSON.parse(document.getElementById('units').textContent);
   if (HOSTED) { const fl = document.querySelector('.fleet'); if (fl) fl.innerHTML = '<div class="empty" style="padding:18px 6px;color:var(--dim);font-size:12.5px;line-height:1.5">No units on duty. Players on a mapped team appear here as soon as the server link is set up.</div>';
     const on = document.getElementById('statOnline'); if (on) on.textContent = '0'; }
@@ -2286,6 +2258,8 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const CRUISE = { pd: 38, fd: 30, dot: 26 };                                  // demo cruising speed, mph
   for (const u of units) { u.startedAt = now0 - u.since * 1000; u.speed = (CRUISE[u.dept] || 30) / (2.237 * seg[u.route][seg[u.route].length - 1]); Object.assign(u, at(u.route, u.t)); }
   window.UNITS = units; window.DEMO_UNITS = units;
+
+  if (!HOSTED) document.querySelector('.fleet').innerHTML = units.map((u, i) => unitCard(u, !i)).join('');
 
   // department chips: counts from the unit list, click to filter the cards
   const countUnits = () => { const counts = { all: units.length, pd: 0, fd: 0, dot: 0 }; for (const u of units) counts[u.dept]++;
@@ -2305,7 +2279,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   // map slides out from under the dots, so every box is watched and re-measured when it resizes
   const ro = window.ResizeObserver ? new ResizeObserver(es => { for (const e of es) { const m = minis.find(x => x.el === e.target); if (!m) continue; const r = e.target.getBoundingClientRect(); m.w = r.width; m.h = r.height; } if (minis[0]) { w = minis[0].w || 0; h = minis[0].h || 0; } }) : null;
   const bind = () => { const find = el => units.find(x => x.id === el.dataset.unit);
-    minis = [...document.querySelectorAll('.mini.live')].map(el => ({ el, u: find(el) })).filter(m => m.u); if (ro) { ro.disconnect(); for (const m of minis) ro.observe(m.el); }
+    minis = [...document.querySelectorAll('.mini.live')].map(el => ({ el, u: find(el), rail: !!el.closest('.rail') })).filter(m => m.u); watchCards(); if (ro) { ro.disconnect(); for (const m of minis) ro.observe(m.el); }
     timers = [...document.querySelectorAll('.timer[data-unit]')].map(el => ({ el, u: find(el) })).filter(m => m.u);
     spds = [...document.querySelectorAll('.spd[data-unit]')].map(el => ({ el, u: find(el) })).filter(m => m.u);
     bars = [...document.querySelectorAll('.veh[data-unit]')].map(el => ({ el: el.querySelector('.bar2'), u: find(el) })).filter(m => m.u); };
@@ -2317,11 +2291,11 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const seaOf = url => /darkmode/.test(url) ? '#111113' : /-dark\./.test(url) ? '#04070E' : '#3E6972';
   // close-up MDT maps use the high-detail picture (light map on the hosted site), so streets stay sharp when zoomed right in
   const HD = 'liberty-county-hd.jpg', hdOk = url => /^https?:$/.test(location.protocol) && !/dark/.test(url);
-  const bgFor = m => m.el.classList.contains('tmap') && m.view < 700 && hdOk(curMap) ? HD : curMap;
-  let curMap = MAP; const setMini = url => { curMap = url; for (const m of minis) { m.bg = bgFor(m); m.el.style.backgroundImage = `url("${m.bg}")`; m.el.style.backgroundColor = seaOf(url); } };
+  const bgFor = m => m.rail ? railMap(m, curMap) : m.el.classList.contains('tmap') && m.view < 700 && hdOk(curMap) ? HD : curMap;
+  let curMap = MAP; const setMini = url => { curMap = url; for (const m of minis) { m.bg = bgFor(m); m.el.style.backgroundImage = `url("${m.bg}")`; m.el.style.backgroundColor = m.rail ? '#141516' : seaOf(url); } };
   if (MAP) setMini(MAP);
   addEventListener('maptheme', e => { const l = document.getElementById('mapsrc-mini')?.getAttribute('href') || document.getElementById('mapsrc')?.getAttribute('href'), d = document.getElementById('mapsrc-dark')?.getAttribute('href') || document.querySelector('.view img')?.dataset.dark; setMini(e.detail.theme === 'dark' ? (d || l) : (l || d)); });
-  let w = 0, h = 0; const measure = () => { for (const m of minis) { const r = m.el.getBoundingClientRect(); m.w = r.width; m.h = r.height; m.view = m.el.classList.contains('tmap') ? 520 : VIEW; m.base = m.view; } w = minis[0]?.w || 0; h = minis[0]?.h || 0; };
+  let w = 0, h = 0; const measure = () => { for (const m of minis) { const r = m.el.getBoundingClientRect(); m.w = r.width; m.h = r.height; m.view = m.rail ? 380 : m.el.classList.contains('tmap') ? 520 : VIEW; m.base = m.view; } w = minis[0]?.w || 0; h = minis[0]?.h || 0; };
   measure(); addEventListener('resize', measure); addEventListener('mdt', () => setTimeout(measure, 650)); addEventListener('viewchange', () => setTimeout(measure, 50));
 
   // GPS on the MDT maps: the road route from your unit to the call you're on, redrawn as you drive, zoomed so both fit
@@ -2351,13 +2325,15 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
       u.t += u.dir * u.speed * dt; if (u.t > 1) { u.t = 1; u.dir = -1; } if (u.t < 0) { u.t = 0; u.dir = 1; }
       const p = at(u.route, u.t); u.x = p.x; u.y = p.y; if (u.dir < 0) p.heading += Math.PI; u.heading = p.heading; }
     if (w && ts - miniT >= 33 && document.body.dataset.view !== 'status' && document.body.dataset.view !== 'fire') { miniT = ts; const sc = w / VIEW; const size = 2000 * sc;
-      for (const m of minis) { const { el, u } = m; if (el.hidden || el.closest('[hidden]') || !m.w) continue; if (!m.w) continue; if (m.base && el.classList.contains('tmap')) gps(m, ts); const s2 = m.w / m.view, size2 = 2000 * s2;
-        el.style.backgroundSize = `${size2}px ${size2}px`; if (curMap && m.bg !== bgFor(m)) { m.bg = bgFor(m); el.style.backgroundImage = `url("${m.bg}")`; } const fx = m.cx ?? u.x, fy = m.cy ?? u.y; el.style.backgroundPosition = `${m.w/2 - fx*s2}px ${m.h/2 - fy*s2}px`; el.style.setProperty('--ox', ((u.x - fx) * s2).toFixed(1) + 'px'); el.style.setProperty('--oy', ((u.y - fy) * s2).toFixed(1) + 'px');
+      for (const m of minis) { const { el, u } = m; if (el.hidden || el.closest('[hidden]') || !m.w) continue; if (m.rail && el.offscreen) continue; if (m.base && el.classList.contains('tmap')) gps(m, ts); const s2 = m.w / m.view, size2 = 2000 * s2;
+        el.style.backgroundSize = `${size2}px ${size2}px`; if (curMap && m.bg !== bgFor(m)) { m.bg = bgFor(m); el.style.backgroundImage = `url("${m.bg}")`; } const fx = m.cx ?? u.x, fy = m.cy ?? (m.rail ? u.y + m.h * .15 / s2 : u.y); if (m.rail) railWay(m, fx, fy); el.style.backgroundPosition = `${m.w/2 - fx*s2}px ${m.h/2 - fy*s2}px`; el.style.setProperty('--ox', ((u.x - fx) * s2).toFixed(1) + 'px'); el.style.setProperty('--oy', ((u.y - fy) * s2).toFixed(1) + 'px');
+        if (m.rail) continue;
         el.querySelector('.pin').style.transform = `rotate(${u.heading + Math.PI/2}rad)`; const nh = !!u.live && !u.headingKnown; if (el.classList.contains('nohead') !== nh) el.classList.toggle('nohead', nh); } }
     if (ts - tick >= 1000) { tick = ts; const now = Date.now();
       for (const { el, u } of spds) el.textContent = MEAS.speed(u.live ? u.mph : (u.task ? (u.task.i >= u.task.path.length - 1 ? 0 : Math.round(u.task.mps * 2.237)) : Math.round(u.speed * seg[u.route][seg[u.route].length-1] * 2.237 * (0.92 + 0.16 * Math.abs(Math.sin(ts / 4000 + u.t * 9))))));
       for (const { el, u } of timers) { const s = Math.floor((now - u.startedAt) / 1000);
         el.textContent = `${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+      dressCards(units);
       for (const { el, u } of bars) if (el) el.style.setProperty('--p', Math.min(100, (now - u.startedAt) / 36e5 / 8 * 100).toFixed(1) + '%'); }
     requestAnimationFrame(loop);
   };
@@ -2374,73 +2350,56 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
 })();
 </script>
 <script>
-/* ── Unit Availability: real chart over shift data ── */
+/* ── Unit Availability: the share of units on duty that are free, over the last 12 hours ── */
 (() => {
-  const svg = document.getElementById('avSvg'), num = document.getElementById('avNum'), sub = document.getElementById('avSub'),
-        xs = document.getElementById('avXs'), hov = document.getElementById('avHov'), plot = document.getElementById('avPlot');
+  const $ = id => document.getElementById(id), svg = $('avSvg'), num = $('avNum'), sub = $('avSub'), xs = $('avXs'), ax = $('avAx'), hov = $('avHov'), plot = $('avPlot');
   if (!svg) return;
-  const TARGET = 80, START = 9, END = 21, STEP = 0.5;           // shift window, half-hour samples
-  const PLOT_W = 252, TOP = 8, BOT = 84;                          // drawing area inside the 300x86 viewBox
-  let seed = 23; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  // one sample per half hour: units on duty and how many of them are free (not on a call)
-  const data = [];
-  for (let h = START; h <= END; h += STEP) { if (window.HOSTED) { data.push({ h, onduty: 0, avail: 0 }); continue; }
-    const onduty = Math.round(17 + 9 * Math.sin((h - 8) / 14 * Math.PI) + rnd() * 3);
-    const busy = Math.round(2 + rnd() * 5 + (h >= 17 && h <= 19 ? 3 : 0));
-    data.push({ h, onduty, avail: Math.max(0, onduty - busy) });
-  }
-  const pct = d => d.onduty ? d.avail / d.onduty * 100 : 0;
-  const X = i => i / (data.length - 1) * PLOT_W;
-  const Y = v => BOT - (v / 100) * (BOT - TOP);
-  const fmt = h => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
+  const TARGET = 80, LOW = 50, STEP = 6e5, N = 73, H = 92, TOP = 17, BOT = 88, HOSTED = window.HOSTED;   // a reading every 10 minutes
+  let W = 300, data = [];                                       // { at, on, free }: on 0 = nobody was on duty, so no line there
+  const slot = t => Math.floor(t / STEP) * STEP;
+  const blank = () => { const end = slot(Date.now()); return Array.from({ length: N }, (_, i) => ({ at: end - (N - 1 - i) * STEP, on: 0, free: 0 })); };
+  data = blank();
+  if (!HOSTED) { let seed = 23, v = 78; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    data.forEach((d, i) => { v += (rnd() - .5) * 9 + (72 - v) * .12; const dip = Math.max(0, 1 - Math.abs(i - 8) / 3) * 34, up = Math.max(0, 1 - Math.abs(i - 33) / 3.5) * 24 + Math.max(0, 1 - Math.abs(i - 61) / 3) * 22; d.on = 100; d.free = Math.max(8, Math.min(100, Math.round(v - dip + up))); }); }
+  const pct = d => d.on ? d.free / d.on * 100 : null;
+  const X = i => i / (N - 1) * W, Y = v => BOT - v / 100 * (BOT - TOP), F = n => n.toFixed(1);
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const runs = ok => { const out = []; let a = -1; for (let i = 0; i <= N; i++) { const v = i < N ? pct(data[i]) : null, y = v !== null && ok(v); if (y && a < 0) a = i; if (!y && a >= 0) { out.push([a, i - 1]); a = -1; } } return out; };
+  const line = (a, b) => { let d = '', up = false; for (let i = a; i <= b; i++) { const v = pct(data[i]); if (v === null) { up = false; continue; } d += (up ? 'L' : 'M') + F(X(i)) + ' ' + F(Y(v)); up = true; } return d; };
+  const best = r => Math.max(...data.slice(r[0], r[1] + 1).map(pct));
 
-  const render = () => {
-    const maxOn = Math.max(...data.map(d => d.onduty)) || 1;
-    const bw = PLOT_W / data.length * 0.55;
-    let g = '<g stroke="rgba(240,242,245,.07)" stroke-width="1">';
-    for (const v of [100, 75, 50, 25]) g += `<line x1="0" y1="${Y(v)}" x2="${PLOT_W}" y2="${Y(v)}"/>`;
-    g += '</g><g fill="rgba(240,242,245,.09)">';
-    data.forEach((d, i) => { const h = (d.onduty / maxOn) * (BOT - TOP) * 0.8; g += `<rect x="${X(i) - bw / 2}" y="${BOT - h}" width="${bw}" height="${h}"/>`; });
-    g += '</g>';
-    // highlight the two best half-hours
-    const top2 = [...data.keys()].sort((a, b) => pct(data[b]) - pct(data[a])).slice(0, 2);
-    for (const i of top2) g += `<rect x="${X(i) - bw}" y="${TOP}" width="${bw * 2}" height="${BOT - TOP}" fill="rgba(240,242,245,.10)"/>`;
-    // target
-    g += `<line x1="0" y1="${Y(TARGET)}" x2="${PLOT_W}" y2="${Y(TARGET)}" stroke="#E9A24C" stroke-width="1" stroke-dasharray="3 3" opacity=".8"/>`;
-    g += `<text x="${PLOT_W - 2}" y="${Y(TARGET) - 3}" font-size="7.5" fill="#E9A24C" text-anchor="end" font-family="inherit">${TARGET}%</text>`;
-    // availability line
-    const pts = data.map((d, i) => `${X(i)} ${Y(pct(d))}`);
-    g += `<path d="M${pts.join(' L')}" fill="none" stroke="#F0F2F5" stroke-width="1.3" stroke-linejoin="round"/>`;
-    for (const i of top2) g += `<circle cx="${X(i)}" cy="${Y(pct(data[i]))}" r="2.4" fill="#F0F2F5"/>`;
-    g += '<line id="avCur" x1="-10" y1="' + TOP + '" x2="-10" y2="' + BOT + '" stroke="rgba(240,242,245,.35)" stroke-width="1"/>';
-    svg.innerHTML = g;
-    const last = data[data.length - 1], p = pct(last);
-    num.innerHTML = Math.floor(p) + '.<span class="d">' + Math.round((p % 1) * 10) + '</span>';
-    sub.textContent = `${last.avail} of ${last.onduty} units free`;
-    num.style.color = p < TARGET - 15 ? 'var(--red)' : '';
-    xs.innerHTML = [9, 12, 15, 18, 21].map(h => `<span>${fmt(h)}</span>`).join('');
-  };
+  const render = () => { svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    let g = '<defs><linearGradient id="avBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient></defs>';
+    // the best stretches stand out, unless it was above target nearly all day
+    const top = runs(v => v > TARGET).filter(r => r[1] > r[0] && r[1] - r[0] < N / 5).sort((a, b) => best(b) - best(a)).slice(0, 2), low = runs(v => v < LOW);
+    for (const [a, b] of top) g += `<rect x="${F(X(a))}" y="${Y(TARGET)}" width="${F(X(b) - X(a))}" height="${BOT - Y(TARGET)}" fill="url(#avBar)"/>`;
+    g += `<path d="${line(0, N - 1)}" fill="none" stroke="#77797A" stroke-width=".9" stroke-linejoin="round"/>`;
+    g += `<line x1="0" y1="${Y(TARGET)}" x2="${W}" y2="${Y(TARGET)}" stroke="#D6D8D8" stroke-width=".8" stroke-dasharray="4 4"/>`;
+    const mark = ([a, b], c) => { const p = line(a, b); return `<path d="${p}" fill="none" stroke="${c}" stroke-width="1.3" stroke-linejoin="round"/>` + [a, b].map(i => `<circle cx="${F(X(i))}" cy="${F(Y(pct(data[i])))}" r="1.9" fill="${c}"/>`).join(''); };
+    for (const r of top) g += mark(r, '#fff'); for (const r of low) g += mark(r, '#E08A3C');
+    g += `<line id="avCur" x1="-10" y1="${TOP}" x2="-10" y2="${BOT}" stroke="rgba(255,255,255,.35)"/>`; svg.innerHTML = g;
+    const last = data[N - 1], p = pct(last); if (p === null) num.textContent = '—'; else num.innerHTML = p.toFixed(1).replace('.', '.<span class="d">') + '</span>';
+    num.nextElementSibling.hidden = p === null; num.parentNode.style.color = p !== null && p < LOW ? 'var(--ro)' : '';
+    sub.textContent = !last.on ? 'No units on duty' : `${last.free} of ${last.on} ${last.on === 1 ? 'unit' : 'units'} free`;
+    ax.innerHTML = `<span style="top:3px">&gt;${TARGET}%</span>` + [100, 75, 50, 25].map(v => `<span style="top:${Y(v)}px">${v}%</span>`).join('');
+    xs.innerHTML = [0, 1, 2, 3, 4].map(k => { const i = 6 + k * 15; return `<span style="left:${F(X(i))}px">${new Date(data[i].at).toLocaleTimeString([], { hour: 'numeric' })}</span>`; }).join(''); };
 
-  // hover / keyboard readout
-  const show = i => { const d = data[i], r = plot.getBoundingClientRect();
-    const px = X(i) / 300 * r.width;
-    hov.innerHTML = `<b>${fmt(d.h)}</b> · <b>${Math.round(pct(d))}%</b> · ${d.avail}/${d.onduty} free`; hov.style.left = Math.min(Math.max(px, 44), r.width - 60) + 'px'; hov.hidden = false;
-    const cur = svg.querySelector('#avCur'); cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); };
+  // hover and arrow keys read out one moment
+  const show = i => { const d = data[i], p = pct(d); hov.innerHTML = `${clock(d.at)} <b>${p === null ? 'Nobody on duty' : Math.round(p) + '% free'}</b>`; hov.hidden = false;
+    const half = hov.offsetWidth / 2; hov.style.left = Math.min(Math.max(X(i), half), plot.clientWidth - half) + 'px'; const cur = svg.querySelector('#avCur'); cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); };
   const hide = () => { hov.hidden = true; const cur = svg.querySelector('#avCur'); cur.setAttribute('x1', -10); cur.setAttribute('x2', -10); };
-  plot.addEventListener('pointermove', e => { const r = plot.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 300;
-    if (x > PLOT_W) return hide(); show(Math.round(x / PLOT_W * (data.length - 1))); });
-  plot.addEventListener('pointerleave', hide);
-  // live data: the current half-hour reflects the real roster (units on duty, minus those on a call)
-  const liveSample = () => { const U = window.UNITS || []; if (!window.HOSTED && !(U.length && U[0].live)) return; if (U.length && !U[0].live) return; const C = window.CALLS || [];
-    const now = new Date(), hh = now.getHours() + (now.getMinutes() >= 30 ? 0.5 : 0), idx = Math.max(0, Math.min(data.length - 1, Math.round((hh - START) / STEP)));
-    const slot = data[idx]; slot.onduty = U.length; slot.avail = U.filter(u => !C.some(c => onIt(c, u.name))).length; const last = data[data.length - 1]; if (slot !== last) { last.onduty = slot.onduty; last.avail = slot.avail; } render(); };
-  addEventListener('units', liveSample); addEventListener('calls', liveSample); if (window.HOSTED) { render(); sub.textContent = 'No units on duty'; }
-  let ki = data.length - 1;
-  plot.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') ki = Math.max(0, ki - 1); else if (e.key === 'ArrowRight') ki = Math.min(data.length - 1, ki + 1); else return; e.preventDefault(); show(ki); });
+  plot.addEventListener('pointermove', e => { const x = e.clientX - svg.getBoundingClientRect().left; if (x < 0 || x > W) return hide(); show(Math.round(x / W * (N - 1))); });
+  plot.addEventListener('pointerleave', hide); plot.addEventListener('blur', hide); let ki = N - 1;
+  plot.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') ki = Math.max(0, ki - 1); else if (e.key === 'ArrowRight') ki = Math.min(N - 1, ki + 1); else return; e.preventDefault(); show(ki); });
 
-  // live feed: the current half-hour keeps moving as units take and clear calls
-  setInterval(() => { const d = data[data.length - 1]; d.avail = Math.max(0, Math.min(d.onduty, d.avail + (rnd() < 0.5 ? -1 : 1))); render(); }, 4000);
-  render();
+  // the newest reading is the roster right now: units on duty, minus those on a call
+  const roll = () => { const end = slot(Date.now()); while (data[N - 1].at < end) { const l = data[N - 1]; data.push({ at: l.at + STEP, on: l.on, free: l.free }); data.shift(); } };
+  const live = () => { roll(); const U = window.UNITS || []; if (HOSTED || U.length) { const C = window.CALLS || [], l = data[N - 1]; l.on = U.length; l.free = U.filter(u => !C.some(c => onIt(c, u.name))).length; } if (hov.hidden) render(); };
+  // what the server has on record for the hours before this page was opened
+  const past = async () => { const api = window.OVERSITE?.api; if (!api) return; try { const r = await fetch(api + '/availability', { credentials: 'same-origin' }); if (!r.ok) return; const j = await r.json(); roll();
+      for (const [at, on, free] of j.points || []) { const d = data.find(x => x.at === at); if (d && d !== data[N - 1]) { d.on = on; d.free = free; } } live(); } catch (e) {} };
+  addEventListener('units', live); addEventListener('calls', live); setInterval(live, 60000); live(); past(); setInterval(past, 6e5);
+  const size = () => { const w = svg.clientWidth; if (w && Math.abs(w - W) > .5) { W = w; render(); } }; if (window.ResizeObserver) new ResizeObserver(size).observe(plot); size(); render();
 })();
 </script>
 <script>
@@ -3212,10 +3171,6 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   window.addEventListener('resize', fit);
   fit();
 
-  // ── tabs / toggles (visual only) ──
-  document.querySelectorAll('.veh').forEach(b => b.onclick = () => {
-    document.querySelectorAll('.veh').forEach(x => x.setAttribute('aria-pressed', x === b));
-  });
 })();
 </script>
 <script id="community">
@@ -4420,24 +4375,12 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
 
   // ── cards ──
   const fleet = document.querySelector('.fleet'); const demoHTML = fleet ? fleet.innerHTML : ''; const demoUnits = window.UNITS;
-  const badge = k => `<span class="badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k === 'cruiser' ? 'car' : 'truck']}</svg></span>`;
-  const cardHTML = (u, sel) => { const crew = esc(u.crew.join(', '));
-    return `<button class="card veh dept-${u.dept}" role="listitem" data-unit="${u.id}" aria-pressed="${sel ? 'true' : 'false'}">
-  <div class="hd"><div><b>${esc(u.name)}</b><small class="crew" title="${crew}">${crew}</small></div><span class="id"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/></svg>${esc(u.uid)}</span></div>
-  <div class="pic">${badge(u.kind)}<div class="vinfo"><b>${esc(u.model)}</b><small><span class="code">${esc(codeText(u))}</span> · <span class="spd" data-unit="${u.id}">0</span> ${MEAS.spd}</small></div></div>
-  <div class="meta"><span class="on">Online</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="5"/></svg>GPS</span><span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h4v-4H2zM9 20h4v-8H9zM16 20h4V6h-4z"/></svg>LTE</span></div>
-  <div class="mini live" data-unit="${u.id}" aria-label="Live position of ${esc(u.name)}"><span class="ring"></span><span class="pin"></span></div>
-  <div class="tl"><span>Active</span><span class="bar2"></span><span class="timer" data-unit="${u.id}">0:00:00</span></div>
-</button>`; };
-  // the unit card's small line: the 10-code the unit picked in its MDT, then where it is
-  const codeText = u => { const st = (window.UNIT_STATUS || {})[u.name]; return [st, u.postal ? 'Postal ' + u.postal : ''].filter(Boolean).join(' · ') || '10-8'; };
   let shownIds = '', demoCleared = false;
   const publish = list => { const ids = list.map(u => u.id).join('|');
     if (ids !== shownIds) { shownIds = ids; const sel = fleet?.querySelector('[aria-pressed="true"]')?.dataset.unit;
-      if (fleet) fleet.innerHTML = list.length ? list.map((u, i) => cardHTML(u, sel ? u.id === sel : i === 0)).join('') : '<div class="empty" style="padding:18px 6px;color:var(--dim)">No units on duty. Players need a callsign on a mapped team.</div>';
+      if (fleet) fleet.innerHTML = list.length ? list.map((u, i) => unitCard(u, sel ? u.id === sel : i === 0)).join('') : '<div class="empty" style="padding:18px 6px;color:var(--dim)">No units on duty. Players need a callsign on a mapped team.</div>';
       window.UNITS = list; if (!demoCleared) { demoCleared = true; clearDemo(); } dispatchEvent(new CustomEvent('units', { detail: { live: true } })); }
-    else for (const u of list) { const card = fleet?.querySelector(`[data-unit="${u.id}"]`); if (!card) continue; const code = card.querySelector('.code'); if (code) code.textContent = codeText(u);
-      const vb = card.querySelector('.vinfo b'); if (vb && vb.textContent !== u.model) vb.textContent = u.model; }   // the vehicle changes as they get in and out
+    else dressCards(list);   // what a unit drives, where it is and what it's on change as they go
     dispatchEvent(new CustomEvent('unitsupdate')); };                 // every snapshot: labels that show postal or street refresh
   const clearDemo = () => { const C = window.CALLS || []; for (let i = C.length - 1; i >= 0; i--) if (!C[i].live) C.splice(i, 1); window.demoCalls?.stop(); dispatchEvent(new CustomEvent('calls')); };
   const restoreDemo = () => { if (!fleet || shownIds === '') return; fleet.innerHTML = demoHTML; shownIds = ''; units.clear(); lastUnits = null; window.UNITS = demoUnits; demoCleared = false; if (!HOSTED) window.demoCalls?.start(); dispatchEvent(new CustomEvent('units', { detail: { live: false } })); };
@@ -4494,7 +4437,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
     const now = Date.now(), age = (now - lastUpdate) / 1000, rate = eventTimes.length / Math.min(10, Math.max(1, (now - eventTimes[0]) / 1000));
     if (age > 20) { feedEl.textContent = `No data for ${Math.round(age)}s`; feedEl.className = 'feed off'; return; }
     const move = fixAt ? (now - fixAt) / 1000 : null;
-    feedEl.textContent = (streaming() ? `Live ${rate.toFixed(1)}/s` : `Polling ${rate.toFixed(1)}/s`) + (move == null ? '' : move < 3 ? ' · moving' : ` · last move ${Math.round(move)}s ago`);
+    feedEl.textContent = (streaming() ? `Live ${rate.toFixed(1)}/s` : `Polling ${rate.toFixed(1)}/s`) + (move == null ? '' : move < 3 ? ' · moving' : ` · moved ${Math.round(move)}s ago`);
     feedEl.className = 'feed ' + (move != null && move > 10 ? 'stale' : 'on'); };
   setInterval(feedTick, 500);
   const poll = async () => { if (inflight) return; inflight = true;
