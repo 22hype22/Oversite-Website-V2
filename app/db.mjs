@@ -71,7 +71,7 @@ try { db.exec('ALTER TABLE users ADD COLUMN license TEXT'); } catch (e) {}
 try { db.exec('ALTER TABLE users ADD COLUMN premium_until INTEGER NOT NULL DEFAULT 0'); } catch (e) {}
 try { db.exec('ALTER TABLE users ADD COLUMN premium_bill TEXT'); } catch (e) {}
 try { db.exec('ALTER TABLE users ADD COLUMN site_mod INTEGER NOT NULL DEFAULT 0'); } catch (e) {}   // can open the moderation panel   // a person's own Premium bought through Stripe: { customer, sub, plan, cancel }   // Premium a site admin gave the person: every server they own has it
-// who is signed in to a department's MDT on a server, and at what rank; stays until they sign out
+// the rank each person picked in a department's MDT on a server; stays until they change or clear it
 db.exec('CREATE TABLE IF NOT EXISTS mdt_signin (community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, dept TEXT NOT NULL, rank TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (community_id, user_id, dept))');
 db.exec(`CREATE TABLE IF NOT EXISTS reports (
   id INTEGER PRIMARY KEY, community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,

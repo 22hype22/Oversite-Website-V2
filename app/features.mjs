@@ -44,7 +44,7 @@ export const GROUPS = [
     F('notifications', 'Notifications bell', 'The bell in the top bar.', { hide: ['.bar .icons button[aria-label="Notifications"]'] })] },
 
   { title: 'Every department MDT', items: [
-    F('mdtsignin', 'MDT sign-in', 'Signing in to the MDT with a license card, rank and password.'),
+    F('mdtsignin', 'MDT ranks', 'Picking your rank in the menu under your name in the MDT. Supervisor ranks can approve warrants.'),
     F('hospital', 'Hospital', 'A Hospital app in the Fire Department MDT: EMS send the hospital a pre-alert (the patient, what they need, how to treat them, the response code), the hospital sees each ambulance’s live ETA and both sides message each other.', { parent: 'dept_fd', hide: ['#mdt .tside [data-pane="hospital"]'] }),
     F('premises', 'Location notes', 'Notes pinned to places on the map: fire pre-incident plans (exits, hydrants, parking) and police premise notes. A 911 call near one brings it up for the units.', { hide: ['.pre-open', '.pda.premise'] }),
     F('unitpick', 'Unit picker', 'Picking your unit, like Engine 1 or Patrol, on the MDT home.', { hide: ['#fdMyUnit'] }),
@@ -222,7 +222,7 @@ export const WORDS = {
   unitlist: 'units cards officers list roster', unitfilter: 'filter chips departments tabs', availability: 'calls activity availability chart graph stats statistics online count', duty: 'on duty roster who is working shift',
   calls: 'calls 911 emergencies board list', volume: 'players online in game count graph chart hours', callalerts: 'alerts popup new call notification suggested units', callsound: 'sound tone beep ding audio noise alert sound', assign: 'assign send attach respond units to calls dispatch units',
   clearcall: 'clear close end finish resolve call', mapunits: 'pins dots players on map unit markers', mapcalls: 'call pins markers on map', mapzoom: 'zoom buttons recenter plus minus', mapstyle: 'map style theme dark mode light satellite layers',
-  search: 'search box find lookup top bar', notifications: 'bell notifications', mdtsignin: 'sign in login lock password license card rank', unitpick: 'unit callsign engine patrol pick choose',
+  search: 'search box find lookup top bar', notifications: 'bell notifications', mdtsignin: 'rank ranks supervisor sign in login', unitpick: 'unit callsign engine patrol pick choose',
   ridewith: 'ride along partner passenger teammate', unitstatus: '10 codes ten codes status buttons 10-8 10-7 busy available', activitylog: 'activity log history what i did', homecall: 'my call assigned call card',
   mdtstats: 'stats numbers counters', mdtcalls: 'calls list call details', mdtunits: 'units apparatus list', mdtmap: 'map inside mdt mini map', gps: 'gps directions navigation route waypoint satnav turn by turn voice directions',
   panic: 'panic emergency button 10-99 officer down help siren distress', reports: 'incident reports fire reports paperwork write ups',

@@ -26,7 +26,7 @@ const SETTING_CARDS = [
   ['One-off invite links', 'members', 'invite link single use one time'],
   ['Members', 'members', 'members roles staff admin mod co owner promote demote remove people list'],
   ['Premium', 'premium', 'premium subscription pay billing upgrade gold plan price cancel'],
-  ['MDT sign-in ranks', 'premium', 'ranks rank supervisor sign in mdt promotions'],
+  ['MDT ranks', 'premium', 'ranks rank supervisor sign in mdt promotions'],
   ['Proximity voice', 'premium', 'voice proximity chat talk hear microphone range muffle vc'],
   ['Your own ID card, front and back', 'premium', 'id card license drivers licence identification front back upload picture image custom state style design flip', 'pmArt']];
 const settingsIndex = () => [...FEATURES.flatMap(g => g.items.map(i => ({ k: i.key, t: i.name, g: g.title, a: i.about, w: i.words }))),
@@ -1043,14 +1043,14 @@ export const COMPARE = [['Dispatch live map, calls and units', true, true], ['Fi
   ['Explore listing, vote link and reviews', true, true], ['Staff shifts, records, leave and applications', true, true],
   ['Civilian businesses: shifts, menu and Shops', true, true], ['Business menu items', 'Up to 6', 'Up to 30'], ['Businesses per player', 'Up to 2', 'Up to 5'],
   ['Business managers, commission and bonuses', false, true], ['Business loans, ads, reviews and insights', false, true], ['Business colour, tagline, more locations and online sales', false, true], ['Automatic staff shifts while in game', false, true], ['Proximity chat', false, true], ['Server Staff CAD', false, true], ['Automatic plate and warrant checks', false, true],
-  ['Your logo on the CAD and MDT', false, true], ['Custom license card', false, true], ['Your own MDT sign-in ranks', false, true], ['Explore ads', false, '3 a month'],
+  ['Your logo on the CAD and MDT', false, true], ['Custom license card', false, true], ['Your own MDT ranks', false, true], ['Explore ads', false, '3 a month'],
   ['Priority support and feature requests', false, true], ['Gold check next to your name, in the CAD too', false, true], ['Your career: hours on duty, calls and records', false, true],
   ['Gold, holographic and obsidian license cards', false, true], ['Your own MDT sounds, colours and map', false, true], ['Early access to new features', false, true], ['Supporter role in Oversite\'s Discord', false, true]];
 const CMP_YES = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>', CMP_NO = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-label="Not included"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const cmpCell = v => v === true ? `<td class="y">${CMP_YES}</td>` : v === false ? `<td class="n">${CMP_NO}</td>` : `<td class="t">${esc(v)}</td>`;
 export const compareTable = () => `<table class="cmp"><thead><tr><th>Feature</th><th>Free</th><th class="pr">Premium</th></tr></thead><tbody>${COMPARE.map(([f, a, b]) => `<tr><td>${esc(f)}</td>${cmpCell(a)}${cmpCell(b).replace('<td class="', '<td class="pr ')}</tr>`).join('')}</tbody></table>`;
 export const FREE_FEATURES = ['Dispatch live map, calls and units', 'Phone app with alerts', 'Replay of the last hour', 'Fire, Police and DOT MDTs', 'Panic button', 'Police lookup, tickets, warnings and BOLOs', 'Police records from the last 30 days', 'Discord role linking', 'Explore listing, vote link and reviews', 'Staff shifts, records, leave and applications', 'Civilian businesses with shifts, a menu and Shops'];
-export const PREMIUM_FEATURES = ['30 days of Replay and AI incident reports', 'Proximity chat', 'Server Staff CAD', 'Custom license card', '3 Explore ads a month', 'Police records kept forever', 'Automatic plate and warrant checks', 'Your logo on the CAD and MDT', 'Your own MDT sign-in ranks', 'Automatic staff shifts while in game', 'Business managers, loans, ads, reviews and insights for everyone'];
+export const PREMIUM_FEATURES = ['30 days of Replay and AI incident reports', 'Proximity chat', 'Server Staff CAD', 'Custom license card', '3 Explore ads a month', 'Police records kept forever', 'Automatic plate and warrant checks', 'Your logo on the CAD and MDT', 'Your own MDT ranks', 'Automatic staff shifts while in game', 'Business managers, loans, ads, reviews and insights for everyone'];
 // what Premium on your own account adds, wherever you play (the list above is what a Premium server gets)
 export const PERSONAL_FEATURES = ['Gold check next to your name and on your unit', 'Your career: hours, calls and records', 'Gold, holographic and obsidian license cards', 'Your own MDT sounds, colours and map', 'Early access to new features', 'Supporter role in Oversite\'s Discord', 'Priority support and feature requests', 'Premium business tools on every business you own'];
 const PREM_CSS = `.pm-feat{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;column-gap:24px;border-top:1px solid var(--hair)}.pm-feat li{padding:9px 0;border-bottom:1px solid var(--hair);font-size:13.5px}
@@ -1083,7 +1083,7 @@ ${justBought ? '<p class="msg ok">Premium is on for this server. Thanks for supp
 ${prem.billing && canBuy ? '<div class="row"><button class="btn sm" id="pmPortal">Manage billing</button></div>' : ''}${canBuy ? boostBlock(c, prem, boost) : ''}
 <div class="pm-sub"><h3>Explore ads</h3><p class="note" id="pmCred">${prem.featured ? `${esc(c.name)} is at the top of Explore until ${new Date(prem.featured).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : `${prem.credits} of 3 left this month. Each one puts ${esc(c.name)} at the top of Explore for 24 hours.`}</p>
 ${canBuy ? `<button class="btn sm" id="pmBoost"${prem.featured || !prem.credits ? ' disabled' : ''}>Run an ad now</button>` : ''}</div>
-<div class="pm-sub"><h3>License card</h3><p class="note">What members scan to sign in to the MDT.</p>
+<div class="pm-sub"><h3>License card</h3><p class="note">Your server’s look on every player’s license card.</p>
 <div class="pm-lic"><form id="pmLic" autocomplete="off"><label for="pmLt">Title</label><input id="pmLt" maxlength="22" value="${esc(S.title || c.name.slice(0, 22))}"${canBuy ? '' : ' disabled'}>
 <div class="cols2"><div><label for="pmLc">Color</label><input id="pmLc" type="color" value="${esc(S.color || '#38542A')}" style="height:40px;padding:4px"${canBuy ? '' : ' disabled'}></div><div><label for="pmLs">Seal</label><select id="pmLs"${canBuy ? '' : ' disabled'}><option value="default"${S.seal !== 'icon' ? ' selected' : ''}>Liberty County seal</option><option value="icon"${S.seal === 'icon' ? ' selected' : ''}>Server icon</option></select></div></div>
 ${canBuy ? '<div class="row" style="margin-top:10px"><button class="btn sm pri">Save</button><button type="button" class="btn sm" id="pmLr">Reset</button></div><p class="msg" id="pmLm"></p>' : ''}</form><div class="pm-prev" id="pmPrev" aria-label="Preview"></div></div>
@@ -1338,12 +1338,12 @@ ${invites.length ? `<div class="invites">${invites.map(i => `<div class="inv"><d
 <div id="inBody"><p class="note">Loading…</p></div></section></div>
 <div class="st-pane" id="tab-premium" data-pane="premium" role="tabpanel" aria-labelledby="t-premium">
 ${premiumCard(c, role, prem, payments, justBought, boost, licenseArt)}
-${ranks ? `<section class="card" id="ranks" data-api="/c/${esc(c.slug)}/api" data-ranks="${esc(JSON.stringify(ranks))}" data-depts="${esc(JSON.stringify({ pd: c.settings.depts.pd?.name, fd: c.settings.depts.fd?.name, dot: c.settings.depts.dot?.name }))}"${prem.on ? '' : ' data-locked="1"'}><h2 class="hrow">MDT sign-in ranks<span class="tag">Premium</span></h2>
-${prem.on ? `<p class="note">The ranks members pick when they sign in to a department's MDT, lowest first. A <b>Supervisor</b> rank can approve and deny warrants.</p>
+${ranks ? `<section class="card" id="ranks" data-api="/c/${esc(c.slug)}/api" data-ranks="${esc(JSON.stringify(ranks))}" data-depts="${esc(JSON.stringify({ pd: c.settings.depts.pd?.name, fd: c.settings.depts.fd?.name, dot: c.settings.depts.dot?.name }))}"${prem.on ? '' : ' data-locked="1"'}><h2 class="hrow">MDT ranks<span class="tag">Premium</span></h2>
+${prem.on ? `<p class="note">The ranks members pick in the menu under their name in the MDT, lowest first. A <b>Supervisor</b> rank can approve and deny warrants.</p>
 <div class="bd-chips" id="rkDepts"></div><ol class="rk-list" id="rkList"></ol>
 <div class="row" style="margin-top:10px"><button type="button" class="btn sm" id="rkAdd">Add rank</button></div>
 <div class="row" style="margin-top:16px"><button type="button" class="btn pri" id="rkSave" disabled>Save ranks</button><button type="button" class="btn sm" id="rkReset">Reset to default</button></div><p class="msg" id="rkMsg"></p>
-<script src="/ranks-editor.js?v=2" defer></script>` : `<p class="note">Rename, add, remove and reorder the ranks members pick when they sign in to the MDT, and choose which ranks can approve warrants. Comes with Premium.</p>`}</section>` : ''}
+<script src="/ranks-editor.js?v=2" defer></script>` : `<p class="note">Rename, add, remove and reorder the ranks members pick in the MDT, and choose which ranks can approve warrants. Comes with Premium.</p>`}</section>` : ''}
 ${(() => { const V = c.settings.voice || {}, r = V.range || 'normal'; return `<section class="card" id="voice"><h2>Proximity voice</h2><p class="note">Players open the voice page next to ${GAMES[gameOf(c)].name} and hear the people near them in game. Voices fade with distance${V.muffle === false ? '' : ' and sound muffled through a vehicle'}.</p>
 <form id="vForm"><label class="chk"><input type="checkbox" id="vOn"${V.on ? ' checked' : ''}> Turn on proximity voice</label>
 <label for="vRange">Hearing range</label><select id="vRange">${[['short', 'Short, about 25 m'], ['normal', 'Normal, about 40 m'], ['long', 'Long, about 60 m']].map(([k, t]) => `<option value="${k}"${r === k ? ' selected' : ''}>${t}</option>`).join('')}</select>

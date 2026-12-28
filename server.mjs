@@ -663,7 +663,7 @@ const communityApi = async (req, res, slug, rest) => {
     if (sub === 'form/delete') return ok(staffhub.delForm(c, role, j.id));
     if (sub === 'app/decide') return ok(staffhub.decideApp(c, user, role, j.id, !!j.accept, j.note, !!j.mod));
     return json(res, { error: 'Not found.' }, 404); }
-  // signing in to a department's MDT with your license and rank; it stays until you sign out
+  // your rank in a department, picked in the MDT's name menu; it stays until you change or clear it
   if (rest === 'mdt/signin' && M === 'POST') { const j = await jsonBody(req), lk = j.div && divisions.list(c).some(d => d.id === j.div && d.kind === j.dept) ? j.div : j.dept, no = await lockedOut(c, user, role, lk); if (no) return json(res, { error: no, locked: lk }, 403); if (!validRank(j.dept, j.rank, ranksFor(c, premium.isPremium(c)))) return json(res, { error: 'Pick your rank.' }, 400);
     mdtSignin.set(c.id, user.id, j.dept, j.rank); return json(res, { ok: true, mdt: mdtSignin.mine(c.id, user.id) }); }
   if (rest === 'mdt/signout' && M === 'POST') { const j = await jsonBody(req); if (!RANKS[j.dept]) return json(res, { error: 'Bad request.' }, 400); mdtSignin.out(c.id, user.id, j.dept); return json(res, { ok: true, mdt: mdtSignin.mine(c.id, user.id) }); }

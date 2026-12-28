@@ -537,7 +537,8 @@
   .tmenu button,.tmenu a{width:100%;display:flex;align-items:center;gap:10px;padding:8px;border:0;border-radius:7px;background:none;color:#E9EAEC;font:13px inherit;font-family:inherit;text-align:left;cursor:pointer;text-decoration:none}
   .tmenu button:hover,.tmenu a:hover,.tmenu button:focus-visible,.tmenu a:focus-visible{background:rgba(255,255,255,.07);outline:none}
   .tmenu small.r{margin-left:auto;font-size:11px;color:var(--mute);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-  .tmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}.tmenu .tm-out{color:#FF8A82}
+  .tmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+  .tmenu .tm-rk{display:flex;align-items:center;gap:10px;padding:6px 8px;font-size:13px;color:#E9EAEC}.tmenu .tm-rk select{flex:1;min-width:0;height:32px;padding:0 8px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#1E2024;color:#E9EAEC;font:13px inherit;font-family:inherit;cursor:pointer}.tmenu .tm-rk select:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:1px}
   /* panic: hold the button in the MDT; dispatch gets a red bar, a siren and a 10-99 call */
   .tpanic{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:auto;height:40px;border-radius:10px;border:1.5px solid #E0453B;background:rgba(224,69,59,.1);color:#FF8A82;font:700 12.5px inherit;font-family:inherit;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;touch-action:none;user-select:none}
   .tpanic::before{content:"";position:absolute;inset:0;background:#E0453B;transform-origin:left;transform:scaleX(var(--hold,0))}
@@ -555,49 +556,6 @@
   @keyframes pbIn{from{opacity:0;transform:translateY(-8px)}}
   @keyframes pbPulse{50%{box-shadow:0 14px 40px rgba(0,0,0,.5),0 0 0 6px rgba(179,38,30,.35)}}
   @media (prefers-reduced-motion:reduce){.tpanic.on,.pb{animation:none}}
-  /* the MDT locks until you sign in: tap your license on the reader, pick your rank, type a password */
-  .screen.locked .tbody{display:none}
-  .tlock[hidden],.screen:not(.locked) .tlock{display:none!important}
-  .tlock{flex:1;min-height:0;display:grid;grid-template-columns:1.12fr 1fr;border-top:1px solid var(--line)}
-  .tl-rd{position:relative;overflow:hidden;border-right:1px solid var(--line);background:#0A0B0C}
-  .tl-pad{position:absolute;left:50%;top:50%;width:min(300px,76%);aspect-ratio:300/190;transform:translate(-50%,-50%);border-radius:12px;border:1px dashed rgba(255,255,255,.16);display:grid;place-items:center}
-  .tl-pad{animation:tlPad 2.2s ease-in-out infinite}
-  .tl-skip{position:absolute;top:14px;right:16px;z-index:3;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:#E9EAEC;font:500 13px inherit;font-family:inherit;cursor:pointer;transition:background .15s,border-color .15s}
-  .tl-skip:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3)}.tl-skip[hidden]{display:none}
-  .tl-card.fast .lcard{transition-duration:.2s}
-  @keyframes tlPad{50%{border-color:rgba(255,255,255,.42)}}
-  .tl-card{position:absolute;left:50%;top:50%;width:400px;height:250px;margin:-125px 0 0 -200px;transform:scale(var(--ks,1))}
-  .tl-card{pointer-events:none;z-index:2}.tl-card.drag~.tl-msg{opacity:0}.tl-card .lcard{pointer-events:auto;touch-action:none;user-select:none}
-  .tl-card .lcard{transform:translateY(140%) rotate(-8deg);transition:transform .7s cubic-bezier(.2,.8,.2,1)}
-  .tl-card.peek .lcard{transform:translateY(var(--peek,170px)) rotate(-5deg);cursor:grab}
-  .tl-card.peek .lcard:hover{transform:translateY(calc(var(--peek,170px) - 16px)) rotate(-4deg)}
-  .tl-card.drag .lcard{transition:none;cursor:grabbing}
-  .tl-card.in .lcard{transform:rotate(-3deg)}
-  .tl-pad{cursor:pointer;transition:border-color .2s,background .2s}.tl-pad:hover,.tl-pad.over{animation:none;border-color:var(--fd);background:var(--fd-soft)}
-  .tl-card .lc-k2 span.typing::after{content:"";display:inline-block;width:1.5px;height:15px;margin-left:1px;background:#2F7322;vertical-align:-2px;animation:tlBlink 1s steps(1) infinite}
-  .tl-msg{position:absolute;left:12px;right:12px;bottom:14px;text-align:center;font-size:14px;color:var(--mute);pointer-events:none;z-index:1;text-shadow:0 1px 6px rgba(0,0,0,.8);transition:opacity .2s}.tl-msg a{pointer-events:auto}
-  .tl-rd{user-select:none;-webkit-user-select:none}.tl-rd.peek .tl-msg{top:calc(50% + 104px);bottom:auto}
-  .tl-msg.ok{color:#46D07C}.tl-msg a{color:#E9EAEC}
-  .tl-si{display:flex;flex-direction:column;gap:20px;padding:24px 28px;min-width:0;overflow-y:auto}
-  .tl-step{display:grid;grid-template-columns:22px 1fr;gap:8px 12px}
-  .tl-step>i{font:500 13px ui-monospace,SFMono-Regular,Menlo,monospace;font-style:normal;color:#5B5F66;padding-top:1px}
-  .tl-step h5{margin:0;font-size:15px;font-weight:600;color:var(--mute)}.tl-step .c{grid-column:2;min-width:0}
-  .tl-step.on>i,.tl-step.on h5,.tl-step.done>i,.tl-step.done h5{color:#E9EAEC}
-  .tl-who{font-size:18px;color:#5B5F66;min-height:24px}.tl-who b{color:#E9EAEC;font-weight:600}.tl-who b.typing::after{content:"";display:inline-block;width:2px;height:18px;margin-left:2px;background:#E9EAEC;vertical-align:-3px;animation:tlBlink 1s steps(1) infinite}
-  @keyframes tlBlink{50%{opacity:0}}
-  .tl-ranks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .tl-rk{display:flex;align-items:center;gap:8px;padding:11px 12px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--mute);font:14.5px inherit;font-size:14.5px;font-family:inherit;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-  .tl-rk:hover{color:#E9EAEC}.tl-rk[aria-pressed="true"]{border-color:var(--fd);background:var(--fd-soft);color:#E9EAEC}
-  .tl-ranks.off{opacity:.4;pointer-events:none}
-  .tl-pw{width:100%;height:44px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:#E9EAEC;padding:0 12px;font:20px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.2em;outline:none}
-  .tl-pw:focus{border-color:var(--fd)}.tl-pw::placeholder{letter-spacing:0;font-size:12px;color:#5B5F66}.tl-pw:disabled{opacity:.4}
-  .tl-note{font-size:11px;color:#5B5F66;margin-top:4px}
-  .tl-go{margin-top:auto;height:48px;border:0;border-radius:8px;background:var(--fd);color:var(--fd-ink,#fff);font:600 15px inherit;font-size:15px;font-family:inherit;cursor:pointer;transition:opacity .2s,transform .12s}
-  .tl-go:disabled{opacity:.4;cursor:default}.tl-go:active:not(:disabled){transform:scale(.98)}
-  .tl-st{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute);min-height:16px}.tl-st.bad{color:#FF8A82}
-  @media (max-width:760px){.tlock{grid-template-columns:1fr;grid-template-rows:minmax(190px,42%) 1fr}.tl-rd{border-right:0;border-bottom:1px solid var(--line)}
-    .tl-rd.peek .tl-msg{top:20px;bottom:auto;left:16px;right:104px;text-align:left;font-size:13px}}   /* on a phone the card peeks over the middle, so the hint goes up top, clear of Skip */
-  @media (prefers-reduced-motion:reduce){.tl-pad{animation:none}.tl-card .lcard{transition:none}}
   .tscreens{flex:1;min-height:0;position:relative}
   .tscreen{position:absolute;inset:0;overflow-y:auto;padding:8px 24px 20px;display:none;scrollbar-width:none}
   .tscreen::-webkit-scrollbar{display:none}
@@ -1505,6 +1463,19 @@
   }
   body.mode-3d .bar .menu button[aria-selected="true"]{background:none} body.mode-3d .search,body.mode-3d .icons button,body.mode-3d .icons a.mdt-btn{background:rgba(34,37,38,.9)} body.mode-3d .mark{background:none}
   body.mode-3d,body.lowgpu{--glassy:rgba(25,28,29,.93)} body.mode-3d .tip,body.lowgpu .tip{background:rgba(44,49,48,.9)}
+  /* frosted glass: the map behind each panel is blurred, a little richer and darker, under a thin see-through fill, so text stays easy to read on any map.
+     Not in 3D or on a slow graphics card, where blurring a moving picture costs too much: those keep the solid panels */
+  @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){@media (min-width:981px) and (prefers-reduced-transparency:no-preference){
+    body.mode-2d:not(.lowgpu){--frost:blur(18px) saturate(1.7) brightness(.62);--frostin:inset 0 0 0 1px rgba(255,255,255,.055),inset 0 1px 0 rgba(255,255,255,.07)}
+    body.mode-2d:not(.lowgpu) :is(.warn,.foot .card,.under .chip,.under .layers .flyout,.mapctl button,.tip,.bar .search,.bar .icons button,.bar .icons a.mdt-btn){backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost);box-shadow:var(--frostin)}
+    body.mode-2d:not(.lowgpu) :is(.warn,.foot .card){background:rgba(38,43,43,.42)}
+    body.mode-2d.theme-night:not(.lowgpu){--frost:blur(16px) saturate(1.5) brightness(.95)} body.mode-2d.theme-night:not(.lowgpu) :is(.warn,.foot .card){background:rgba(46,52,52,.46)}
+    body.mode-2d:not(.lowgpu) :is(.under .chip,.mapctl button,.tip,.bar .search,.bar .icons button,.bar .icons a.mdt-btn){background:rgba(58,64,63,.38)}
+    body.mode-2d:not(.lowgpu) :is(.under .chip,.mapctl button,.bar .icons button,.bar .icons a.mdt-btn):hover{background:rgba(84,91,90,.5)}
+    body.mode-2d:not(.lowgpu) .under .layers .flyout{background:rgba(38,43,43,.55)}
+    body.mode-2d:not(.lowgpu) :is(.warn .empty,.wsec .h span,.foot .thr,.foot .ph2 h3 button:not([aria-current]),.foot .big b em,.foot .big b span){color:#A3A9A8}
+    body.mode-2d:not(.lowgpu) .alert{background:rgba(150,44,44,.36)} body.mode-2d:not(.lowgpu) .alert:hover{background:rgba(162,50,50,.44)}
+  }}
   body.mode-3d .foot .card,body.mode-3d .warn,body.mode-3d .under .chip,body.mode-3d .mapctl button{background:rgba(25,28,29,.93)}
   @media (prefers-reduced-motion:reduce){.focus::before{animation:none;opacity:1}}
 </style>
@@ -1784,15 +1755,6 @@
     <span class="cam"></span>
     <div class="screen">
       <div class="sbar"><span id="tbClock">00:00</span><span class="sb-mid" id="tbDept">Fire Department</span><span class="sb-r"><svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor"><rect x="0" y="6" width="2" height="4" rx=".5"/><rect x="3" y="4" width="2" height="6" rx=".5"/><rect x="6" y="2" width="2" height="8" rx=".5"/><rect x="9" y="0" width="2" height="10" rx=".5"/></svg><svg width="22" height="10" viewBox="0 0 22 10" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="18" height="9" rx="2.5"/><rect x="2" y="2" width="13" height="6" rx="1.2" fill="currentColor" stroke="none"/><path d="M20 3.5v3" stroke-width="1.5"/></svg></span></div>
-      <div class="tlock" id="tLock" hidden>
-        <div class="tl-rd" id="tlRd"><button type="button" class="tl-skip" id="tlSkip">Skip<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 6 6-6 6M13 6l6 6-6 6"/></svg></button><div class="tl-pad" id="tlPad"></div><div class="tl-card" id="tlCard"></div><div class="tl-msg" id="tlMsg">Hold your license to the reader</div></div>
-        <form class="tl-si" id="tlForm" autocomplete="off">
-          <div class="tl-step on" id="tlS1"><i>1</i><h5>License</h5><div class="c tl-who" id="tlWho">Reading your card…</div></div>
-          <div class="tl-step" id="tlS2"><i>2</i><h5>Rank</h5><div class="c"><div class="tl-ranks off" id="tlRanks"></div></div></div>
-          <div class="tl-step" id="tlS3"><i>3</i><h5>Password</h5><div class="c"><input class="tl-pw" id="tlPw" type="password" autocomplete="off" aria-label="Password" placeholder="Password" readonly disabled></div></div>
-          <button class="tl-go" id="tlGo" type="submit" disabled>Sign in</button><div class="tl-st" id="tlSt" role="status"></div>
-        </form>
-      </div>
       <div class="tbody">
         <nav class="tside" role="tablist" aria-label="MDT apps">
           <div class="crest" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 1-3s0 2 2 2c1 0 2-1 2-3 0-2-2-3-2-6 0 0 2 0 2 0z"/></svg>MDT</div>
@@ -2350,8 +2312,9 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const cardEsc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ART = [['suv', /\bsuv\b|interceptor utility|explorer|camion|tahoe|traverse|expedition|scout/i], ['ambulance', /ambulance|medic|special operations|command/i], ['ladder', /ladder|aerial|platform|tower\b/i],
     ['engine', /engine|pumper|tanker|fire ?truck|heavy rescue|squad/i], ['tow', /\btow\b|flatbed|wrecker|rollback|recovery/i], ['pickup', /pick ?up|truck|\bf-?\d{3}|advance|silverado|cone|brush|roadside|salt|plow|loader|sweeper/i]];
+  // on foot: a blocky Roblox character. The human outlines (units/foot-pd and so on) are kept for FiveM servers
   const artOf = u => { const m = u.model || '', own = { pd: 'sedan', fd: 'engine', dot: 'pickup' }[u.dept] || 'sedan';
-    return /on foot/i.test(m) ? 'foot-' + (u.dept || 'pd') : !m || /in a vehicle/i.test(m) ? own : (ART.find(a => a[1].test(m)) || ['sedan'])[0]; };
+    return /on foot/i.test(m) ? (window.OVERSITE?.game === 'fivem' ? 'foot-' : 'foot-block-') + (u.dept || 'pd') : !m || /in a vehicle/i.test(m) ? own : (ART.find(a => a[1].test(m)) || ['sedan'])[0]; };
   // when the unit came on duty, and the 8 hours (or more) its slider runs over
   const p2 = n => String(n).padStart(2, '0'), US = /^en-US/i.test(navigator.language || 'en-US');
   const stamp = t => { const d = new Date(t), h = d.getHours(), D = p2(d.getDate()), M = p2(d.getMonth() + 1); return `${US ? M + '.' + D : D + '.' + M}.${d.getFullYear()}, ${p2(h % 12 || 12)}:${p2(d.getMinutes())}:${p2(d.getSeconds())} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -2543,7 +2506,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const show = i => { const d = data[i]; hov.innerHTML = `${clock(d.at)} <b>${calls(d.n)} in an hour</b>`; hov.hidden = false;
     const half = hov.offsetWidth / 2; hov.style.left = Math.min(Math.max(X(i), half), plot.clientWidth - half) + 'px'; const cur = svg.querySelector('#avCur'); cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); };
   const hide = () => { hov.hidden = true; const cur = svg.querySelector('#avCur'); cur.setAttribute('x1', -10); cur.setAttribute('x2', -10); };
-  plot.addEventListener('pointermove', e => { const x = e.clientX - svg.getBoundingClientRect().left; if (x < 0 || x > W) return hide(); show(Math.round(v0 + x / W * (N - 1 - v0))); });
+  plot.addEventListener('pointermove', e => { const r = svg.getBoundingClientRect(), k = (e.clientX - r.left) / r.width; if (!(k >= 0 && k <= 1)) return hide(); show(Math.round(v0 + k * (N - 1 - v0))); });
   plot.addEventListener('pointerleave', hide); plot.addEventListener('blur', hide); let ki = N - 1;
   plot.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') ki = Math.max(v0, ki - Math.ceil((N - v0) / 60)); else if (e.key === 'ArrowRight') ki = Math.min(N - 1, ki + Math.ceil((N - v0) / 60)); else return; e.preventDefault(); show(ki); });
 
@@ -3130,84 +3093,11 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
     else if (mine) msg = `On scene at ${mine.where}. Clear the call when finished.`;
     else if (pend.length) { const c = pend.sort((a, b) => a.pri - b.pri)[0]; const d = Math.hypot(u.x - c.x, u.y - c.y) * 1.2; msg = `Unassigned P${c.pri} ${c.code} at ${c.where}, ${MEAS.far(d)} ${MEAS.dist} away.`; }
     $('fdAssistText').textContent = msg; const b = $('tnavCalls'); b.hidden = !pend.length; b.textContent = pend.length; };
-  // ── signing in: the MDT stays locked until you tap your license, pick your rank and type a password (roleplay; never saved or sent) ──
-  const licStyle = () => { const S = window.OVERSITE?.license; return S ? { title: S.title, color: S.color, seal: S.seal === 'icon' && window.OVERSITE.slug ? `/c/${window.OVERSITE.slug}/icon` : '', front: S.front || '', back: S.back || '' } : {}; };   // a Premium server's own license card, with its front and back pictures
-  const OVS = window.OVERSITE, LOCKS = !!(OVS && OVS.ranks), screen = document.querySelector('#mdt .screen'), signed = { ...(OVS?.mdt || {}) };
-  const LK = 'oversite.mdtlock.' + (OVS?.slug || ''), locked = new Set(); try { JSON.parse(sessionStorage.getItem(LK) || '[]').forEach(d => locked.add(d)); } catch (e) {}
-  const saveLocks = () => { try { sessionStorage.setItem(LK, JSON.stringify([...locked])); } catch (e) {} };
-  const lastRank = d => { try { return localStorage.getItem('oversite.rank.' + d) || ''; } catch (e) { return ''; } };
-  const isLocked = d => LOCKS && (!signed[d] || locked.has(d));
-  let lic = null, lockRun = 0, pick = '';
-  addEventListener('ov-license', () => { lic = null; });
-  const loadLic = () => lic || (lic = fetch('/api/me/license', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))).then(j => j);
-  const myTeam = () => { const P = window.live?.players ? window.live.players() : [], n = (OVS?.me || '').toLowerCase(); return (P.find(p => (p.Player || '').split(':')[0].toLowerCase() === n) || {}).Team || ''; };
-  const DEF_OCC = { fd: 'Firefighter', pd: 'Police Officer', dot: 'DOT Worker' };
-  const fitCard = () => { const rd = $('tlRd'), card = $('tlCard'); if (!rd || !card) return; const ks = Math.max(.4, Math.min(1.25, (rd.clientWidth - 140) / 400, (rd.clientHeight - 170) / 250)); card.style.setProperty('--ks', ks.toFixed(3));
-    card.style.setProperty('--peek', Math.round((rd.clientHeight / 2 - 92 + 125 * ks) / ks) + 'px'); };
-  new ResizeObserver(fitCard).observe($('tlRd'));
-  let skipNow = false;
-  const showLock = async () => { skipNow = false; $('tlSkip').hidden = false; const d = DEPT(), run = ++lockRun, wait = ms => new Promise(r => setTimeout(r, skipNow || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms)), live = () => run === lockRun && !$('tLock').hidden;
-    closeMenu(); screen.classList.add('locked'); $('tLock').hidden = false; $('tlRd').classList.remove('peek'); fitCard();
-    pick = signed[d] || lastRank(d); $('tlRanks').innerHTML = (OVS.ranks[d] || []).map(([n, m]) => `<button type="button" class="tl-rk" data-r="${esc(n)}" aria-pressed="${n === pick}">${esc(n)}</button>`).join('');
-    $('tlRanks').classList.add('off'); $('tlPw').value = ''; $('tlPw').disabled = true; typing = false; $('tlGo').disabled = true; $('tlSt').textContent = ''; $('tlSt').className = 'tl-st';
-    ['tlS1', 'tlS2', 'tlS3'].forEach((id, i) => { $(id).className = 'tl-step' + (i ? '' : ' on'); });
-    $('tlS1').querySelector('h5').textContent = 'License'; $('tlPad').style.visibility = ''; $('tlMsg').className = 'tl-msg'; $('tlMsg').textContent = (locked.has(d) && signed[d] ? 'MDT locked. ' : '') + 'Tap the reader, or drag your license onto it';
-    $('tlWho').textContent = 'Waiting for your card';
-    const L = await loadLic(); if (!live()) return; const team = myTeam();
-    $('tlCard').className = 'tl-card'; $('tlCard').innerHTML = window.LicenseCard ? window.LicenseCard.html({ ...L, ...licStyle(), occ: L.occx || (window.LicenseCard.occ(team)) || DEF_OCC[d] || '' }) : '';
-    await wait(300); if (!live()) return; $('tlCard').classList.add('peek'); $('tlRd').classList.add('peek');
-    if (!skipNow) await new Promise(res => { placeCard = res; }); if (!live()) return; placeCard = null;   // (Skip pressed early: no waiting for the card)   // you put it on the reader: tap the reader, tap the card, or drag it up
-    $('tlCard').classList.remove('peek', 'drag'); $('tlRd').classList.remove('peek'); $('tlCard').querySelector('.lcard')?.style.removeProperty('transform'); $('tlCard').classList.add('in'); $('tlPad').classList.remove('over'); await wait(750); if (!live()) return;
-    const card = $('tlCard').querySelector('.lcard'); $('tlMsg').textContent = 'Reading…'; card?.classList.add('reading'); await wait(1500); if (!live()) return;
-    card?.classList.add('ok'); $('tlPad').style.visibility = 'hidden'; $('tlMsg').className = 'tl-msg ok';
-    $('tlMsg').innerHTML = L.saved ? 'License verified' : 'License verified · fill in your details under My ID in the Civilian tab';
-    // the reader types out who it read
-    $('tlS1').querySelector('h5').textContent = 'Username'; $('tlWho').innerHTML = '<b class="typing"></b>'; const nm = $('tlWho').firstChild;
-    for (const ch of String(L.user || OVS.me || '')) { await wait(55 + Math.random() * 60); if (!live()) return; nm.textContent += ch; }
-    nm.classList.remove('typing'); $('tlS1').className = 'tl-step done';
-    $('tlS2').className = 'tl-step on'; $('tlRanks').classList.remove('off'); if (pick) { occTo(pick); autoPw(); } else $('tlRanks').querySelector('.tl-rk')?.focus({ preventScroll: true });
-    syncGo(); if (skipNow) finishSkip(); };
-  let occWant = '', occBusy = false;
-  const occTo = async want => { occWant = want; if (occBusy) return; const el = $('tlCard').querySelector('.lc-k2 span'); if (!el) return; occBusy = true; el.classList.add('typing');
-    const w = ms => new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
-    try { while (el.isConnected && el.textContent !== occWant) { const cur = el.textContent;
-        if (!occWant.startsWith(cur)) { el.textContent = cur.slice(0, -1); await w(28); } else { el.textContent = occWant.slice(0, cur.length + 1); await w(45 + Math.random() * 40); }
-        el.style.fontSize = el.textContent.length > 15 ? '11.5px' : ''; } }   // long ranks shrink to stay clear of the small photo
-    finally { occBusy = false; el.classList.remove('typing'); } };
-  // the password types itself, quickly (roleplay; nothing real), then Sign in
-  let typing = false, pwP = null;
-  const autoPw = () => pwP || (pwP = autoPw1().finally(() => { pwP = null; }));
-  const autoPw1 = async () => { const pw = $('tlPw'); if (pw.value.length >= 5) return syncGo(); typing = true; const run = lockRun, w = ms => new Promise(r => setTimeout(r, skipNow || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
-    $('tlS3').className = 'tl-step on'; pw.disabled = false; pw.value = ''; pw.focus({ preventScroll: true }); const ch = () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.random() * 31 | 0];
-    try { await w(150); for (let i = 0; i < 6; i++) { if (run !== lockRun) return; pw.value += ch(); await w(45 + Math.random() * 35); }
-      $('tlS3').className = 'tl-step done'; } finally { typing = false; } if (run !== lockRun) return; syncGo(); $('tlGo').focus({ preventScroll: true }); };
-  const finishSkip = async () => { $('tlSkip').hidden = true; if (!pick) { $('tlRanks').querySelector('.tl-rk')?.focus({ preventScroll: true }); return; }
-    occTo(pick); await autoPw(); if (!$('tlGo').disabled && !$('tLock').hidden) $('tlForm').requestSubmit(); };
-  $('tlSkip').addEventListener('click', () => { skipNow = true; $('tlSkip').hidden = true; $('tlCard').classList.add('fast');
-    if (placeCard) placeCard(); else if (!$('tlRanks').classList.contains('off')) finishSkip(); });   // still reading: the flow finishes the skip when it gets there
-  // putting your license on the reader
-  let placeCard = null;
-  $('tlPad').addEventListener('click', () => placeCard && placeCard());
-  $('tlCard').addEventListener('pointerdown', e => { const c = e.target.closest('.lcard'); if (!c || !placeCard || !$('tlCard').classList.contains('peek')) return; e.preventDefault();
-    const ks = parseFloat(getComputedStyle($('tlCard')).getPropertyValue('--ks')) || 1, peek = parseFloat(getComputedStyle($('tlCard')).getPropertyValue('--peek')) || 170, x0 = e.clientX, y0 = e.clientY; let moved = 0;
-    c.setPointerCapture(e.pointerId); $('tlCard').classList.add('drag');
-    const move = ev => { const dx = (ev.clientX - x0) / ks, dy = (ev.clientY - y0) / ks; moved = Math.max(moved, Math.hypot(dx, dy)); const t = Math.min(1, Math.max(0, -dy / peek));
-      c.style.transform = `translate(${dx}px, ${peek + dy}px) rotate(${-5 + 2 * t}deg)`; $('tlPad').classList.toggle('over', t > .45); };
-    const up = ev => { c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up);
-      const t = -((ev.clientY - y0) / ks) / peek, place = moved < 6 || t > .45; $('tlCard').classList.remove('drag'); $('tlPad').classList.remove('over');
-      if (place) placeCard && placeCard(); else c.style.removeProperty('transform'); };   // a tap, or dragged far enough up: onto the reader from where you let go; otherwise it drops back
-    c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); });
-  const syncGo = () => { $('tlGo').disabled = !pick || typing || $('tlPw').value.length < 5; };
-  const hideLock = () => { ++lockRun; screen.classList.remove('locked'); $('tLock').hidden = true; };
-  $('tlRanks').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; pick = b.dataset.r;
-    for (const x of $('tlRanks').children) x.setAttribute('aria-pressed', x === b); $('tlS2').className = 'tl-step done'; occTo(pick); if (skipNow) finishSkip(); else autoPw(); });
-  $('tlForm').addEventListener('submit', async e => { e.preventDefault(); if ($('tlGo').disabled) return; const d = DEPT(), st = $('tlSt'); $('tlGo').disabled = true; st.className = 'tl-st'; st.textContent = 'Checking password…';
-    try { const r = await fetch(OVS.api + '/mdt/signin', { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify({ dept: d, div: window.mdtDiv || '', rank: pick }) }), j = await r.json();
-      if (!r.ok) throw new Error(j.error || 'Could not sign in.');
-      const u = me(); st.textContent = `Linking ${u ? u.name : 'your unit'}…`; await new Promise(res => setTimeout(res, 500));
-      const was = locked.has(d) && signed[d] === pick; signed[d] = pick; locked.delete(d); saveLocks(); try { localStorage.setItem('oversite.rank.' + d, pick); } catch (x) {}
-      $('tlPw').value = ''; hideLock(); logIt(was ? `Unlocked MDT, ${pick}` : `Signed on as ${pick}, 10-8`); renderUnit(); renderApp(); }
-    catch (x) { st.className = 'tl-st bad'; st.textContent = x.message || 'Could not sign in.'; $('tlGo').disabled = false; } });
+  // ── your rank in each department: picked in the menu under your name, kept on the server. A supervisor rank can approve warrants. The MDT itself opens straight away ──
+  const OVS = window.OVERSITE, ranked = { ...(OVS?.mdt || {}) };
+  const setRank = async (d, rank) => { try { const r = await fetch(OVS.api + (rank ? '/mdt/signin' : '/mdt/signout'), { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify({ dept: d, div: window.mdtDiv || '', rank }) }), j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Could not save your rank.'); if (rank) ranked[d] = rank; else delete ranked[d]; logIt(rank ? `Rank set to ${rank}` : 'Rank cleared'); dispatchEvent(new CustomEvent('mdtrank')); renderUnit(); return true; }
+    catch (x) { toast(x.message || 'Could not save your rank.'); return false; } };
   // ── panic: press and hold (about a second) so it can't go off by accident; tap again to cancel ──
   const pbtn = $('tPanic'); let myPanic = null, holdT = 0, holdRaf = 0, armedCancel = false;   // a cancel only counts if the panic was already on when you pressed
   const setPanic = p => { myPanic = p; pbtn.classList.toggle('on', !!p); pbtn.querySelector('span').textContent = p ? 'Cancel panic' : 'Panic'; pbtn.setAttribute('aria-label', p ? 'Panic sent. Tap to cancel' : 'Panic button: press and hold to send'); };
@@ -3231,19 +3121,19 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const menu = $('tMenu'), ubtn = $('tuserBtn');
   const closeMenu = () => { menu.classList.remove('open'); ubtn.setAttribute('aria-expanded', 'false'); };
   const openMenu = () => { const d = DEPT(), u = me();
-    menu.innerHTML = `<div class="tm-h"><i>${$('tuserAv').innerHTML}</i><div><b>${esc(OVS?.me || $('tuserName').textContent)}</b><small>${esc([signed[d], u && u.name].filter(Boolean).join(' · ') || DEPT_NAME[d])}</small></div></div>
+    menu.innerHTML = `<div class="tm-h"><i>${$('tuserAv').innerHTML}</i><div><b>${esc(OVS?.me || $('tuserName').textContent)}</b><small>${esc([ranked[d], u && u.name].filter(Boolean).join(' · ') || DEPT_NAME[d])}</small></div></div>
       ${OVS ? `<button type="button" role="menuitem" data-m="duty">${esc(window.ovDutyLabel?.() || 'Your shifts')}</button>` : ''}${OVS ? `<button type="button" role="menuitem" data-m="loa">Request leave (LOA)</button><a role="menuitem" href="/account?from=${encodeURIComponent('/' + OVS.slug)}#mdtset">Alert sounds and look</a><a role="menuitem" href="/account?from=${encodeURIComponent('/' + OVS.slug)}">Account settings</a>` : ''}
-      ${LOCKS ? '<hr><button type="button" role="menuitem" class="tm-out" data-m="out">Sign out</button>' : ''}`;
+      ${OVS?.ranks?.[d]?.length ? `<hr><label class="tm-rk">Rank<select data-rank><option value="">Not set</option>${OVS.ranks[d].map(([n]) => `<option${n === ranked[d] ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}`;
     menu.classList.add('open'); ubtn.setAttribute('aria-expanded', 'true'); menu.querySelector('[role="menuitem"]')?.focus({ preventScroll: true }); };
   ubtn.addEventListener('click', () => menu.classList.contains('open') ? closeMenu() : openMenu());
-  document.addEventListener('pointerdown', e => { if (menu.classList.contains('open') && !e.target.closest('#tMenu,#tuserBtn')) closeMenu(); });
+  document.addEventListener('pointerdown', e => { if (menu.classList.contains('open') && !e.target.closest('#tMenu,#tuserBtn,.dd-menu')) closeMenu(); });
   menu.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); ubtn.focus(); } });
   menu.addEventListener('click', async e => { const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; const d = DEPT(); closeMenu();
     if (m === 'loa') { window.ovLoa?.(d); return; }
     if (m === 'duty') { window.ovDuty?.(d); return; }
-    if (m === 'out') { try { await fetch(OVS.api + '/mdt/signout', { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify({ dept: d }) }); } catch (x) {}
-      logIt(`Signed off${signed[d] ? ', ' + signed[d] : ''}`); delete signed[d]; locked.delete(d); saveLocks(); showLock(); } });
-  addEventListener('calls', assist); addEventListener('mdt', e => { if (!e.detail) { closeMenu(); return; } applyDept(); if (isLocked(DEPT())) showLock(); else { hideLock(); if (!LOG.length) logIt(signed[DEPT()] ? `Signed on as ${signed[DEPT()]}, 10-8` : 'Logged on, 10-8'); } renderUnit(); renderApp(); renderCalls(); renderReports(); assist(); });
+  });
+  menu.addEventListener('change', async e => { const s = e.target.closest('[data-rank]'); if (!s) return; const d = DEPT(); s.disabled = true; const ok = await setRank(d, s.value); s.disabled = false; if (!ok) s.value = ranked[d] || ''; else menu.querySelector('.tm-h small').textContent = [ranked[d], me()?.name].filter(Boolean).join(' · ') || DEPT_NAME[d]; });
+  addEventListener('calls', assist); addEventListener('mdt', e => { if (!e.detail) { closeMenu(); return; } applyDept(); if (!LOG.length) logIt(ranked[DEPT()] ? `Logged on as ${ranked[DEPT()]}, 10-8` : 'Logged on, 10-8'); renderUnit(); renderApp(); renderCalls(); renderReports(); assist(); });
   addEventListener('units', () => { if (document.body.classList.contains('mdt-open')) { applyDept(); renderUnit(); renderApp(); renderCalls(); } });
   setInterval(() => { if (!document.body.classList.contains('mdt-open')) return; const mu = me(); if (mu && mu.heading != null) { const deg = ((mu.heading * 180 / Math.PI) + 90 + 360) % 360; $('fdHeading').textContent = `${Math.round(deg)}° ${['N','NE','E','SE','S','SW','W','NW'][Math.round(deg / 45) % 8]}`; $('fdPostal').textContent = mu.postal ? 'Postal ' + mu.postal : 'Liberty County'; } const u = me(); if (u) { const s = Math.floor((Date.now() - u.startedAt) / 1000); $('fdDuty').textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`; } renderCalls(); }, 5000);
   newReport(); renderReports(); assist();
@@ -3898,6 +3788,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   addEventListener('ov:autoalert', e => { const a = e.detail || {}, D = a.depts || ['all'], mine = document.body.classList.contains('mdt-open') ? (window.mdtDept || '') : 'dispatch';
     if (!D.includes('all') && mine !== 'dispatch' && !D.includes(mine)) return; alert('auto:' + Date.now() + Math.random(), 'auto', a.title || 'Automation', a.text || '', [['x', 'OK']], 45000, true); });
   // the MDT switched department, or opened: PD loads its records; the others never see PD panes
+  addEventListener('mdtrank', () => { cfgAt = 0; if (isPD()) loadCfg().then(badges); });   // a new rank can change what you may approve
   addEventListener('mdtdept', () => { if (isPD()) { loadCfg().then(() => { badges(); loadStop(); }); drawStop(); } else if (mdt.querySelector('.tscreen.on')?.matches('[data-pane="lookup"],[data-pane="warrants"],[data-pane="bolos"],[data-pane="pdrecs"],[data-pane="fines"],[data-pane="pdform"],[data-pane="pdview"],[data-pane="stop"]')) window.mdtShow('home'); });
   addEventListener('players', () => { if (isPD() && mdt.querySelector('[data-pane="lookup"].on') && !$('pdQ').value.trim()) drawRes(); if (mdt.querySelector('[data-pane="stop"].on') && !stopPick) drawPick(); });
   setInterval(() => { if (isPD() && document.body.classList.contains('mdt-open')) badges(); }, 60000);

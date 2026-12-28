@@ -1,4 +1,4 @@
-// The Liberty County driver's license on the MDT's card reader, and the ranks you sign in to an MDT with.
+// The Liberty County driver's license, and the ranks people pick in the MDT.
 // ER:LC's API has no license data, so the photo, @username and display name come from Roblox and the rest is filled in by the player.
 import { licenses, licenseArt } from './db.mjs';
 import { imageOf } from './profile.mjs';

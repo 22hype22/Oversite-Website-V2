@@ -105,7 +105,7 @@ export const cleanPenal = list => { if (!Array.isArray(list) || !list.length) re
     out.push([code, title, fine, jail, cls]); }
   return { list: out }; };
 
-// who may approve a warrant: a server admin, or someone signed in to the police MDT with a supervisor rank (Sergeant and up,
+// who may approve a warrant: a server admin, or someone whose police MDT rank is a supervisor one (Sergeant and up,
 // unless a Premium server set its own ranks); pdRanks is the server's police list from ranksFor
 export const pdRank = (cid, uid) => mdtSignin.mine(cid, uid).pd || '';
 export const isSupervisor = (cid, uid, adminRole, pdRanks) => adminRole || !!pdRanks?.find(r => r[0] === pdRank(cid, uid))?.[2];
