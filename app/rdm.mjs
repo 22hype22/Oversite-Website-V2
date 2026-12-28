@@ -88,5 +88,5 @@ let ok = () => false;
 // runs whether or not anyone has the CAD open: servers with RDM watch on (and allowed it, see `allowed`) are read every 6 seconds
 // with their kill log, the live feed's latest answer when it is fresh
 export const start = (feedFor, keyOf, allowed) => { ok = allowed; setInterval(async () => {
-  for (const c of communities.all()) { if (c.suspended || !c.settings.rdm?.on || !of(c).on || !ok(c)) continue; const key = keyOf(c.id); if (!key) continue;
+  for (const c of communities.all()) { if (c.suspended || c.settings.rdm?.on === false || !ok(c) || !of(c).on) continue; const key = keyOf(c.id); if (!key) continue;
     try { const f = feedFor(c), s = await f.snapshot(); if (s.status === 200) check(c, key, s.body, f.kills); } catch (e) {} } }, 6000); };
