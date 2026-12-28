@@ -62,6 +62,6 @@ const record = (c, p, action, miss) => { q('INSERT INTO join_checks (community_i
 let ok = () => false;
 // servers with it on are checked every 15 seconds from the live feed, whether or not anyone has the CAD open
 export const start = (feedFor, keyOf, allowed, siteUrl) => { ok = allowed; site = siteUrl; let busy = false; setInterval(async () => { if (busy) return; busy = true;
-  try { for (const c of communities.all()) { if (c.suspended || !ok(c) || !of(c).on) continue; const key = keyOf(c.id); if (!key) continue;
+  try { for (const c of communities.all()) { if (c.suspended || !c.settings.joincheck?.on || !of(c).on || !ok(c)) continue; const key = keyOf(c.id); if (!key) continue;
     try { const s = await feedFor(c).snapshot(); if (s.status === 200) await check(c, key, s.body); } catch (e) { console.log('joincheck:', c.slug, e.message); } } }
   finally { busy = false; } }, 15000); };

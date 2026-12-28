@@ -61,5 +61,5 @@ export const wantsLogs = c => !!c && of(c).on && ok(c);
 let ok = () => false;
 // servers with it on are read every 8 seconds, with the mod calls and command log, whether or not anyone has the CAD open
 export const start = (feedFor, keyOf, allowed) => { ok = allowed; setInterval(async () => {
-  for (const c of communities.all()) { if (c.suspended || !ok(c) || !of(c).on) continue; const key = keyOf(c.id); if (!key) continue;
+  for (const c of communities.all()) { if (c.suspended || !c.settings.helpspam?.on || !of(c).on || !ok(c)) continue; const key = keyOf(c.id); if (!key) continue;
     try { const f = feedFor(c), s = await f.snapshot(); if (s.status === 200) check(c, key, s.body, f.modCalls, f.cmdLogs); } catch (e) {} } }, 8000); };

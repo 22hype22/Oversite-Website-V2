@@ -8,7 +8,9 @@ const DATA = process.env.DATA_DIR || (existsSync('/data') ? '/data' : join(proce
 mkdirSync(DATA, { recursive: true });
 export const DB_FILE = process.env.DB_FILE || join(DATA, 'oversite.db');
 export const db = new DatabaseSync(DB_FILE);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+// NORMAL: the disk confirms at each checkpoint, not after every small write (each one held up every live map). A crash or a deploy loses
+// nothing; only the machine losing power could drop the last moments, and the file stays sound.
+db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, discord_id TEXT UNIQUE, name TEXT NOT NULL, avatar TEXT,
