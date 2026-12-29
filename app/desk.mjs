@@ -57,7 +57,7 @@ body{--bg:rgba(17,17,20,.84);--hl:transparent;--k:rgba(58,58,66,.62);display:fle
 const WINS = ['clips', 'radio', 'notes', 'hud', 'sos', 'nophone'];
 
 export const deskPage = ({ user, servers, w, g }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Oversite overlay</title><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><style>${CSS}</style></head><body${g ? ' class="g"' : ''}>
-<script>window.APP=${JSON.stringify({ me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' || WINS.includes(w) ? w : '' }).replace(/</g, '\\u003c')}</script><script src="/mdt-setup.js?v=4"></script><script src="/${WINS.includes(w) ? 'deskwin.js?v=2' : 'desk.js?v=8'}"></script></body></html>`;
+<script>window.APP=${JSON.stringify({ me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' || WINS.includes(w) ? w : '' }).replace(/</g, '\\u003c')}</script><script src="/mdt-setup.js?v=4"></script><script src="/${WINS.includes(w) ? 'deskwin.js?v=2' : 'desk.js?v=9'}"></script></body></html>`;
 
 // The Civilian phone on its own, cut out of the CAD's page: its styles, its markup and the scripts it runs on, without the map and the rest of
 // the CAD, so it costs next to nothing beside the game.

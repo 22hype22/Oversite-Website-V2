@@ -66,6 +66,7 @@ import { replayPage } from './app/replaypage.mjs';
 import * as push from './app/push.mjs';
 import { appPage, WINDOWS } from './app/phone.mjs';
 import * as deskgate from './app/deskgate.mjs';
+import { laptopPage } from './app/laptop.mjs';
 import { deskPage, downloadPage, phoneWindow, INSTALLER } from './app/desk.mjs';
 import * as mdtprefs from './app/mdtprefs.mjs';
 import * as supporter from './app/supporter.mjs';
@@ -1466,6 +1467,7 @@ const route = async (req, res) => {
   if (path === '/download/windows') return deskgate.HIDDEN ? (deskgate.send(res) || msg(res, auth.currentUser(req), 'Not ready yet', 'The installer is still being fetched. Try again in a minute.', { href: '/download', label: 'Back' }, 503)) : redirect(res, INSTALLER);
   if (path === '/desk') { const user = auth.currentUser(req); if (!user) return redirect(res, '/?next=/desk'); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/desk')}`);
     if (url.searchParams.get('w') === 'phone') { const { c, role, oversight } = await access(req, url.searchParams.get('s') || ''); if (!c || !role || c.suspended || oversight) return html(res, deskPage({ user, w: 'nophone', servers: [] })); return html(res, phoneWindow(mapPage(c, user, role, false, await discordlink.locksFor(c, user, role)))); }
+    if (url.searchParams.get('w') === 'laptop') return html(res, laptopPage({ user, servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name })) }));
     return html(res, deskPage({ user, g: url.searchParams.get('g') === '1', w: url.searchParams.get('w') || '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name, icon: /custom|discord/.test(profile.iconSource(communities.byId(x.id))?.kind) })) })); }   // icon: it has one of its own (not its owner's face)
   if (path === '/app') { const user = auth.currentUser(req); if (!user) return redirect(res, `/?next=${encodeURIComponent(url.pathname + url.search)}`); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/app')}`);
     return page(res, appPage({ logo: LOGO, user, g: url.searchParams.get('g') === '1', w: Object.hasOwn(WINDOWS, url.searchParams.get('w') || '') ? url.searchParams.get('w') : '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ id: x.id, slug: x.slug, name: x.name, role: x.role })) })); }
