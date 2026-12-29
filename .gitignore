@@ -14,3 +14,6 @@ preview/live-map-3d-standalone.html
 *.db-shm
 app.secret
 node_modules/
+desktop/dist/
+desktop/shots/
+desktop/smoke-data/

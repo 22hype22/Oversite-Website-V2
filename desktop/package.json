@@ -1,0 +1,29 @@
+{
+  "name": "oversite-cad",
+  "productName": "Oversite CAD",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Oversite CAD for Windows, with an overlay over the game",
+  "author": "Oversite",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.oversitescad.desktop",
+    "productName": "Oversite CAD",
+    "files": ["main.cjs", "preload.cjs", "icon.png"],
+    "directories": { "output": "dist" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Oversite-CAD-Setup.${ext}", "shortcutName": "Oversite CAD" },
+    "publish": [{ "provider": "github", "owner": "22hype22", "repo": "Oversite-Website-V2" }]
+  }
+}
