@@ -63,7 +63,8 @@ import * as lives from './app/lives.mjs';
 import { livesPage } from './app/livespage.mjs';
 import { replayPage } from './app/replaypage.mjs';
 import * as push from './app/push.mjs';
-import { appPage } from './app/phone.mjs';
+import { appPage, WINDOWS } from './app/phone.mjs';
+import { deskPage, downloadPage, INSTALLER } from './app/desk.mjs';
 import * as mdtprefs from './app/mdtprefs.mjs';
 import * as supporter from './app/supporter.mjs';
 import * as staffhub from './app/staffhub.mjs';
@@ -1448,8 +1449,13 @@ const route = async (req, res) => {
   if ((m0r = path.match(/^\/replay\/([0-9a-f]{24})$/))) { const user = auth.currentUser(req), x = auth.limited(req, 'replayshare', 40, 60000) ? null : replay.shared(m0r[1]); if (!x) return msg(res, user, 'Replay not found', 'This link was turned off, or the scene was deleted.', { href: '/', label: 'Home' }, 404);
     return page(res, replayPage({ logo: LOGO, user, c: x.c, off: gameOf(x.c) === 'era' ? [0, 0] : mapOff(x.c), game: gameOf(x.c), units: unitsOf(x.c), scene: x.scene, au: gameOf(x.c) === 'era' })); }
   // the phone app: one page, installed from the browser; it signs in like the rest of the site
+  // the Windows app (desktop/): where to get it, and the floating bar it shows
+  if (path === '/download') return page(res, downloadPage({ logo: LOGO, user: auth.currentUser(req) }));
+  if (path === '/download/windows') return redirect(res, INSTALLER);
+  if (path === '/desk') { const user = auth.currentUser(req); if (!user) return redirect(res, '/?next=/desk'); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/desk')}`);
+    return html(res, deskPage({ user, w: url.searchParams.get('w') || '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name })) })); }
   if (path === '/app') { const user = auth.currentUser(req); if (!user) return redirect(res, `/?next=${encodeURIComponent(url.pathname + url.search)}`); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/app')}`);
-    return page(res, appPage({ logo: LOGO, user, servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ id: x.id, slug: x.slug, name: x.name, role: x.role })) })); }
+    return page(res, appPage({ logo: LOGO, user, w: Object.hasOwn(WINDOWS, url.searchParams.get('w') || '') ? url.searchParams.get('w') : '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ id: x.id, slug: x.slug, name: x.name, role: x.role })) })); }
   if (path === '/sw.js') { const b = readFileSync(join(ROOT, 'sw.js')); res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache', 'content-length': b.length }); return res.end(b); }
   if (path.startsWith('/api/')) return globalApi(req, res, path.slice(5));
   return serve(req, res, path); };

@@ -824,6 +824,7 @@ ${(() => { const row = c => { const owner = c.role === 'owner';
 <p class="note" style="margin:12px 0 0"><a href="/explore">Explore servers</a> to find one to join.</p><details class="mk"${joined.length ? '' : ' open'}><summary>Join another server</summary><p class="note">Enter the server's invite code.</p>
 <form id="join" class="row" autocomplete="off" style="flex-wrap:nowrap"><input id="jcode" placeholder="Invite code" aria-label="Invite code" spellcheck="false" required><button class="btn pri">Join</button></form><p class="msg" id="jmsg"></p></details>
 <p class="msg" id="lmsg"></p></section>
+<section class="card" style="margin-top:18px"><h2>Oversite on your PC</h2><p class="note">The CAD as a Windows app, with a bar that stays over the game: calls, the map, lookups and your shift.</p><div class="row" style="margin-top:12px"><a class="btn ghost" href="/download">Get the app</a></div></section>
 <section class="card" style="margin-top:18px"><h2>Oversite on your phone</h2><p class="note">Your calls, shifts, status, lookups and panic button, with alerts when the app is closed. Open <b>oversitescad.com/app</b> on your phone and add it to your home screen.</p><div class="row" style="margin-top:12px"><a class="btn ghost" href="/app">Open the phone app</a></div></section>`; })()}
 </div><div>
 <section class="card"><h2>Linked accounts</h2>

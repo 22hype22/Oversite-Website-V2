@@ -1,0 +1,84 @@
+// The desktop app's floating bar (/desk): search, weather, your shift timer, calls, the map and settings, over the game. The app around it
+// (desktop/main.cjs) gives window.osd; opened in a normal browser the same bar shows at the bottom of the page and opens small windows.
+(() => { const A = window.APP, O = window.osd, B = document.body, esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const send = (c, d) => O?.send(c, d), svg = (p, f) => `<svg viewBox="0 0 24 24" ${f ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${p}</svg>`;
+  const X = svg('<path d="m6 6 12 12M18 6 6 18"/>');
+  // moving a window by a handle: the app follows the mouse until it's let go
+  const grip = el => { el.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button') && e.target.closest('button') !== el) return; el.setPointerCapture(e.pointerId); send('drag', { on: true }); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => send('drag', { on: false })); };
+  const slugNow = () => [new URLSearchParams(location.search).get('s'), LS.get('ovapp.srv'), A.servers[0]?.slug].find(s => s && A.servers.some(x => x.slug === s)) || '';
+
+  // ── settings window ──
+  if (A.w === 'settings') { const draw = s => { B.innerHTML = `<div class="set"><div class="hd" id="hd"><span>Overlay settings</span><button type="button" id="x" aria-label="Close">${X}</button></div>
+      <label>Server<select id="srv">${A.servers.map(x => `<option value="${esc(x.slug)}"${x.slug === slugNow() ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <label>Size<select data-k="scale">${[[.85, 'Small'], [1, 'Normal'], [1.2, 'Large'], [1.45, 'Extra large']].map(o => `<option value="${o[0]}"${+s.scale === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></label>
+      <label>Opacity<input type="range" min="40" max="100" step="5" value="${Math.round(s.opacity * 100)}" data-k="opacity"></label>
+      <label><span>Call pop-ups<small>Which new calls show over the game</small></span><select data-k="alerts">${[['mine', 'My department'], ['all', 'Every call'], ['off', 'Panics only']].map(o => `<option value="${o[0]}"${s.alerts === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></label>
+      <label>Alert volume<input type="range" min="0" max="100" step="5" value="${s.volume}" data-k="volume"></label>
+      <label><span>Click through the windows<small>The map and calls stay on screen but your clicks go to the game</small></span><input type="checkbox" data-k="lock"${s.lock ? ' checked' : ''}></label>
+      <label>Open when Windows starts<input type="checkbox" data-k="startup"${s.startup ? ' checked' : ''}></label>
+      <div class="r">Hide or show the overlay<kbd>Ctrl + Shift + O</kbd></div><div class="r">Click through on or off<kbd>Ctrl + Shift + L</kbd></div>
+      <div class="bt"><button type="button" data-c="cad">Open the full CAD</button><button type="button" data-c="reset">Reset positions</button><button type="button" data-c="hide">Hide overlay</button><button type="button" data-c="quit">Quit Oversite</button></div><div class="r" style="border:0;color:#ABABAB;font-size:12.5px">Version ${esc(s.version || '')}</div></div>`;
+      grip(document.getElementById('hd')); document.getElementById('x').onclick = () => send('close'); document.getElementById('srv').onchange = e => { LS.set('ovapp.srv', e.target.value); send('server', e.target.value); }; };
+    B.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; const v = e.target.type === 'checkbox' ? e.target.checked : k === 'opacity' ? e.target.value / 100 : k === 'scale' || k === 'volume' ? +e.target.value : e.target.value; send('set', { [k]: v }); });
+    B.addEventListener('click', e => { const c = e.target.closest('[data-c]')?.dataset.c; if (c) send(c); });
+    let seen = false; O?.on(m => { if (m.t === 'settings' && (!seen || document.activeElement === B || m.s.lock !== seen.lock)) { seen = m.s; draw(m.s); } }); send('settings'); if (!O) draw({ scale: 1, opacity: 1, alerts: 'mine', volume: 60 }); return; }
+
+  // ── the bar ──
+  const slug = slugNow(), api = `/c/${slug}/api`; let set = { scale: 1, volume: 60, alerts: 'mine', open: [] };
+  const req = async (u, b) => { let r; try { r = await fetch(u, b ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify(b) } : { cache: 'no-store' }); } catch (e) { throw new Error('No connection. Try again.'); } if (r.status === 401) send('signedout'); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.'); return j; };
+  B.innerHTML = `<div id="wrap"><div id="als" style="display:contents"></div><div class="db" id="db"><button class="ic grip" type="button" id="grip" aria-label="Move the bar" title="Drag to move">${svg([[12, 4], [12, 12], [12, 20], [5, 8], [5, 16], [19, 8], [19, 16]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.4"/>`).join(''), 1)}</button><span class="sep"></span>
+    <button class="ic" type="button" data-w="lookup" aria-label="Look up a name or plate" title="Lookup">${svg('<circle cx="10.500" cy="10.500" r="7"/><path d="m21 21-5.200-5.200" stroke-width="3"/>')}</button><div class="wx" id="wx" hidden></div>
+    <div class="tm off" id="tm"><i id="tp" style="width:0"></i><button class="t" type="button" data-w="home" id="tt" title="Your shift and status">Off shift</button><button class="go" type="button" id="go" aria-label="Start shift"></button></div>
+    <button class="ic" type="button" data-w="calls" aria-label="Calls" title="Calls">${svg('<path d="M12 3a1 1 0 0 1 1 1v1a1 1 0 0 1-2 0V4a1 1 0 0 1 1-1zM4.600 6.200a1 1 0 0 1 1.400 0l.7.7a1 1 0 0 1-1.400 1.400l-.7-.7a1 1 0 0 1 0-1.400zm13.400 0a1 1 0 0 1 1.400 1.400l-.7.7a1 1 0 0 1-1.400-1.400zM12 8a5 5 0 0 1 5 5v4H7v-4a5 5 0 0 1 5-5zM5 18.500h14a1 1 0 0 1 1 1V21H4v-1.500a1 1 0 0 1 1-1z"/>', 1)}<em id="n" hidden></em></button>
+    <button class="ic" type="button" data-w="map" aria-label="Live map" title="Map">${svg('<path d="M8.200 3.600 3.600 5.900A1 1 0 0 0 3 6.800v12.600a.8.8 0 0 0 1.100.700l4.100-2zM10 3.600v14.500l4 2.300V5.900zM15.800 5.900v14.500l4.600-2.300a1 1 0 0 0 .6-.9V4.600a.8.8 0 0 0-1.100-.700z"/>', 1)}</button>
+    <button class="ic" type="button" data-w="settings" aria-label="Overlay settings" title="Settings">${svg('<path fill-rule="evenodd" d="M10.300 2h3.400l.6 2.700 1.700.7 2.300-1.500 2.400 2.400-1.500 2.300.7 1.700 2.700.6v3.400l-2.700.6-.7 1.700 1.500 2.300-2.400 2.400-2.300-1.500-1.700.7-.6 2.700h-3.400l-.6-2.700-1.700-.7-2.300 1.500-2.400-2.400 1.500-2.300-.7-1.700-2.700-.6v-3.400l2.700-.6.7-1.700-1.500-2.300 2.400-2.400 2.300 1.500 1.700-.7zM12 8.600a3.400 3.400 0 1 0 0 6.800 3.400 3.400 0 0 0 0-6.800z"/>', 1)}</button></div></div>`;
+  const $ = id => document.getElementById(id); grip($('grip'));
+  if (!O) { B.className = 'web'; B.insertAdjacentHTML('afterbegin', '<p>This is the bar from the Oversite desktop app.<br><a href="/download">Get the app</a> to keep it over your game.</p>'); }
+  // the window is exactly as big as what is drawn, so nothing invisible ever catches a click meant for the game
+  let sz = ''; const fit = () => { if (!O) return; const r = $('wrap').getBoundingClientRect(), k = `${Math.ceil(r.width)}x${Math.ceil(r.height)}`; if (k !== sz) { sz = k; send('size', { w: Math.ceil(r.width), h: Math.ceil(r.height) }); } }; new ResizeObserver(fit).observe($('wrap'));
+  const open = w => { if (w !== 'settings' && !slug) return send('cad'); if (O) return send('toggle', { w, slug }); window.open(w === 'settings' ? '/desk?w=settings' : `/app?w=${w}&s=${slug}`, 'ov' + w, 'width=380,height=520'); };
+  $('db').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) open(b.dataset.w); });
+  O?.on(m => { if (m.t === 'settings') { set = m.s; $('wrap').style.zoom = set.scale; for (const b of $('db').querySelectorAll('.ic[data-w]')) b.setAttribute('aria-pressed', set.open.includes(b.dataset.w)); fit(); } }); send('settings');
+  if (!slug) { $('tt').textContent = 'Join a server first'; $('go').hidden = true; return; }
+
+  let S = null, G = { Players: [], EmergencyCalls: [] }, STT = {}, CLR = new Set(), DUTY = null, ES = null, seen = null, mine = new Set(), ask = 0, live = false;
+  const me = () => G.Players.find(p => String(p.Player || '').split(':')[1] === A.rid), deptIn = p => S?.teams?.[p?.Team] || '', unitOf = p => { const d = deptIn(p); return d ? `${S.short[p.Team] || S.depts[d].short} ${String(p.Callsign || '').trim() || String(p.Player || '').split(':')[0]}` : ''; };
+  const myDept = () => deptIn(me()) || DUTY?.open?.dept || '', myUnit = () => { const p = me(); return p ? unitOf(p) : ''; };
+  const keyOf = k => String(`${k.CallNumber ?? k.Description ?? ''}@${k.StartedAt ?? ''}`).replace(/[^\w .:@#-]/g, '').slice(0, 120), kind = t => /fire|ems|medic|ambul|rescue/i.test(t) ? 'fd' : /dot|transport|road|tow/i.test(t) ? 'dot' : 'pd';
+  const calls = () => (S?.can.calls === false ? [] : G.EmergencyCalls || []).map(k => ({ key: keyOf(k), d: kind(k.Team || ''), type: k.Description || 'Emergency call', where: k.PositionDescriptor || '', st: STT[keyOf(k)] || {}, pri: k.Priority || 0 })).filter(c => !CLR.has(c.key) && !/\bPANIC\b/.test(c.type));
+  const on = (c, u) => !!u && (c.st.unit === u || (c.st.more || []).some(m => m.name === u));
+
+  // ── pop-ups over the game ──
+  const alert = (id, o) => { if ($(id)) return; while ($('als').children.length > 2) $('als').firstChild.remove(); const d = document.createElement('div'); d.className = 'al' + (o.panic ? ' panic' : ''); d.id = id; d.setAttribute('role', 'alert'); d.innerHTML = `<div><b>${esc(o.t)}</b><small>${esc(o.s)}</small></div>${o.b ? `<button class="pri" type="button">${esc(o.b)}</button>` : '<span></span>'}<button class="x" type="button" aria-label="Dismiss">${X}</button>`;
+    d.querySelector('.x').onclick = () => d.remove(); const b = d.querySelector('.pri'); if (b) b.onclick = async () => { b.disabled = true; try { await o.go(); d.remove(); } catch (e) { d.querySelector('small').textContent = e.message; b.disabled = false; } };
+    $('als').append(d); setTimeout(() => d.remove(), o.panic ? 30000 : 14000); if (set.volume > 0) o.panic ? window.MdtSounds?.panic('erlc', set.volume) : window.MdtSounds?.call('station', o.pri || 2, set.volume); };
+  const respond = async key => { const c = calls().find(c => c.key === key), u = myUnit(), d = myDept(); if (!c) throw new Error('That call was cleared.'); if (!u) throw new Error('Join a department team in game first.');
+    const st = { unit: c.st.unit || u, dept: c.st.unit ? c.st.dept || '' : d, stage: Math.max(c.st.stage || 0, 1), more: [...(c.st.more || [])] }; if (c.st.unit && !on(c, u)) st.more.push({ name: u, dept: d }); mine.add(key); await req(api + '/calls/state', { key, ...st }); STT[key] = st; if (S.can.unitstatus) req(api + '/status', { unit: u, st: '10-76' }).catch(() => {}); };
+  const check = () => { if (!live || !S) return; const L = calls(), u = myUnit(), d = myDept(), first = !seen; seen ||= new Set();
+    for (const c of L) { const fresh = !seen.has(c.key), sent = on(c, u); seen.add(c.key);
+      if (sent && !mine.has(c.key)) { mine.add(c.key); $('c' + hash(c.key))?.remove(); if (!first) alert('s' + hash(c.key), { t: `You’re on ${c.type}`, s: c.where || 'No place given', b: 'Open', go: async () => { if (!set.open.includes('calls')) open('calls'); }, pri: c.pri }); }
+      else if (fresh && !first && !sent && set.alerts !== 'off' && (set.alerts === 'all' || c.d === d)) alert('c' + hash(c.key), { t: c.type, s: c.where || 'No place given', b: u && S.can.assign !== false ? 'Respond' : '', go: () => respond(c.key), pri: c.pri }); }
+    for (const k of [...mine]) if (!L.some(c => c.key === k && on(c, u))) mine.delete(k); $('n').textContent = L.length; $('n').hidden = !L.length; };
+  const hash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
+
+  // ── shift timer ──
+  const STOP = svg('<rect x="5" y="5" width="14" height="14" rx="3"/>', 1), PLAY = svg('<path d="M7 4.500v15a1 1 0 0 0 1.500.900l12-7.500a1 1 0 0 0 0-1.800l-12-7.500A1 1 0 0 0 7 4.500z"/>', 1);
+  const two = n => String(n).padStart(2, '0'); let goH = ''; const tick = () => { const o = DUTY?.open, s = o ? Math.max(0, Math.floor((Date.now() - o.started) / 1000)) : 0, h = Math.floor(s / 3600); $('tm').classList.toggle('off', !o);
+    const t = !DUTY ? 'Shift' : o ? (h ? `${h}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${two(Math.floor(s / 60))}:${two(s % 60)}`) : 'Off shift'; if ($('tt').textContent !== t) $('tt').textContent = t; $('tp').style.width = o ? (s % 3600) / 36 + '%' : 0;
+    if (ask && Date.now() > ask) ask = 0; const g = ask ? 'End?' : o ? STOP : PLAY; if (g !== goH) { goH = g; $('go').innerHTML = g; $('go').classList.toggle('ask', !!ask); $('go').setAttribute('aria-label', ask ? 'Press again to end your shift' : o ? 'End shift' : 'Start shift'); } };
+  const duty = async () => { try { DUTY = await req(api + '/duty'); tick(); } catch (e) {} };
+  $('go').onclick = async () => { const o = DUTY?.open; if (o && !ask) { ask = Date.now() + 3500; return tick(); } ask = 0;   // ending a shift takes two presses, so a stray click can't do it
+    const D = DUTY?.depts || [], d = D.length === 1 ? D[0].key : D.find(x => x.key === deptIn(me()))?.key; if (!o && !d) return open('home');   // more than one department and not on a team: pick there
+    try { DUTY = await req(api + (o ? '/duty/end' : '/duty/start'), o ? {} : { dept: d }); } catch (e) { alert('duty', { t: 'Your shift didn’t change', s: e.message }); } tick(); };
+
+  // ── weather where the server is ──
+  const WX = { sun: '<circle cx="12" cy="12" r="4.600" fill="#FFE27A" stroke="none"/><path stroke="#FFE27A" d="M12 2.500v1.500M12 20v1.500M2.500 12H4M20 12h1.500M5.300 5.300l1 1M17.700 17.700l1 1M18.700 5.300l-1 1M6.300 17.700l-1 1"/>', moon: '<path fill="#fff" stroke="none" d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>', cloud: '<path fill="#fff" stroke="none" d="M7 19a5 5 0 0 1-.6-10A6.500 6.500 0 0 1 19 10.600 4.300 4.300 0 0 1 18 19z"/>', rain: '<path fill="#fff" stroke="none" d="M7 15a4.500 4.500 0 0 1-.6-9A6 6 0 0 1 18 7.600 3.800 3.800 0 0 1 17.500 15z"/><path d="M8 18l-1 3M12.500 18l-1 3M17 18l-1 3"/>', snow: '<path fill="#fff" stroke="none" d="M7 15a4.500 4.500 0 0 1-.6-9A6 6 0 0 1 18 7.600 3.800 3.800 0 0 1 17.500 15z"/><path d="M8 19.500h.01M12 21h.01M16 19.500h.01" stroke-width="3"/>' };
+  const weather = async () => { try { const w = await req(api + '/weather'); if (!Number.isFinite(w.temp)) throw 0; const k = w.code <= 1 ? (w.day ? 'sun' : 'moon') : w.code <= 48 ? 'cloud' : (w.code >= 71 && w.code <= 77) || w.code === 85 || w.code === 86 ? 'snow' : 'rain'; $('wx').innerHTML = `${svg(WX[k])}<span>${w.temp}°</span>`; $('wx').title = `${w.text || ''} in ${w.place}`; $('wx').className = 'wx' + (!w.day ? ' night' : w.code > 2 ? ' grey' : ''); $('wx').hidden = false; } catch (e) { $('wx').hidden = true; } };
+
+  // ── live ──
+  const wake = () => { if (ES && ES.readyState !== 2) return; ES = new EventSource(api + '/stream'); const J = f => e => { try { f(JSON.parse(e.data)); } catch (x) { return; } clearTimeout(J.t); J.t = setTimeout(check, 150); };
+    ES.addEventListener('server', J(j => { G = j; live = true; })); ES.addEventListener('err', () => { live = false; }); ES.addEventListener('callclears', J(j => { CLR = new Set(j); })); ES.addEventListener('callclear', J(j => CLR.add(j.key))); ES.addEventListener('callstates', J(j => { STT = j; })); ES.addEventListener('callstate', J(j => { STT[j.key] = j; }));
+    ES.addEventListener('panic', J(p => { if (myDept() && Date.now() - p.at < 60000 && p.unit !== myUnit()) alert('p' + p.id, { panic: true, t: `Panic: ${p.unit || p.by}`, s: p.where || 'Location unknown', b: 'Map', go: async () => { if (!set.open.includes('map')) open('map'); } }); })); ES.addEventListener('panicclear', J(p => $('p' + p.id)?.remove())); ES.addEventListener('reload', () => setTimeout(() => location.reload(), 500 + Math.random() * 4000)); };
+  const boot = async () => { try { S = await req(api + '/app'); wake(); duty(); weather(); } catch (e) { $('tt').textContent = 'Can’t connect'; setTimeout(boot, 15000); } }; tick(); boot();
+  setInterval(tick, 1000); setInterval(() => { if (S) { wake(); duty(); } }, 45000); setInterval(weather, 15 * 60000); })();
