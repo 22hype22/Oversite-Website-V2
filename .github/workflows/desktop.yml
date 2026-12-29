@@ -38,6 +38,13 @@ jobs:
         shell: pwsh
         run: |
           Start-Process -FilePath "dist\OversiteCAD-Setup.exe" -ArgumentList "/S" -Wait
+          # the pictures Windows itself draws for the downloaded file, the installed app and its shortcut
+          Add-Type -AssemblyName System.Drawing; New-Item -ItemType Directory -Force shots | Out-Null
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Sh { [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct I { public IntPtr h; public int i; public uint a; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string n; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string t; } [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SHGetFileInfo(string p, uint a, ref I i, uint s, uint f); public static IntPtr Icon(string p) { I i = new I(); SHGetFileInfo(p, 0, ref i, (uint)Marshal.SizeOf(typeof(I)), 0x100); return i.h; } }'
+          Set-Content -Path "dist\OversiteCAD-Setup.exe" -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Oversite CAD.exe" | Select-Object -First 1
+          $lnk = Get-ChildItem "$env:USERPROFILE\Desktop", "$env:APPDATA\Microsoft\Windows\Start Menu" -Recurse -Filter "Oversite CAD.lnk" | Select-Object -First 1
+          $n = 0; foreach ($f in @((Resolve-Path "dist\OversiteCAD-Setup.exe").Path, $app.FullName, $lnk.FullName)) { $n++; Write-Host "icon $n $f"; $h = [Sh]::Icon($f); if ($h -ne [IntPtr]::Zero) { [System.Drawing.Icon]::FromHandle($h).ToBitmap().Save("$PWD\shots\icon-$n.png") } else { Write-Host "no icon" } }
           $exe = Join-Path $env:LOCALAPPDATA "Programs\oversite-cad\Oversite CAD.exe"
           if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 | Select FullName; throw "not installed" }
           New-Item -ItemType Directory -Force shots | Out-Null
