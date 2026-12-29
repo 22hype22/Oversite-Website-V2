@@ -5,7 +5,9 @@
   const grip = el => { el.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button,input,textarea')) return; el.setPointerCapture(e.pointerId); send('drag', { on: true }); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => send('drag', { on: false })); };
   // ── the phone ──
   if (B.classList.contains('deskphone')) { grip($('phHd')); $('phX').onclick = () => O ? send('close') : close(); const go = () => dispatchEvent(new CustomEvent('viewchange', { detail: 'civ' })); if (window.ovPhone) go(); else addEventListener('ovphoneready', go, { once: true });
-    const at = new URLSearchParams(location.search).get('p'); if (at) addEventListener('load', () => setTimeout(() => window.ovPhone?.open(at), 600)); return; }
+    const at = new URLSearchParams(location.search).get('p'); if (at) addEventListener('load', () => setTimeout(() => window.ovPhone?.open(at), 600));
+    // the menu's Bank card asks for an app by name: read once when the phone opens, and heard while it's open
+    const want = v => { const [p, t] = String(v || '').split(' '); if (p && Date.now() - t < 15000) window.ovPhone?.open(p); }; addEventListener('load', () => setTimeout(() => want(LS.get('ovapp.phone')), 600)); addEventListener('storage', e => { if (e.key === 'ovapp.phone') want(e.newValue); }); return; }
 
   const A = window.APP, W = A.w, slug = [new URLSearchParams(location.search).get('s'), LS.get('ovapp.srv'), A.servers[0]?.slug].find(s => s && A.servers.some(x => x.slug === s)) || '', api = `/c/${slug}/api`;
   const req = async (u, b) => { let r; try { r = await fetch(u, b ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify(b) } : { cache: 'no-store' }); } catch (e) { throw new Error('No connection. Try again.'); } const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong. Try again.'), j); return j; };
