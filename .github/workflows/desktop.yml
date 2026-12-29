@@ -37,7 +37,7 @@ jobs:
       - name: Install it and open it
         shell: pwsh
         run: |
-          Start-Process -FilePath "dist\Oversite-CAD-Setup.exe" -ArgumentList "/S" -Wait
+          Start-Process -FilePath "dist\OversiteCAD-Setup.exe" -ArgumentList "/S" -Wait
           $exe = Join-Path $env:LOCALAPPDATA "Programs\oversite-cad\Oversite CAD.exe"
           if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 | Select FullName; throw "not installed" }
           New-Item -ItemType Directory -Force shots | Out-Null
@@ -50,7 +50,7 @@ jobs:
           name: desktop
           path: |
             desktop/shots
-            desktop/dist/Oversite-CAD-Setup.exe
+            desktop/dist/OversiteCAD-Setup.exe
           retention-days: 7
       - name: Publish a new version
         env:
@@ -59,4 +59,4 @@ jobs:
           v=$(node -p "require('./package.json').version")
           if gh release view "desktop-v$v" >/dev/null 2>&1 || gh release view "v$v" >/dev/null 2>&1; then echo "v$v is already out"; exit 0; fi
           ls dist
-          gh release create "v$v" dist/Oversite-CAD-Setup.exe dist/Oversite-CAD-Setup.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Oversite CAD for Windows $v" --notes "Download Oversite-CAD-Setup.exe and open it."
+          gh release create "v$v" dist/OversiteCAD-Setup.exe dist/OversiteCAD-Setup.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Oversite CAD for Windows $v" --notes "Download OversiteCAD-Setup.exe and open it."

@@ -40,9 +40,9 @@ const over = (o, url) => { const w = new BrowserWindow({ frame: false, transpare
   w.loadURL(BASE + url); return w; };
 const area = p => screen.getDisplayNearestPoint(p).bounds, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const bounded = b => { const a = area({ x: b.x + (b.width >> 1), y: b.y + (b.height >> 1) }); return { width: b.width, height: b.height, x: Math.round(clamp(b.x, a.x, a.x + a.width - b.width)), y: Math.round(clamp(b.y, a.y, a.y + a.height - b.height)) }; };
-const DEFBAR = () => { const a = screen.getPrimaryDisplay().bounds; return { cx: a.x + a.width / 2, bottom: a.y + a.height - 52 }; };
-const placeBar = (w, h) => { const p = C.bar || DEFBAR(); bar.setBounds(bounded({ width: w, height: h, x: Math.round(p.cx - w / 2), y: Math.round(p.bottom - h) })); };
-let barSize = [560, 90], trying = false;
+const DEFBAR = () => { const a = screen.getPrimaryDisplay().bounds; return { cx: a.x + a.width / 2, top: a.y }; };
+const placeBar = (w, h) => { const p = Number.isFinite(C.bar?.top) ? C.bar : DEFBAR(); bar.setBounds(bounded({ width: w, height: h, x: Math.round(p.cx - w / 2), y: Math.round(p.top) })); };
+let barSize = [360, 74], trying = false;
 const tryBar = () => { if (trying || (live(bar) && barUp)) return; trying = true; if (live(bar)) bar.destroy();
   bar = over({ width: barSize[0], height: barSize[1], focusable: false }, `/desk${C.slug ? '?s=' + encodeURIComponent(C.slug) : ''}`);
   let code = 0; bar.webContents.on('did-navigate', (_e, _u, c) => { code = c; });
@@ -54,7 +54,7 @@ const tryBar = () => { if (trying || (live(bar) && barUp)) return; trying = true
 
 const SIZE = { home: [330, 560], calls: [340, 400], map: [380, 340], lookup: [340, 460], settings: [360, 668] };
 const openWin = (n, slug) => { if (!SIZE[n] || live(wins.get(n))) return; const [w, h] = SIZE[n], b = C.at[n] || (() => { const r = live(bar) ? bar.getBounds() : { x: 0, y: 0, width: 0 }, a = area({ x: r.x, y: r.y }), k = { home: 0, calls: 0, lookup: 0, map: 1, settings: 2 }[n];
-    return { width: w, height: h, x: k === 1 ? a.x + a.width - w - 24 : k === 2 ? r.x + r.width / 2 - w / 2 : a.x + 24, y: k === 2 ? r.y - h : n === 'calls' ? a.y + 60 : n === 'home' ? a.y + a.height - h - 120 : a.y + (k === 1 ? 60 : 480) }; })();
+    return { width: w, height: h, x: k === 1 ? a.x + a.width - w - 24 : k === 2 ? r.x + r.width / 2 - w / 2 : a.x + 24, y: k === 2 ? r.y + 72 * C.scale : n === 'calls' ? a.y + 60 : n === 'home' ? a.y + a.height - h - 120 : a.y + (k === 1 ? 60 : 480) }; })();
   // only the windows you type in can take the keyboard, so the rest never pull you out of the game
   const o = over({ ...bounded({ width: Math.max(220, b.width), height: Math.max(180, b.height), x: Math.round(b.x), y: Math.round(b.y) }), focusable: n === 'lookup' || n === 'calls' || n === 'settings' }, n === 'settings' ? `/desk?w=settings&s=${encodeURIComponent(C.slug || slug || '')}` : `/app?w=${n}&s=${encodeURIComponent(slug || C.slug || '')}`);
   wins.set(n, o); lockOne(n, o); o.webContents.on('did-navigate', (_e, u, c) => { if (c >= 400 || !/^\/(app|desk)$/.test(new URL(u).pathname)) setTimeout(() => { if (live(o)) o.destroy(); }, 0); }); o.once('ready-to-show', () => { if (!hidden && live(o)) n === 'lookup' ? o.show() : o.showInactive(); });
@@ -72,7 +72,7 @@ const signedOut = () => { barUp = false; closeAll(); if (live(bar)) bar.destroy(
 let grab = null; const follow = (w, kind, on) => { clearInterval(grab?.t); if (!on) { if (grab) { const b = grab.w; grab = null; if (live(b)) remember(b); } return; }
   const c0 = screen.getCursorScreenPoint(), b0 = w.getBounds(), end = Date.now() + 60000; grab = { w, t: setInterval(() => { if (!live(w) || Date.now() > end) return follow(w, kind, false); const c = screen.getCursorScreenPoint(), dx = c.x - c0.x, dy = c.y - c0.y;
     w.setBounds(kind === 'drag' ? { ...b0, x: b0.x + dx, y: b0.y + dy } : { ...b0, width: clamp(b0.width + dx, 220, 1400), height: clamp(b0.height + dy, 180, 1200) }); }, 12) }; };
-const remember = w => { const b = bounded(w.getBounds()); w.setBounds(b); if (w === bar) C.bar = { cx: b.x + b.width / 2, bottom: b.y + b.height }; else for (const [n, x] of wins) if (x === w && n !== 'settings') C.at[n] = b; save(); };
+const remember = w => { const b = bounded(w.getBounds()); w.setBounds(b); if (w === bar) C.bar = { cx: b.x + b.width / 2, top: b.y }; else for (const [n, x] of wins) if (x === w && n !== 'settings') C.at[n] = b; save(); };
 
 ipcMain.on('osd', (e, cmd, d) => { if (!e.senderFrame || !ours(e.senderFrame.url)) return; const w = BrowserWindow.fromWebContents(e.sender), name = [...wins].find(([, x]) => x === w)?.[0]; if (!w || (w !== bar && !name)) return; d = d && typeof d === 'object' ? d : { v: d };
   if (cmd === 'drag' || cmd === 'resize') { if (cmd === 'resize' && w === bar) return; return follow(w, cmd, !!d.on); }
