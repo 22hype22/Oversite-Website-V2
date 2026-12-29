@@ -8,7 +8,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - run: npm init -y; npm i electron@45.8.2 koffi
+      - run: npm init -y; npm i electron@45.8.2 koffi; node node_modules/electron/install.js; ls node_modules/electron/dist/electron.exe
         working-directory: probe
       - shell: pwsh
         working-directory: probe
