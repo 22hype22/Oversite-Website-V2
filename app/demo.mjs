@@ -1,12 +1,13 @@
 // A test sign-in for app store reviewers, who can't use Discord or Roblox: it opens one made-up server with made-up players and calls,
 // as an ordinary member of it, and nothing else on Oversite. Only the password's hash is here. DEMO_OFF=1 turns it off.
+import { HIDDEN } from './deskgate.mjs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { users, communities, members } from './db.mjs';
 import { limited } from './auth.mjs';
 
 export const SLUG = 'store-demo', USER = 'store-reviewer';
 const HASH = '83e8605e64d4f4720142c11794a294a7c92da49524d9aae404c5408196da19fa', RID = '900000000000001', OWNER = 'Oversite Demo';
-export const on = () => process.env.DEMO_OFF !== '1';
+export const on = () => !HIDDEN && process.env.DEMO_OFF !== '1';
 export const is = u => !!u && u.roblox_id === RID;
 export const isServer = c => c?.slug === SLUG;
 export const signIn = (req, name, pass) => { if (!on()) return { error: 'This sign-in is off.' }; if (limited(req, 'demo', 6, 60000)) return { error: 'Too many tries. Wait a minute and try again.' };

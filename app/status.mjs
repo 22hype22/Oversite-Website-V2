@@ -5,6 +5,7 @@
 // reading the server either, and off when the server hasn't set it up. Only ok, deg and down count toward uptime.
 import { db, now, communities } from './db.mjs';
 import { CHANGELOG } from './changelog.mjs';
+import { canSee } from './deskgate.mjs';
 
 db.exec(`CREATE TABLE IF NOT EXISTS status_days (community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, comp TEXT NOT NULL, day TEXT NOT NULL,
   ok INTEGER NOT NULL DEFAULT 0, deg INTEGER NOT NULL DEFAULT 0, down INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (community_id, comp, day));
@@ -51,7 +52,7 @@ export const start = probe => { let busy = false; const pass = async () => { if 
   setTimeout(pass, 15000); setInterval(pass, 60000); };
 
 // the tab: every part with its state now and 90 days of history, problems (open, and resolved in the last day), and updates
-export const view = (c, canPost) => { const P = current.get(c.id) || {}, from = dayOf(now() - 89 * DAY);
+export const view = (c, canPost, user) => { const P = current.get(c.id) || {}, from = dayOf(now() - 89 * DAY);
   const days = q('SELECT comp, day, ok, deg, down FROM status_days WHERE community_id = ? AND day >= ?').all(c.id, from);
   const parts = PARTS.map(([k, name, note]) => { const D = days.filter(d => d.comp === k), by = new Map(D.map(d => [d.day, d])), ok = D.reduce((n, d) => n + d.ok, 0), all = D.reduce((n, d) => n + d.ok + d.deg + d.down, 0);
     const hist = Array.from({ length: 90 }, (_, i) => { const d = by.get(dayOf(now() - (89 - i) * DAY)); return !d ? 'n' : d.down >= 5 ? 'x' : d.deg + d.down >= 5 ? 'd' : 'o'; }).join('');
@@ -59,7 +60,7 @@ export const view = (c, canPost) => { const P = current.get(c.id) || {}, from = 
   const problems = q('SELECT * FROM status_incidents WHERE community_id = ? AND (resolved IS NULL OR resolved > ?) ORDER BY started DESC LIMIT 10').all(c.id, now() - DAY)
     .map(x => ({ title: x.title, part: PARTS.find(p => p[0] === x.comp)?.[1] || '', sev: x.sev, started: x.started, resolved: x.resolved, log: JSON.parse(x.log) }));
   const posts = q('SELECT * FROM server_posts WHERE community_id = ? ORDER BY at DESC LIMIT 30').all(c.id).map(p => ({ id: p.id, server: true, tag: p.tag, title: p.title, body: p.body, by: p.author, at: p.at, items: [] }));
-  const oversite = CHANGELOG.map(u => ({ ...u, at: Date.parse(u.date + 'T00:00:00Z'), by: 'Oversite' }));
+  const oversite = CHANGELOG.filter(u => !u.desk || canSee(user)).map(({ desk, ...u }) => ({ ...u, at: Date.parse(u.date + 'T00:00:00Z'), by: 'Oversite' }));
   return { checked: now(), parts, problems, updates: [...posts, ...oversite].sort((a, b) => b.at - a.at), canPost }; };
 
 // a server's own announcements, written by its owner or co-owners

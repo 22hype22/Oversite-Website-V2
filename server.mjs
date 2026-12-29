@@ -65,6 +65,7 @@ import { livesPage } from './app/livespage.mjs';
 import { replayPage } from './app/replaypage.mjs';
 import * as push from './app/push.mjs';
 import { appPage, WINDOWS } from './app/phone.mjs';
+import * as deskgate from './app/deskgate.mjs';
 import { deskPage, downloadPage, INSTALLER } from './app/desk.mjs';
 import * as mdtprefs from './app/mdtprefs.mjs';
 import * as supporter from './app/supporter.mjs';
@@ -371,7 +372,7 @@ const communityApi = async (req, res, slug, rest) => {
       : rest === 'bots/guild' ? await bots.setGuild(c, id, String(j.guild || '')) : rest === 'bots/logs' ? await bots.setLogs(c, id, j.logs) : rest === 'bots/channels' ? await bots.channels(c, id) : { error: 'Not found.' };
     if (!r.error && rest !== 'bots/test') console.log(`bots: ${c.slug} ${rest.slice(5)} ${id || r.bot?.id || ''} by ${user.roblox_name || user.name}`);
     return json(res, { ...info(), ...r }, r.error ? 400 : 200); }
-  if (rest === 'srvstatus' && M === 'GET') return json(res, srvStatus.view(c, can(role, 'co_owner')));
+  if (rest === 'srvstatus' && M === 'GET') return json(res, srvStatus.view(c, can(role, 'co_owner'), user));
   if (rest === 'srvstatus/post' && M === 'POST') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can post updates.' }, 403); const r = srvStatus.post(c, user, await jsonBody(req)); return json(res, r, r.error ? 400 : 200); }
   if (rest === 'srvstatus/delete' && M === 'POST') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can remove updates.' }, 403); return json(res, srvStatus.unpost(c, (await jsonBody(req)).id)); }
   // Fire and DOT incident reports, shared by the department; everyone with the CAD open is told when one changes
@@ -1254,6 +1255,7 @@ const route = async (req, res) => {
     else if (sub === '/prox') { path = `/c/${sc.slug}/voice`; req.prox = true; }
     else path = `/c/${sc.slug}${sub}`; }
   const me0 = auth.currentUser(req);
+  if (deskgate.PATHS.test(path) && !deskgate.canSee(me0)) return msg(res, me0, 'Page not found', 'That page doesn’t exist, or it moved.', { href: '/', label: 'Home' }, 404);
   if (me0?.suspended && !isSiteAdmin(me0) && !SUSPENDED_OK.test(path)) { if (path.startsWith('/api/') || /^\/c\/[^/]+\/api\//.test(path)) return json(res, { error: 'Your account is suspended.' }, 403);
     return msg(res, me0, 'Your account is suspended', 'Oversite has suspended this account for breaking the Terms of Use, so you can\'t use the CAD or Explore right now. If you think this is a mistake, contact support.', { href: '/support?topic=account', label: 'Contact support' }, 403); }
   if (demo.refused(me0, req.method, path)) return req.method === 'GET' ? msg(res, me0, 'Not part of the test account', 'This is the shared account for app store reviewers. Sign out to use your own.', { href: `/${demo.SLUG}`, label: 'Open the demo server' }, 403) : json(res, { error: 'The test account can’t do that.' }, 403);
@@ -1263,7 +1265,7 @@ const route = async (req, res) => {
     const f = await formBody(req), r = demo.signIn(req, f.get('user'), f.get('pass')); return r.error ? page(res, pages.demoPage({ logo: LOGO, on: demo.on(), error: r.error }), 401) : redirect(res, `/${demo.SLUG}`, { 'set-cookie': auth.signIn(req, r.user.id) }); }
   if (path === '/health') { const lag = Math.round(LAG.percentile(99) / 1e6), worst = Math.round(LAG.max / 1e6); let w = 0, perMin = 0; const live = [], errs = {}; for (const f of feeds.values()) { w += f.clients.size; perMin += f.sent.length; if (f.clients.size && f.rtt) live.push(f.stats()); const er = f.stats().err; if (er != null) errs[er] = (errs[er] || 0) + 1; }
     const avg = k => live.length ? Math.round(live.reduce((a, s) => a + s[k], 0) / live.length) : 0;   // how fresh the live feeds are: ER:LC round trip, time between updates, time between real moves
-    res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + `, Discord commands ${discordbot.state}` + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)${holdup.worst() ? `, last hour: ${holdup.worst()}` : ''}`); }
+    res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + `, Discord commands ${discordbot.state}` + (deskgate.HIDDEN && deskgate.have() ? ', files kept' : '') + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)${holdup.worst() ? `, last hour: ${holdup.worst()}` : ''}`); }
   // an account that only ever came from a server code (no Discord, no Roblox) is nothing once its last server is gone: sign it out and start over
   const stranded = user => user && !user.discord_id && !user.roblox_id && !communities.forUser(user.id).length;
   if (path === '/' || path === '/dashboard') { const user = auth.currentUser(req); if (stranded(user)) return redirect(res, '/', { 'set-cookie': auth.signOut(req) }); }
@@ -1457,7 +1459,7 @@ const route = async (req, res) => {
   // the phone app: one page, installed from the browser; it signs in like the rest of the site
   // the Windows app (desktop/): where to get it, and the floating bar it shows
   if (path === '/download') return page(res, downloadPage({ logo: LOGO, user: auth.currentUser(req) }));
-  if (path === '/download/windows') return redirect(res, INSTALLER);
+  if (path === '/download/windows') return deskgate.HIDDEN ? (deskgate.send(res) || msg(res, auth.currentUser(req), 'Not ready yet', 'The installer is still being fetched. Try again in a minute.', { href: '/download', label: 'Back' }, 503)) : redirect(res, INSTALLER);
   if (path === '/desk') { const user = auth.currentUser(req); if (!user) return redirect(res, '/?next=/desk'); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/desk')}`);
     return html(res, deskPage({ user, w: url.searchParams.get('w') || '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name })) })); }
   if (path === '/app') { const user = auth.currentUser(req); if (!user) return redirect(res, `/?next=${encodeURIComponent(url.pathname + url.search)}`); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/app')}`);
@@ -1555,6 +1557,7 @@ const answer = (req, res) => {
     let u = null; try { u = auth.currentUser(req); } catch {}   // the database may be what broke
     msg(res, u, 'Something went wrong', 'Oversite hit an error loading this page. Try again in a moment. If it keeps happening, let us know.', { href: '/', label: 'Home' }, 500); }); };
 site.on('upgrade', activity.upgrade(PORT));   // live updates inside Discord
+deskgate.keep();
 site.listen(PORT, () => console.log(`Oversite on http://localhost:${PORT} (${communities.all().length} communities; ${CODE ? 'preview lock on' : 'site open'}; Discord sign-in ${auth.discordReady() ? 'on' : 'off'})`));
 // Status & Updates: what each part of a server looks like right now (see app/status.mjs for what the states mean)
 const probeStatus = c => { const f = feeds.get(c.id), t = Date.now(), watching = !!f && f.clients.size > 0, E = c.settings.profile?.erlc, P = { cad: { s: 'ok' } };
