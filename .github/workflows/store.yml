@@ -1,0 +1,59 @@
+name: Store package
+
+# Builds the Microsoft Store version of the Windows app, then installs and opens it on a real Windows machine with a throwaway test
+# certificate. The file to upload in Partner Center is OversiteCAD-Store.appx (unsigned: Microsoft signs it).
+on:
+  push:
+    branches: [main]
+    paths: ["desktop/store.json", "desktop/store.cjs", ".github/workflows/store.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  store:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: desktop
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run store
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Install it and open it
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force shots, x | Out-Null
+          Copy-Item dist\OversiteCAD-Store.appx test.appx; Copy-Item test.appx test.zip; Expand-Archive test.zip x -Force
+          [xml]$m = Get-Content x\AppxManifest.xml; $pub = $m.Package.Identity.Publisher; Write-Host $m.Package.Identity.Name $pub $m.Package.Identity.Version
+          Get-Content x\AppxManifest.xml
+          $c = New-SelfSignedCertificate -Type Custom -Subject $pub -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          Export-Certificate -Cert $c -FilePath t.cer | Out-Null; Import-Certificate -FilePath t.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $st = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $st.FullName sign /fd SHA256 /sha1 $c.Thumbprint test.appx; if ($LASTEXITCODE) { throw "sign" }
+          powershell -Command "Add-AppxPackage -Path test.appx"
+          $fam = powershell -Command "(Get-AppxPackage -Name '$($m.Package.Identity.Name)').PackageFamilyName"; if (!$fam) { throw "not installed" }; Write-Host $fam
+          Start-Process "shell:AppsFolder\$fam!$($m.Package.Applications.Application.Id)"; Start-Sleep 20
+          $p = Get-Process "Oversite CAD" -ErrorAction SilentlyContinue; if (!$p) { throw "did not open" }; $p | Select-Object Id, MainWindowTitle, Path | Format-List
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$PWD\shots\store.png")
+          if (!($p | Where-Object MainWindowTitle)) { throw "no window" }
+          $p | Stop-Process -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store
+          path: |
+            desktop/shots
+            desktop/dist/OversiteCAD-Store.appx
+          retention-days: 30

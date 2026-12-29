@@ -18,7 +18,7 @@
       <label><span>Call pop-ups<small>Which new calls show over the game</small></span><select data-k="alerts">${[['mine', 'My department'], ['all', 'Every call'], ['off', 'Panics only']].map(o => `<option value="${o[0]}"${s.alerts === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></label>
       <label>Alert volume<input type="range" min="0" max="100" step="5" value="${s.volume}" data-k="volume"></label>
       <label><span>Click through the windows<small>The map and calls stay on screen but your clicks go to the game</small></span><input type="checkbox" data-k="lock"${s.lock ? ' checked' : ''}></label>
-      <label>Open when Windows starts<input type="checkbox" data-k="startup"${s.startup ? ' checked' : ''}></label>
+      ${s.store ? '' : `<label>Open when Windows starts<input type="checkbox" data-k="startup"${s.startup ? ' checked' : ''}></label>`}
       <div class="r">Hide or show the overlay<kbd>Ctrl + Shift + O</kbd></div><div class="r">Click through on or off<kbd>Ctrl + Shift + L</kbd></div>
       <div class="bt"><button type="button" data-c="cad">Open the full CAD</button><button type="button" data-c="reset">Reset positions</button><button type="button" data-c="hide">Hide overlay</button><button type="button" data-c="quit">Quit Oversite</button></div><div class="r" style="border:0;color:#ABABAB;font-size:12.5px">Version ${esc(s.version || '')}</div></div>`;
       grip(document.getElementById('hd')); document.getElementById('x').onclick = () => send('close'); document.getElementById('srv').onchange = e => { LS.set('ovapp.srv', e.target.value); send('server', e.target.value); }; };

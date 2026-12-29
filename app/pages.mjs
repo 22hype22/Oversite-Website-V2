@@ -429,7 +429,10 @@ const LN_CSS = `.ln{min-height:100dvh;display:grid;place-items:center;padding:32
 // A service notice shown wherever Roblox sign-in is offered. Set to '' to take it down.
 export const ROBLOX_NOTICE = '';
 const rbxNotice = () => ROBLOX_NOTICE ? `<p class="svc-note" role="status"><b>Service notice</b>${esc(ROBLOX_NOTICE)}</p>` : '';
-export const landing = ({ logo, discord, owner, roblox, next = '/dashboard', error = '', servers = 0 }) => layout({ title: 'Oversite CAD: Free ERLC CAD, MDT and Dispatch for ER:LC Servers', logo, top: false, seo: { path: '/', ld: [...SITE_LD, FAQ_LD] }, body: `<style>${LN_CSS}</style>
+// the sign-in for app store reviewers (app/demo.mjs), linked only from the desktop app's sign-in screen
+export const demoPage = ({ logo, on, error = '' }) => layout({ title: 'Test account', logo, intro: false, body: `<style>.dm{max-width:380px;margin:0 auto;padding:90px 20px}.dm h1{font-size:30px;font-weight:500;letter-spacing:-.02em;margin:0 0 8px}.dm p{color:var(--dim);line-height:1.5;margin:0 0 20px}.dm label{display:block;font-size:14px;margin:0 0 14px}.dm input{display:block;width:100%;margin-top:6px}.dm .btn{width:100%;margin-top:6px}</style>
+<main class="dm"><h1>Test account</h1>${on ? `<p>For app reviewers. It opens a demo server with made-up players and calls.</p><form method="post" action="/auth/demo"><label>Username<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input name="pass" type="password" autocomplete="current-password" required></label>${error ? `<p class="msg err" role="alert">${esc(error)}</p>` : ''}<button class="btn pri">Sign in</button></form>` : '<p>This sign-in is off right now.</p>'}</main>` });
+export const landing = ({ logo, discord, owner, roblox, next = '/dashboard', error = '', servers = 0, demo = false }) => layout({ title: 'Oversite CAD: Free ERLC CAD, MDT and Dispatch for ER:LC Servers', logo, top: false, seo: { path: '/', ld: [...SITE_LD, FAQ_LD] }, body: `<style>${LN_CSS}</style>
 <section class="ln"><div class="ln-card">
 <div class="ln-form">
 <h1>Sign in</h1><p class="ln-sub">Continue to your server’s CAD.</p>
@@ -437,7 +440,7 @@ ${roblox ? rbxNotice() : ''}${discord || roblox ? `<div class="ln-btns">${roblox
 : `<form class="ln-btns" id="codeform" autocomplete="off"><input id="code" placeholder="Your server's invite code" aria-label="Invite code" autocapitalize="characters" spellcheck="false" required><button class="btn rbx">Join your server</button><p class="msg" id="codemsg"></p></form>`}
 ${error ? `<p class="msg err">${esc(error)}</p>` : ''}
 ${owner ? `<form method="post" action="/auth/owner" class="ln-owner" autocomplete="off"><input type="hidden" name="next" value="${esc(next)}"><input name="code" inputmode="numeric" placeholder="Site owner code" aria-label="Site owner code" required><button class="btn sm">Sign in</button></form>` : ''}
-<p class="ln-note">New here? Sign in, then join your server with its invite code or set up your own.<br><a href="/explore">Explore${servers ? ` ${servers}` : ''} servers without signing in</a></p>
+<p class="ln-note">New here? Sign in, then join your server with its invite code or set up your own.<br><a href="/explore">Explore${servers ? ` ${servers}` : ''} servers without signing in</a>${demo ? '<br><a href="/demo">Reviewing the app? Use the test account</a>' : ''}</p>
 </div>
 <div class="ln-art" aria-hidden="true"><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="lnFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#152238"/><stop offset="1" stop-color="#0A0F18"/></linearGradient></defs></svg>
 <svg class="fr" viewBox="0 0 1536 1024"><path d="${OV_FRAME}"/><rect class="gp" x="114" y="310" width="44" height="410" rx="20"/><rect class="gp" x="1378" y="310" width="44" height="410" rx="20"/><rect class="sc" x="222" y="150" width="1092" height="724" rx="10"/>

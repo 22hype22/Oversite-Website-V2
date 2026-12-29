@@ -7,7 +7,8 @@ const { join } = require('path');
 const DEV = !app.isPackaged, BASE = (DEV && process.env.OVERSITE_URL) || 'https://www.oversitescad.com', SMOKE = process.env.OVERSITE_SMOKE || '';
 if (process.env.OVERSITE_DATA) app.setPath('userData', process.env.OVERSITE_DATA);
 if (!SMOKE && !app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
-app.setAppUserModelId('com.oversitescad.desktop');
+const STORE = !!process.windowsStore;   // the Microsoft Store version: Windows gives it its identity, updates it and starts it
+if (!STORE) app.setAppUserModelId('com.oversitescad.desktop');
 
 // ── what it remembers ──
 const FILE = join(app.getPath('userData'), 'overlay.json'), DEF = { scale: 1, opacity: 1, volume: 60, alerts: 'mine', lock: false, bar: null, at: {}, open: [], slug: '', told: false };
@@ -62,7 +63,7 @@ const openWin = (n, slug) => { if (!SIZE[n] || live(wins.get(n))) return; const 
 const keepOpen = () => { if (quitting) return; C.open = [...wins.keys()].filter(n => n !== 'settings'); save(); tell(); };
 const lockOne = (n, w) => { if (n !== 'settings') w.setIgnoreMouseEvents(C.lock); };
 const startup = () => { try { return app.getLoginItemSettings().openAtLogin; } catch (e) { return false; } };
-const tell = () => { const s = { scale: C.scale, opacity: C.opacity, volume: C.volume, alerts: C.alerts, lock: C.lock, startup: startup(), open: [...wins.keys()], version: app.getVersion() }; for (const w of [bar, wins.get('settings')]) if (live(w)) w.webContents.send('osd', { t: 'settings', s }); };
+const tell = () => { const s = { scale: C.scale, opacity: C.opacity, volume: C.volume, alerts: C.alerts, lock: C.lock, startup: startup(), store: STORE, open: [...wins.keys()], version: app.getVersion() }; for (const w of [bar, wins.get('settings')]) if (live(w)) w.webContents.send('osd', { t: 'settings', s }); };
 const setHidden = h => { hidden = h; for (const w of [bar, ...wins.values()]) if (live(w)) h ? w.hide() : w.showInactive(); menu(); };
 const setLock = v => { C.lock = v; for (const [n, w] of wins) if (live(w)) lockOne(n, w); save(); tell(); menu(); };
 const closeAll = () => { const o = C.open; for (const w of wins.values()) if (live(w)) w.destroy(); wins.clear(); C.open = o; };
@@ -82,7 +83,7 @@ ipcMain.on('osd', (e, cmd, d) => { if (!e.senderFrame || !ours(e.senderFrame.url
   if (cmd === 'settings') return tell();
   if (cmd === 'server') { const s = String(d.v || ''); if (!/^[a-z0-9-]{3,32}$/.test(s)) return; C.slug = s; save(); if (live(bar)) bar.loadURL(`${BASE}/desk?s=${s}`); for (const [n, x] of wins) if (n !== 'settings' && live(x)) x.loadURL(`${BASE}/app?w=${n}&s=${s}`); return; }
   if (cmd === 'set') { if (typeof d.opacity === 'number') { C.opacity = clamp(d.opacity, .3, 1); for (const x of [bar, ...wins.values()]) if (live(x)) x.setOpacity(C.opacity); } if (typeof d.scale === 'number') C.scale = clamp(d.scale, .7, 2); if (typeof d.volume === 'number') C.volume = clamp(d.volume, 0, 100); if (['mine', 'all', 'off'].includes(d.alerts)) C.alerts = d.alerts;
-    if (typeof d.startup === 'boolean') app.setLoginItemSettings({ openAtLogin: d.startup, args: ['--quiet'] }); if (typeof d.lock === 'boolean') return setLock(d.lock); save(); return tell(); }
+    if (typeof d.startup === 'boolean' && !STORE) app.setLoginItemSettings({ openAtLogin: d.startup, args: ['--quiet'] }); if (typeof d.lock === 'boolean') return setLock(d.lock); save(); return tell(); }
   if (cmd === 'cad') return showMain(C.slug ? '/' + C.slug : ''); if (cmd === 'hide') return setHidden(true); if (cmd === 'quit') return app.quit(); if (cmd === 'signedout') return signedOut();
   if (cmd === 'reset') { C.bar = null; C.at = {}; const L = [...wins.keys()].filter(n => n !== 'settings'); for (const n of L) { const x = wins.get(n); wins.delete(n); x.destroy(); } placeBar(...barSize); for (const n of L) openWin(n, C.slug); save(); } });
 
@@ -100,7 +101,7 @@ app.whenReady().then(async () => { const s = session.defaultSession; Menu.setApp
   globalShortcut.register('Control+Shift+O', () => { if (barUp) setHidden(!hidden); }); globalShortcut.register('Control+Shift+L', () => { if (barUp) setLock(!C.lock); });
   screen.on('display-metrics-changed', () => { if (live(bar) && barUp) placeBar(...barSize); });
   if (!process.argv.includes('--quiet')) makeMain(''); tryBar(); if (process.argv.includes('--quiet')) setTimeout(() => { if (!barUp && !live(main)) makeMain(''); }, 12000);
-  if (!DEV) try { const { autoUpdater } = require('electron-updater'); autoUpdater.on('error', () => {}); const look = () => autoUpdater.checkForUpdates().catch(() => {}); look(); setInterval(look, 4 * 3600e3); } catch (e) {}   // a new version installs when the app is next closed
+  if (!DEV && !STORE) try { const { autoUpdater } = require('electron-updater'); autoUpdater.on('error', () => {}); const look = () => autoUpdater.checkForUpdates().catch(() => {}); look(); setInterval(look, 4 * 3600e3); } catch (e) {}   // a new version installs when the app is next closed
   if (SMOKE) require('timers').setTimeout(async () => { const shot = async (w, n) => { if (live(w)) writeFileSync(`${SMOKE}-${n}.png`, (await w.webContents.capturePage()).toPNG()); }; for (const n of (process.env.OVERSITE_OPEN || '').split(',').filter(Boolean)) openWin(n, C.slug); await new Promise(r => setTimeout(r, 5000));
     await shot(main, 'main'); await shot(bar, 'bar'); for (const [n, w] of wins) await shot(w, n);
     writeFileSync(`${SMOKE}.json`, JSON.stringify({ barUp, bar: live(bar) && bar.getBounds(), main: live(main) && main.webContents.getURL(), wins: [...wins].map(([n, w]) => [n, w.getBounds(), w.isAlwaysOnTop()]), keys: globalShortcut.isRegistered('Control+Shift+O'), version: app.getVersion() })); app.quit(); }, 9000); });

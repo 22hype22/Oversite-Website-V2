@@ -8,7 +8,8 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win --publish never"
+    "build": "electron-builder --win --publish never",
+    "store": "node store.cjs"
   },
   "dependencies": {
     "electron-updater": "6.8.11"
@@ -20,10 +21,53 @@
   "build": {
     "appId": "com.oversitescad.desktop",
     "productName": "Oversite CAD",
-    "files": ["main.cjs", "preload.cjs", "icon.png"],
-    "directories": { "output": "dist" },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
-    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "OversiteCAD-Setup.${ext}", "shortcutName": "Oversite CAD", "installerIcon": "build/icon.ico", "uninstallerIcon": "build/icon.ico", "installerHeaderIcon": "build/icon.ico" },
-    "publish": [{ "provider": "github", "owner": "22hype22", "repo": "Oversite-Website-V2" }]
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "OversiteCAD-Setup.${ext}",
+      "shortcutName": "Oversite CAD",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "22hype22",
+        "repo": "Oversite-Website-V2"
+      }
+    ],
+    "appx": {
+      "applicationId": "OversiteCAD",
+      "displayName": "Oversite CAD",
+      "backgroundColor": "#4C9BFF",
+      "languages": [
+        "en-US"
+      ],
+      "capabilities": [
+        "runFullTrust"
+      ],
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0"
+    }
   }
 }

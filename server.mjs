@@ -38,6 +38,7 @@ import * as joincheck from './app/joincheck.mjs';
 import * as callhist from './app/callhist.mjs';
 import * as calllink from './app/calllink.mjs';
 import * as vision from './app/vision.mjs';
+import * as demo from './app/demo.mjs';
 import * as transit from './app/transit.mjs';
 import * as hospital from './app/hospital.mjs';
 import * as boats from './app/boats.mjs';
@@ -181,7 +182,7 @@ const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () 
     if (features.on(cc, 'automations')) automations.observe(cc, body); career.observe(c.id, body); staffhub.observe(c.id, body); try { civbiz.observe(communities.byId(c.id) || c, body); } catch (e) { console.log('civbiz observe:', e.message); } };
   f.wantKills = () => { const cc = communities.byId(c.id) || c; return safezones.wantsKills(cc) || rdm.wantsKills(cc) || lives.running(c.id); };   // safe zones and RDM watch need the kill log
   f.wantHelpLogs = () => helpspam.wantsLogs(communities.byId(c.id) || c);
-  f.synth = () => { const cc = communities.byId(c.id) || c; return aiView(cc) && !communities.key(c.id) ? vision.snapshotBody(cc) : null; };   // a public server: the picture from players' screens (app/vision.mjs)   // help spam limits need the mod calls and command log
+  f.synth = () => { const cc = communities.byId(c.id) || c; if (demo.isServer(cc)) return demo.on() ? demo.body(cc) : null; return aiView(cc) && !communities.key(c.id) ? vision.snapshotBody(cc) : null; };   // a public server: the picture from players' screens (app/vision.mjs)   // help spam limits need the mod calls and command log
   f.withExtra = body => { const cc = communities.byId(c.id) || c, b = linkCalls(f, cc, civ.withCalls(c.id, body, clearedCalls(cc))); return communities.key(c.id) && aiView(cc) ? vision.merge(cc, b) : b; };   // + players only screen shares have seen                                                                   // 911 calls made from the Civilian tab                                                          // plates, owners and players for the PD lookups
   f.onStream = res => { res.write(`event: unitstatuses\ndata: ${JSON.stringify(police.statuses(c.id))}\n\n`); res.write(`event: callnotes\ndata: ${JSON.stringify(callhist.openNotes(c.id))}\n\n`); res.write(`event: callstates\ndata: ${JSON.stringify(callStates(communities.byId(c.id) || c))}\n\n`); res.write(`event: callpris\ndata: ${JSON.stringify(callPris(communities.byId(c.id) || c))}\n\n`); }; } return f; };   // everyone's 10-code on connect
 const calOf = c => ({ auto: {}, manual: c.settings.cal || [] });
@@ -1255,6 +1256,11 @@ const route = async (req, res) => {
   const me0 = auth.currentUser(req);
   if (me0?.suspended && !isSiteAdmin(me0) && !SUSPENDED_OK.test(path)) { if (path.startsWith('/api/') || /^\/c\/[^/]+\/api\//.test(path)) return json(res, { error: 'Your account is suspended.' }, 403);
     return msg(res, me0, 'Your account is suspended', 'Oversite has suspended this account for breaking the Terms of Use, so you can\'t use the CAD or Explore right now. If you think this is a mistake, contact support.', { href: '/support?topic=account', label: 'Contact support' }, 403); }
+  if (demo.refused(me0, req.method, path)) return req.method === 'GET' ? msg(res, me0, 'Not part of the test account', 'This is the shared account for app store reviewers. Sign out to use your own.', { href: `/${demo.SLUG}`, label: 'Open the demo server' }, 403) : json(res, { error: 'The test account can’t do that.' }, 403);
+  // app store reviewers sign in here with the username and password in the submission's notes
+  if (path === '/demo') return page(res, pages.demoPage({ logo: LOGO, on: demo.on() }));
+  if (path === '/auth/demo' && req.method === 'POST') { if (!sameOrigin(req)) return msg(res, null, 'Request blocked', 'Please sign in from the Oversite page.', { href: '/demo', label: 'Back' }, 400);
+    const f = await formBody(req), r = demo.signIn(req, f.get('user'), f.get('pass')); return r.error ? page(res, pages.demoPage({ logo: LOGO, on: demo.on(), error: r.error }), 401) : redirect(res, `/${demo.SLUG}`, { 'set-cookie': auth.signIn(req, r.user.id) }); }
   if (path === '/health') { const lag = Math.round(LAG.percentile(99) / 1e6), worst = Math.round(LAG.max / 1e6); let w = 0, perMin = 0; const live = [], errs = {}; for (const f of feeds.values()) { w += f.clients.size; perMin += f.sent.length; if (f.clients.size && f.rtt) live.push(f.stats()); const er = f.stats().err; if (er != null) errs[er] = (errs[er] || 0) + 1; }
     const avg = k => live.length ? Math.round(live.reduce((a, s) => a + s[k], 0) / live.length) : 0;   // how fresh the live feeds are: ER:LC round trip, time between updates, time between real moves
     res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + `, Discord commands ${discordbot.state}` + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)${holdup.worst() ? `, last hour: ${holdup.worst()}` : ''}`); }
@@ -1263,7 +1269,7 @@ const route = async (req, res) => {
   if (path === '/' || path === '/dashboard') { const user = auth.currentUser(req); if (stranded(user)) return redirect(res, '/', { 'set-cookie': auth.signOut(req) }); }
   // signed in: straight to your account (or the Roblox link step first); signed out: the sign-in page
   if (path === '/' && res.act && url.searchParams.has('frame_id')) { res.act = false; res.setHeader('content-security-policy', activity.FRAMES); return squash.send(res, activity.shell({ logo: LOGO }), 200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); }   // Oversite opened in Discord
-  if (path === '/') { const user = auth.currentUser(req); if (user) return redirect(res, user.roblox_name ? '/account' : '/dashboard'); return page(res, pages.landing({ logo: LOGO, servers: communities.all().filter(c => !c.suspended).length, discord: auth.discordReady(), roblox: auth.robloxOAuthReady(), owner: auth.ownerLoginOn(), next: auth.safeNext(url.searchParams.get('next')) })); }
+  if (path === '/') { const user = auth.currentUser(req); if (user) return redirect(res, user.roblox_name ? '/account' : '/dashboard'); return page(res, pages.landing({ logo: LOGO, servers: communities.all().filter(c => !c.suspended).length, discord: auth.discordReady(), roblox: auth.robloxOAuthReady(), owner: auth.ownerLoginOn(), next: auth.safeNext(url.searchParams.get('next')), demo: demo.on() && /oversite-?cad\//i.test(req.headers['user-agent'] || '') })); }
   // anyone can browse, signed in or not; voting, joining and reporting ask them to sign in
   if (path === '/explore') { const user = auth.currentUser(req);
     return page(res, pages.explore({ logo: LOGO, user, servers: profile.directory(user), owned: (user ? communities.forUser(user.id) : []).filter(m => m.role === 'owner' || m.role === 'co_owner').map(m => m.slug), prem: !!user && premium.userInfo(user).on })); }

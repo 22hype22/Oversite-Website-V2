@@ -17,3 +17,6 @@ node_modules/
 desktop/dist/
 desktop/shots/
 desktop/smoke-data/
+desktop/test.*
+desktop/t.cer
+desktop/x/

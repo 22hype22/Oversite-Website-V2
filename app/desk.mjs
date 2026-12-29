@@ -32,7 +32,7 @@ body{display:flex;justify-content:center;align-items:flex-start}#wrap{flex:none;
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
 
 export const deskPage = ({ user, servers, w }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Oversite overlay</title><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><style>${CSS}</style></head><body>
-<script>window.APP=${JSON.stringify({ me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' ? w : '' }).replace(/</g, '\\u003c')}</script><script src="/mdt-setup.js?v=4"></script><script src="/desk.js?v=3"></script></body></html>`;
+<script>window.APP=${JSON.stringify({ me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' ? w : '' }).replace(/</g, '\\u003c')}</script><script src="/mdt-setup.js?v=4"></script><script src="/desk.js?v=4"></script></body></html>`;
 
 const I = p => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const HAS = [['Calls that find you', 'A new 911 call for your department pops up over the game. Press Respond and you’re on it.', '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>'],
