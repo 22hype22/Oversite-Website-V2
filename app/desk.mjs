@@ -11,7 +11,7 @@ body{--bg:rgba(17,17,20,.84);--hl:transparent;--k:rgba(58,58,66,.62);display:fle
 #wrap{flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 16px}#wrap.up{flex-direction:column-reverse}
 .card{position:relative;display:flex;flex-direction:column;align-items:center;overflow:hidden;border-radius:10px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--hl);width:max-content;text-shadow:0 1px 2px rgba(0,0,0,.35)}.up .card{flex-direction:column-reverse}
 .gh{position:absolute;top:0;left:50%;translate:-50% 0;display:flex;flex-direction:column;align-items:center;pointer-events:none}.up .gh{top:auto;bottom:0;flex-direction:column-reverse}.gh .lg,.gh .st,.gh .nm{visibility:hidden}
-.pill{flex:none;display:flex;align-items:center;gap:12px;height:37px;padding:0 16px;white-space:nowrap;touch-action:none;outline-offset:-3px!important}.pill .lg{width:20px;height:20px;transform-origin:0 0}.pill .nm{font-weight:600;font-size:16px;line-height:1.3;transform-origin:0 0}
+.pill{flex:none;display:flex;align-items:center;gap:12px;height:37px;padding:0 16px;white-space:nowrap;touch-action:none;outline-offset:-3px!important}.pill .lg{width:20px;height:20px;border-radius:22%;object-fit:cover;transform-origin:0 0}.pill .nm{font-weight:600;font-size:16px;line-height:1.3;transform-origin:0 0}
 .st{flex:none;width:3px;height:16px;border-radius:2px;background:rgba(255,255,255,.38);transform-origin:0 0;transition:background .3s}.st.on{background:#3DDC84}
 .pill .av,.pill .team,.pill .tt{display:none}.s1 .pill,.s2 .pill{height:44px;gap:11px;padding:0 16px 0 14px}.s1 .lg,.s2 .lg{width:22px;height:22px}.s1 .st,.s2 .st{height:19px}.s1 .team,.s2 .team,.s1 .tt:not([hidden]){display:block}.s1 .av,.s2 .av{display:grid}
 .s2 .pill{width:504px}.s2 .pill .tt{display:none!important}.cog{position:absolute;top:6px;right:8px;width:32px;height:32px;display:none;place-items:center;border-radius:8px;color:rgba(255,255,255,.72);transition:background .15s}.up .cog{top:auto;bottom:6px}.s2 .cog{display:grid}.cog:hover,.cog[aria-pressed=true]{background:var(--k);color:#fff}.cog svg{width:18px;height:18px}
@@ -51,7 +51,7 @@ body{--bg:rgba(17,17,20,.84);--hl:transparent;--k:rgba(58,58,66,.62);display:fle
 const WINS = ['clips', 'radio', 'notes', 'hud', 'sos', 'nophone'];
 
 export const deskPage = ({ user, servers, w, g }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Oversite overlay</title><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><style>${CSS}</style></head><body${g ? ' class="g"' : ''}>
-<script>window.APP=${JSON.stringify({ me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' || WINS.includes(w) ? w : '' }).replace(/</g, '\\u003c')}</script><script src="/mdt-setup.js?v=4"></script><script src="/${WINS.includes(w) ? 'deskwin.js?v=1' : 'desk.js?v=6'}"></script></body></html>`;
+<script>window.APP=${JSON.stringify({ me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' || WINS.includes(w) ? w : '' }).replace(/</g, '\\u003c')}</script><script src="/mdt-setup.js?v=4"></script><script src="/${WINS.includes(w) ? 'deskwin.js?v=1' : 'desk.js?v=7'}"></script></body></html>`;
 
 // The Civilian phone on its own, cut out of the CAD's page: its styles, its markup and the scripts it runs on, without the map and the rest of
 // the CAD, so it costs next to nothing beside the game.
