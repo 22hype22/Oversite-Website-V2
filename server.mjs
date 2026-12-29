@@ -66,7 +66,7 @@ import { replayPage } from './app/replaypage.mjs';
 import * as push from './app/push.mjs';
 import { appPage, WINDOWS } from './app/phone.mjs';
 import * as deskgate from './app/deskgate.mjs';
-import { deskPage, downloadPage, INSTALLER } from './app/desk.mjs';
+import { deskPage, downloadPage, phoneWindow, INSTALLER } from './app/desk.mjs';
 import * as mdtprefs from './app/mdtprefs.mjs';
 import * as supporter from './app/supporter.mjs';
 import * as staffhub from './app/staffhub.mjs';
@@ -791,6 +791,10 @@ const communityApi = async (req, res, slug, rest) => {
     if (rest === 'texts/people' && M === 'GET') return json(res, { people: texts.people(c, user, qs.get('q')) });
     if (rest === 'texts/send' && M === 'POST') { const j = await jsonBody(req), r = texts.send(c, user, j.to, j.body); if (r.ok) push.text(c, user.roblox_name || user.name || 'Someone', +j.to, j.body).catch(() => {}); return json(res, r, r.error ? 400 : 200); }
     return json(res, { error: 'Not found.' }, 404); }
+  // 911 from the desktop app (preview/deskwin.js): from where you stand in game, or a place you type; it goes on the Dispatch board like any other
+  if (rest === 'desk/911' && M === 'POST') { if (!deskgate.canSee(user) || !features.on(c, 'calls')) return json(res, { error: 'This server doesn’t take 911 calls here.' }, 403); if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
+    const j = await jsonBody(req), here = j.here ? posOf(c, user) : null; if (j.here && !here) return json(res, { error: 'You’re not in the server right now, so type where it is.' }, 400);
+    const r = civ.call911(c, user, { dept: j.dept, details: j.details, location: here ? here.label || 'Caller’s location' : j.location }, here); return json(res, r, r.error ? 400 : 200); }
   // the Civilian phone's Maps: where you are in game right now (on the 2D map picture, 5355 across), and the postals
   if (rest === 'phone/where' && M === 'GET') { if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
     if (!user.roblox_id) return json(res, { linked: false });
@@ -1461,6 +1465,7 @@ const route = async (req, res) => {
   if (path === '/download') return page(res, downloadPage({ logo: LOGO, user: auth.currentUser(req) }));
   if (path === '/download/windows') return deskgate.HIDDEN ? (deskgate.send(res) || msg(res, auth.currentUser(req), 'Not ready yet', 'The installer is still being fetched. Try again in a minute.', { href: '/download', label: 'Back' }, 503)) : redirect(res, INSTALLER);
   if (path === '/desk') { const user = auth.currentUser(req); if (!user) return redirect(res, '/?next=/desk'); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/desk')}`);
+    if (url.searchParams.get('w') === 'phone') { const { c, role, oversight } = await access(req, url.searchParams.get('s') || ''); if (!c || !role || c.suspended || oversight) return html(res, deskPage({ user, w: 'nophone', servers: [] })); return html(res, phoneWindow(mapPage(c, user, role, false, await discordlink.locksFor(c, user, role)))); }
     return html(res, deskPage({ user, g: url.searchParams.get('g') === '1', w: url.searchParams.get('w') || '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name })) })); }
   if (path === '/app') { const user = auth.currentUser(req); if (!user) return redirect(res, `/?next=${encodeURIComponent(url.pathname + url.search)}`); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/app')}`);
     return page(res, appPage({ logo: LOGO, user, g: url.searchParams.get('g') === '1', w: Object.hasOwn(WINDOWS, url.searchParams.get('w') || '') ? url.searchParams.get('w') : '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ id: x.id, slug: x.slug, name: x.name, role: x.role })) })); }

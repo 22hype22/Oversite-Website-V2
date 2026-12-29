@@ -10,7 +10,7 @@ import { DB_FILE } from './db.mjs';
 export const HIDDEN = true;
 const TESTERS = new Set(['787136885054111784']);
 export const canSee = u => !HIDDEN || (!!u?.discord_id && TESTERS.has(String(u.discord_id)));
-export const PATHS = /^\/(download(\/.*)?|desk|desk\.js|desktop-app\.webp|demo|auth\/demo)$/;
+export const PATHS = /^\/(download(\/.*)?|desk|desk\.js|deskwin\.js|desktop-app\.webp|demo|auth\/demo)$/;
 
 // while it's hidden the release on GitHub is a draft, so the site hands out its own copy, fetched once and checked against this hash
 const SUM = '6b2e1075418b46c8f9f686004316c44f3f57e6387c863d0dec3b68da5761f2d6';

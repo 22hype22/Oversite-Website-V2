@@ -1,7 +1,7 @@
 {
   "name": "oversite-cad",
   "productName": "Oversite CAD",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "Oversite CAD for Windows, with an overlay over the game",
   "author": "Oversite",
@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "electron-updater": "6.8.11",
-    "koffi": "3.6.0"
+    "koffi": "3.6.0",
+    "mp4-muxer": "5.2.2"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -26,6 +27,11 @@
       "main.cjs",
       "preload.cjs",
       "glass.cjs",
+      "win.cjs",
+      "clips.cjs",
+      "clips-preload.cjs",
+      "clips.html",
+      "clips-page.js",
       "icon.png"
     ],
     "directories": {

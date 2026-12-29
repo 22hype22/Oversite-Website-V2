@@ -178,11 +178,12 @@ export const cycle = c => { const cf = conf(c); if (!cf.on) return;
 // ── 911 from the Civilian tab: it goes on every Dispatch board as an emergency call, the way a call made in game does ──
 const DEPT_TEAM = { pd: 'Police', fd: 'Fire', dot: 'DOT' };
 const callGap = new Map();
-export const call911 = (c, user, j) => { const k = `${c.id}:${user.id}`; if (now() - (callGap.get(k) || 0) < 60000) return { error: 'You just called. Wait a minute before calling again.' };
+export const call911 = (c, user, j, pos = null) => { if (!civCallsXZ) { civCallsXZ = true; if (!q('PRAGMA table_info(civ_calls)').all().some(x => x.name === 'x')) db.exec('ALTER TABLE civ_calls ADD COLUMN x REAL; ALTER TABLE civ_calls ADD COLUMN z REAL'); }
+  const k = `${c.id}:${user.id}`; if (now() - (callGap.get(k) || 0) < 60000) return { error: 'You just called. Wait a minute before calling again.' };
   const location = T(j.location, 80), details = T(j.details, 300), dept = DEPT_TEAM[j.dept] ? j.dept : 'pd';
   if (!location) return { error: 'Say where the emergency is (a postal or a place).' }; if (!details) return { error: 'Say what is happening.' };
   const ch = charOf(c.id, user.id), name = ch ? `${ch.first} ${ch.last}` : (user.roblox_name || user.name || 'Caller');
-  q('INSERT INTO civ_calls (community_id, user_id, name, dept, location, details, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(c.id, user.id, T(name, 60), dept, location, details, now());
+  q('INSERT INTO civ_calls (community_id, user_id, name, dept, location, details, at, x, z) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(c.id, user.id, T(name, 60), dept, location, details, now(), pos?.x ?? null, pos?.z ?? null);
   callGap.set(k, now()); return { ok: true }; };
 // a call an automation puts on the board, alongside 911 calls from the Civilian tab
 // pos: where it is on the map ([x, z] map pixels, like ER:LC's own calls), when known
