@@ -45,8 +45,9 @@ const placeBar = (w, h) => { const p = C.bar || DEFBAR(); bar.setBounds(bounded(
 let barSize = [560, 90], trying = false;
 const tryBar = () => { if (trying || (live(bar) && barUp)) return; trying = true; if (live(bar)) bar.destroy();
   bar = over({ width: barSize[0], height: barSize[1], focusable: false }, `/desk${C.slug ? '?s=' + encodeURIComponent(C.slug) : ''}`);
-  bar.webContents.on('did-finish-load', () => { trying = false; let ok = false; try { ok = ours(bar.webContents.getURL()) && new URL(bar.webContents.getURL()).pathname === '/desk'; } catch (e) {}
-    if (!ok) { barUp = false; bar.destroy(); bar = null; return; }   // not signed in yet: the CAD window shows the sign-in
+  let code = 0; bar.webContents.on('did-navigate', (_e, _u, c) => { code = c; });
+  bar.webContents.on('did-finish-load', () => { trying = false; let ok = false; try { ok = code === 200 && ours(bar.webContents.getURL()) && new URL(bar.webContents.getURL()).pathname === '/desk'; } catch (e) {}
+    if (!ok) { barUp = false; bar.destroy(); bar = null; if (code >= 400) { clearTimeout(tryBar.t); tryBar.t = setTimeout(tryBar, 20000); } return; }   // not signed in yet: the CAD window shows the sign-in
     if (!barUp) { barUp = true; placeBar(...barSize); if (!hidden) bar.showInactive(); for (const n of C.open) openWin(n, C.slug); menu(); } tell(); });
   bar.webContents.on('did-fail-load', (_e, code, _d, _u, top) => { if (!top || code === -3) return; trying = false; barUp = false; if (live(bar)) bar.destroy(); bar = null; setTimeout(tryBar, 15000); });
   bar.webContents.on('render-process-gone', () => { trying = false; barUp = false; setTimeout(tryBar, 3000); }); };
@@ -56,7 +57,7 @@ const openWin = (n, slug) => { if (!SIZE[n] || live(wins.get(n))) return; const 
     return { width: w, height: h, x: k === 1 ? a.x + a.width - w - 24 : k === 2 ? r.x + r.width / 2 - w / 2 : a.x + 24, y: k === 2 ? r.y - h : n === 'calls' ? a.y + 60 : n === 'home' ? a.y + a.height - h - 120 : a.y + (k === 1 ? 60 : 480) }; })();
   // only the windows you type in can take the keyboard, so the rest never pull you out of the game
   const o = over({ ...bounded({ width: Math.max(220, b.width), height: Math.max(180, b.height), x: Math.round(b.x), y: Math.round(b.y) }), focusable: n === 'lookup' || n === 'calls' || n === 'settings' }, n === 'settings' ? `/desk?w=settings&s=${encodeURIComponent(C.slug || slug || '')}` : `/app?w=${n}&s=${encodeURIComponent(slug || C.slug || '')}`);
-  wins.set(n, o); lockOne(n, o); o.once('ready-to-show', () => { if (!hidden && live(o)) n === 'lookup' ? o.show() : o.showInactive(); });
+  wins.set(n, o); lockOne(n, o); o.webContents.on('did-navigate', (_e, u, c) => { if (c >= 400 || !/^\/(app|desk)$/.test(new URL(u).pathname)) setTimeout(() => { if (live(o)) o.destroy(); }, 0); }); o.once('ready-to-show', () => { if (!hidden && live(o)) n === 'lookup' ? o.show() : o.showInactive(); });
   o.on('closed', () => { if (wins.get(n) === o) wins.delete(n); keepOpen(); }); keepOpen(); };
 const keepOpen = () => { if (quitting) return; C.open = [...wins.keys()].filter(n => n !== 'settings'); save(); tell(); };
 const lockOne = (n, w) => { if (n !== 'settings') w.setIgnoreMouseEvents(C.lock); };
