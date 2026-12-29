@@ -1461,9 +1461,9 @@ const route = async (req, res) => {
   if (path === '/download') return page(res, downloadPage({ logo: LOGO, user: auth.currentUser(req) }));
   if (path === '/download/windows') return deskgate.HIDDEN ? (deskgate.send(res) || msg(res, auth.currentUser(req), 'Not ready yet', 'The installer is still being fetched. Try again in a minute.', { href: '/download', label: 'Back' }, 503)) : redirect(res, INSTALLER);
   if (path === '/desk') { const user = auth.currentUser(req); if (!user) return redirect(res, '/?next=/desk'); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/desk')}`);
-    return html(res, deskPage({ user, w: url.searchParams.get('w') || '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name })) })); }
+    return html(res, deskPage({ user, g: url.searchParams.get('g') === '1', w: url.searchParams.get('w') || '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name })) })); }
   if (path === '/app') { const user = auth.currentUser(req); if (!user) return redirect(res, `/?next=${encodeURIComponent(url.pathname + url.search)}`); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/app')}`);
-    return page(res, appPage({ logo: LOGO, user, w: Object.hasOwn(WINDOWS, url.searchParams.get('w') || '') ? url.searchParams.get('w') : '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ id: x.id, slug: x.slug, name: x.name, role: x.role })) })); }
+    return page(res, appPage({ logo: LOGO, user, g: url.searchParams.get('g') === '1', w: Object.hasOwn(WINDOWS, url.searchParams.get('w') || '') ? url.searchParams.get('w') : '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ id: x.id, slug: x.slug, name: x.name, role: x.role })) })); }
   if (path === '/sw.js') { const b = readFileSync(join(ROOT, 'sw.js')); res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache', 'content-length': b.length }); return res.end(b); }
   if (path.startsWith('/api/')) return globalApi(req, res, path.slice(5));
   return serve(req, res, path); };

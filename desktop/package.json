@@ -1,7 +1,7 @@
 {
   "name": "oversite-cad",
   "productName": "Oversite CAD",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Oversite CAD for Windows, with an overlay over the game",
   "author": "Oversite",
@@ -12,7 +12,8 @@
     "store": "node store.cjs"
   },
   "dependencies": {
-    "electron-updater": "6.8.11"
+    "electron-updater": "6.8.11",
+    "koffi": "3.6.0"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -24,6 +25,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "glass.cjs",
       "icon.png"
     ],
     "directories": {
