@@ -23,9 +23,24 @@ const okImg = u => /^https:\/\/[^\s<>"']{4,400}$/.test(String(u || '').trim()) ?
 const cleanMsg = (m, text) => { m = m && typeof m === 'object' ? m : {}; const out = { content: ML(m.content ?? text, 1900), name: T(m.name, 80).replace(/discord|clyde/gi, ''), avatar: okImg(m.avatar) };
   if (m.embed) { const F = (Array.isArray(m.fields) ? m.fields : []).slice(0, 10).map(f => ({ n: T(f?.n, 256), v: ML(f?.v, 1024), i: !!f?.i })).filter(f => f.n || f.v);
     out.embed = true; Object.assign(out, { color: /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '#3987E5', author: T(m.author, 256), title: T(m.title, 256), url: okImg(m.url), desc: ML(m.desc, 3000), fields: F,
-      image: okImg(m.image), thumb: okImg(m.thumb), footer: T(m.footer, 2048), ts: !!m.ts }); }
+      image: okImg(m.image), thumb: okImg(m.thumb), footer: T(m.footer, 2048), ts: !!m.ts });
+    // Discord's newer parts: the picture's size, sections people open and close, and a menu of links behind three dots
+    if ([1, 3, 4].includes(+m.thumbSize)) out.thumbSize = +m.thumbSize;
+    out.folds = (Array.isArray(m.folds) ? m.folds : []).slice(0, 10).map(x => ({ t: T(x?.t, 100), d: T(x?.d, 100), x: ML(x?.x, 1000), o: !!x?.o })).filter(x => x.t && x.x);
+    out.menu = (Array.isArray(m.menu) ? m.menu : []).slice(0, 8).map(x => ({ n: T(x?.n, 80), u: okImg(x?.u), d: T(x?.d, 100) })).filter(x => x.n && x.u); }
   return out; };
-const hasMsg = m => !!(m.content || (m.embed && (m.title || m.desc || m.author || m.fields.length || m.image || m.footer)));
+const hasMsg = m => !!(m.content || (m.embed && (m.title || m.desc || m.author || m.fields.length || m.image || m.footer || m.folds?.length || m.menu?.length)));
+// a post that uses one of the newer parts goes out in Discord's newer format; every other post stays a classic embed
+export const usesNewParts = m => !!(m.embed && (m.folds?.length || m.menu?.length || (m.thumb && m.thumbSize)));
+export const newFormat = (m, f) => { const text = t => ({ type: 10, content: t }), inside = [];
+  const head = [m.author && `**${f(m.author)}**`, m.title && `### ${m.url ? `[${f(m.title)}](${m.url})` : f(m.title)}`, m.desc && f(m.desc)].filter(Boolean).join('\n');
+  if (m.thumb) inside.push({ type: 9, components: [text(head || '\u200b')], accessory: { type: 11, media: { url: m.thumb }, size: m.thumbSize || 1 } }); else if (head) inside.push(text(head));
+  const F = (m.fields || []).map(x => `**${f(x.n) || '\u200b'}**\n${f(x.v)}`).join('\n'); if (F) inside.push(text(F));
+  if (m.folds?.length) inside.push({ type: 24, items: m.folds.map(x => ({ label: (f(x.t) || 'Details').slice(0, 100), ...(x.d && f(x.d) && { description: f(x.d).slice(0, 100) }), expanded: x.o, components: [text(f(x.x) || '\u200b')] })) });
+  if (m.image) inside.push({ type: 12, items: [{ media: { url: m.image } }] });
+  if (m.menu?.length) inside.push({ type: 1, components: [{ type: 25, groups: [{ components: m.menu.map(x => ({ type: 26, style: 3, label: (f(x.n) || 'Open').slice(0, 80), url: x.u, ...(x.d && f(x.d) && { description: f(x.d).slice(0, 100) }) })) }] }] });
+  const foot = [m.footer && f(m.footer), m.ts && `<t:${Math.floor(Date.now() / 1000)}:t>`].filter(Boolean).join(' • '); if (foot) inside.push(text(`-# ${foot}`));
+  const top = m.content && f(m.content); return [...(top ? [text(top)] : []), ...(inside.length ? [{ type: 17, accent_color: parseInt(String(m.color || '#3987E5').slice(1), 16), components: inside }] : [])]; };
 
 // a rule as posted by the settings page, checked and trimmed; null when it isn't a rule
 const cleanRule = r => { if (!r || !TRIGGERS[r.when]) return null;
@@ -67,8 +82,14 @@ const run = async (c, r, a, v) => { const text = fill(a.text, v);
     if (m.embed) { const e = { color: parseInt(String(m.color || '#3987E5').slice(1), 16) }; if (m.title) e.title = f(m.title).slice(0, 256); if (m.url) e.url = m.url; if (m.desc) e.description = f(m.desc).slice(0, 4096);
       if (m.author) e.author = { name: f(m.author).slice(0, 256) }; if (m.footer) e.footer = { text: f(m.footer).slice(0, 2048) }; if (m.ts) e.timestamp = new Date().toISOString();
       if (m.image) e.image = { url: m.image }; if (m.thumb) e.thumbnail = { url: m.thumb };
-      const F = (m.fields || []).map(x => ({ name: f(x.n).slice(0, 256) || '\u200b', value: f(x.v).slice(0, 1024) || '\u200b', inline: !!x.i })); if (F.length) e.fields = F; body.embeds = [e]; }
-    const res = await fetch(a.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const F = (m.fields || []).map(x => ({ name: f(x.n).slice(0, 256) || '\u200b', value: f(x.v).slice(0, 1024) || '\u200b', inline: !!x.i }));       for (const x of m.folds || []) F.push({ name: f(x.t).slice(0, 256) || '\u200b', value: f(x.x).slice(0, 1024) || '\u200b', inline: false });
+      if (m.menu?.length) F.push({ name: 'Links', value: m.menu.map(x => `[${f(x.n)}](${x.u})`).join('\n').slice(0, 1024), inline: false });
+      if (F.length) e.fields = F; body.embeds = [e]; }
+    const post = (b, q = '') => fetch(a.url + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    let res = null;
+    if (usesNewParts(m)) { const { content, embeds, ...who } = body; res = await post({ ...who, flags: 1 << 15, components: newFormat(m, f) }, '?with_components=true'); }
+    // Discord refused the newer format (over its limits, say): the same details go out as a classic embed instead
+    if (!res || res.status === 400) res = await post(body);
     return res.ok ? { detail: 'Posted' } : { error: `Discord answered ${res.status}` }; }
   if (a.do === 'pm') { const who = v[TRIGGERS[r.when].target]; if (!who) return { error: 'No player to message' }; const res = await H.command(c, `:pm ${who} ${text}`.slice(0, 200)); return res?.ok === false ? { error: res.message || 'ER:LC refused' } : { detail: `Sent to ${who}` }; }
   if (a.do === 'announce') { const res = await H.command(c, `:h ${text}`.slice(0, 200)); return res?.ok === false ? { error: res.message || 'ER:LC refused' } : { detail: 'Announced' }; }

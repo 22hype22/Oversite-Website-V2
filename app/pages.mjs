@@ -1322,7 +1322,7 @@ ${invites.length ? `<div class="invites">${invites.map(i => `<div class="inv"><d
 <div class="au-tpls" id="auTpls"></div><div id="auList"></div>
 <div class="row" style="margin-top:12px;gap:8px"><button type="button" class="btn sm" id="auAdd">New automation</button><span style="flex:1"></span><button type="button" class="btn pri" id="auSave" disabled>Save automations</button></div><p class="msg" id="auMsg"></p>
 <h3 class="au-rh">Recent runs</h3><div id="auRecent" class="au-recent"><p class="note">Nothing has run yet.</p></div>
-<script src="/discord-msg.js?v=4"></script><script type="application/json" id="auData">${JSON.stringify({ rules: autos, when: AUTO_WHEN, act: AUTO_DO, sample: AUTO_SAMPLE, server: { name: c.name, icon: `/c/${c.slug}/icon` } }).replace(/</g, '\\u003c')}</script></section></div>
+<script src="/discord-msg.js?v=5"></script><script type="application/json" id="auData">${JSON.stringify({ rules: autos, when: AUTO_WHEN, act: AUTO_DO, sample: AUTO_SAMPLE, server: { name: c.name, icon: `/c/${c.slug}/icon` } }).replace(/</g, '\\u003c')}</script></section></div>
 <div class="st-pane wide" id="tab-laws" data-pane="laws" role="tabpanel" aria-labelledby="t-laws">
 <section class="card" id="laws" data-api="/c/${esc(c.slug)}/api"><h2 class="hrow">Laws<span class="tag" id="lwCount"></span></h2>
 <p class="note">The charges officers pick in the MDT when they write a citation, an arrest or a warrant. Fines and jail time come from here. Start from a set, or your state’s own penal code with its real statute numbers, then add, change or remove anything. Records already written keep the charges they had.</p>
