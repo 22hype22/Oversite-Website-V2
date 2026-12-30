@@ -20,10 +20,10 @@ body{--bg:rgba(17,17,20,.84);--pn:rgba(14,14,17,.55);--cd:rgba(43,44,50,.94);--c
 .pill .team{color:rgba(255,255,255,.72);font-size:15px}
 .menu{flex:none;display:none;width:var(--w,760px);padding:0 14px 14px}.s2 .menu{display:block}.up .menu{padding:14px 14px 0}
 /* the cards: one big, two small over one long, two on the right. A line icon at the top, the name and a line under it at the bottom */
-.grid{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;grid-template-rows:112px 112px;gap:10px;grid-template-areas:"a b c e" "a d d f"}.t{position:relative;overflow:hidden;border-radius:12px;background:var(--cd);text-align:left;text-shadow:inherit;transition:background .18s,box-shadow .18s,scale .16s cubic-bezier(.2,.85,.25,1)}.t:hover{background:var(--ch)}.t:active{scale:.98}.t[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
-.t svg{position:absolute;left:16px;top:16px;width:23px;height:23px}.t span{position:absolute;left:16px;right:10px;bottom:14px}.t b{display:block;font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.25}.t small{display:block;margin-top:1px;color:rgba(255,255,255,.68);font-size:14px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.t-map{grid-area:d}.t-set{grid-area:f}.t-clips{grid-area:c}.dep .t-cad,.civ .t-phone{grid-area:a}.dep .t-phone,.civ .t-bank{grid-area:b}.dep .t-bank,.civ .t-sos{grid-area:e}.dep .t-sos,.civ .t-cad{display:none}
-.dep .t-cad svg,.civ .t-phone svg{width:34px;height:34px;stroke-width:1.5;left:15px}.dep .t-cad b,.civ .t-phone b{font-size:22px}
+.grid{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;grid-template-rows:122px 112px;gap:10px;grid-template-areas:"a b c e" "a d d f"}.t{position:relative;overflow:hidden;border-radius:12px;background:var(--cd);text-align:left;text-shadow:inherit;transition:background .18s,box-shadow .18s,scale .16s cubic-bezier(.2,.85,.25,1)}.t:hover{background:var(--ch)}.t:active{scale:.98}.t[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.t svg{position:absolute;left:16px;top:16px;width:23px;height:23px}.t span{position:absolute;left:16px;right:8px;bottom:14px}.t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16.5px;font-weight:600;letter-spacing:-.01em;line-height:1.25}.t small{display:block;margin-top:1px;color:rgba(255,255,255,.68);font-size:13.5px;line-height:1.3;text-wrap:pretty}
+.t-a{grid-area:a}.t-b{grid-area:b}.t-c{grid-area:c}.t-d{grid-area:d}.t-e{grid-area:e}.t-f{grid-area:f}
+.t-a svg{width:34px;height:34px;stroke-width:1.5;left:15px}.t-a b{font-size:22px}
 .ft{display:grid;gap:10px;margin-top:12px}.ft button{display:flex;align-items:center;justify-content:center;gap:9px;height:44px;border-radius:12px;background:var(--cd);font-size:15px;font-weight:600;text-shadow:inherit;transition:background .18s,scale .12s}.ft svg{width:17px;height:17px;stroke-width:2}.ft button:hover{background:var(--ch)}.ft button:active{scale:.985}.ft .ask{background:#C93030}.ft .ask:hover{background:#DA3B3B}
 .lite .t{scale:none}
 #als{display:flex;flex-direction:column;gap:8px;width:360px}#als:empty{display:none}
@@ -53,7 +53,7 @@ body{--bg:rgba(17,17,20,.84);--pn:rgba(14,14,17,.55);--cd:rgba(43,44,50,.94);--c
 const WINS = ['clips', 'radio', 'notes', 'hud', 'sos', 'nophone'];
 
 export const deskPage = ({ user, servers, w, g }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Oversite overlay</title><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><style>${CSS}</style></head><body${g ? ' class="g"' : ''}>
-<script>window.APP=${JSON.stringify({ me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' || WINS.includes(w) ? w : '' }).replace(/</g, '\\u003c')}</script><script src="/mdt-setup.js?v=4"></script><script src="/${WINS.includes(w) ? 'deskwin.js?v=2' : 'desk.js?v=15'}"></script></body></html>`;
+<script>window.APP=${JSON.stringify({ me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' || WINS.includes(w) ? w : '' }).replace(/</g, '\\u003c')}</script><script src="/mdt-setup.js?v=4"></script><script src="/${WINS.includes(w) ? 'deskwin.js?v=2' : 'desk.js?v=16'}"></script></body></html>`;
 
 // The Civilian phone on its own, cut out of the CAD's page: its styles, its markup and the scripts it runs on, without the map and the rest of
 // the CAD, so it costs next to nothing beside the game.
