@@ -26,6 +26,7 @@ const PREFS = { contextIsolation: true, sandbox: true, nodeIntegration: false, b
 
 // ── the CAD window ──
 const showMain = (path = '') => { if (!live(main)) makeMain(path); else { if (path) main.loadURL(BASE + path); if (main.isMinimized()) main.restore(); main.show(); main.focus(); } };
+let forSign = false;   // the big window is only up so you can sign in: it goes away once the bar is there
 const makeMain = path => { main = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, title: 'Oversite CAD', backgroundColor: '#0D1416', autoHideMenuBar: true, icon: join(__dirname, 'icon.png'), webPreferences: { ...PREFS } });
   const guard = (e, u) => { if (!ours(u) && !SIGNIN.test(u)) { e.preventDefault(); outside(u); } };
   main.webContents.on('will-navigate', guard); main.webContents.on('will-redirect', (e, u, _i, top) => { if (top !== false) guard(e, u); });
@@ -60,12 +61,14 @@ const noGlass = () => { for (const g of [...panes, ...under.values()]) if (live(
 // the canvas takes the mouse only over something drawn
 setInterval(() => { if (!live(bar) || !barUp || hidden || grab) return; const c = screen.getCursorScreenPoint(), b = bar.getBounds(), v = rects.some(r => c.x >= b.x + r.x && c.x < b.x + r.x + r.w && c.y >= b.y + r.y && c.y < b.y + r.y + r.h); if (v === isOver) return; isOver = v; bar.setIgnoreMouseEvents(!v); bar.webContents.send('osd', { t: 'over', v }); }, 24);
 const Q = () => `f=1${glassy ? '&g=1' : ''}`;
+// just signed in: the big window goes away. Someone who still has no server keeps it (or gets it), since that's where they join one.
+const signedIn = async () => { const was = forSign; forSign = false; let n = 1; try { n = await bar.webContents.executeJavaScript('(window.APP?.servers || [1]).length'); } catch (e) {} if (!n) return showMain('/account'); if (was && live(main)) { const m = main; setTimeout(() => { if (live(m)) m.destroy(); }, 600); } };
 const tryBar = () => { if (trying || (live(bar) && barUp)) return; trying = true; if (live(bar)) bar.destroy();
   rects = []; isOver = null; bar = over({ width: WIDE, height: TALL, focusable: false }, `/desk?${Q()}${C.slug ? '&s=' + encodeURIComponent(C.slug) : ''}`); bar.setIgnoreMouseEvents(true); const mine = bar; bar.on('closed', () => { if (bar === mine || !live(bar)) { rects = []; for (const g of panes) if (live(g)) showPane(g, false); } });
   let code = 0; bar.webContents.on('did-navigate', (_e, _u, c) => { code = c; });
   bar.webContents.on('did-finish-load', () => { trying = false; let ok = false; try { ok = code === 200 && ours(bar.webContents.getURL()) && new URL(bar.webContents.getURL()).pathname === '/desk'; } catch (e) {}
-    if (!ok) { barUp = false; bar.destroy(); bar = null; if (code >= 400) { clearTimeout(tryBar.t); tryBar.t = setTimeout(tryBar, 20000); } return; }   // not signed in yet: the CAD window shows the sign-in
-    if (!barUp) { barUp = true; placeBar(); if (!hidden) bar.showInactive(); laid(); for (const n of C.open) openWin(n, C.slug); menu(); } placeBar(); tell(); });
+    if (!ok) { barUp = false; if (code < 400 && !live(main)) { forSign = true; makeMain(''); } bar.destroy(); bar = null; if (code >= 400) { clearTimeout(tryBar.t); tryBar.t = setTimeout(tryBar, 20000); } return; }   // not signed in yet: the CAD window shows the sign-in
+    if (!barUp) { barUp = true; signedIn(); placeBar(); if (!hidden) bar.showInactive(); laid(); for (const n of C.open) openWin(n, C.slug); menu(); } placeBar(); tell(); });
   bar.webContents.on('did-fail-load', (_e, code, _d, _u, top) => { if (!top || code === -3) return; trying = false; barUp = false; if (live(bar)) bar.destroy(); bar = null; setTimeout(tryBar, 15000); });
   bar.webContents.on('render-process-gone', () => { trying = false; barUp = false; setTimeout(tryBar, 3000); }); };
 
@@ -103,7 +106,7 @@ const pop = (s, sub, bad) => { if (live(bar)) bar.webContents.send('osd', { t: '
 const clipList = () => { const w = wins.get('clips'); if (live(w)) w.webContents.send('osd', { t: 'cliplist', L: clips.list() }); };
 const record = () => C.clips ? clips.start({ small: C.lite, sound: C.sound }, () => tell()) : clips.stop();
 const snap = async () => { try { const r = await clips.save(); pop('Clip saved', `The last ${r.secs} seconds, in Videos`); clipList(); } catch (e) { pop('No clip saved', e.message, true); } };
-const signedOut = () => { barUp = false; closeAll(); if (live(bar)) bar.destroy(); bar = null; showMain('/account'); menu(); };
+const signedOut = () => { barUp = false; closeAll(); if (live(bar)) bar.destroy(); bar = null; forSign = true; showMain('/account'); menu(); };
 
 // moving and sizing: follow the mouse until the button is let go, and never for more than a minute
 let grab = null; const follow = (w, kind, on) => { clearInterval(grab?.t); if (!on) { if (grab) { const b = grab.w; grab = null; if (live(b)) remember(b); } return; }
@@ -129,7 +132,7 @@ ipcMain.on('osd', (e, cmd, d) => { if (!e.senderFrame || !ours(e.senderFrame.url
 const menu = () => { if (!tray) return; tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open the CAD', click: () => showMain() }, { label: hidden ? 'Show overlay' : 'Hide overlay', enabled: barUp, accelerator: keysOf().hide || undefined, click: () => setHidden(!hidden) }, { label: 'Click through the windows', type: 'checkbox', checked: C.lock, enabled: barUp, click: () => setLock(!C.lock) }, { label: 'Overlay settings', enabled: barUp, click: () => { setHidden(false); openWin('settings', C.slug); } }, { type: 'separator' }, { label: 'Quit Oversite', click: () => app.quit() }])); };
 
 const OK = new Set(['media', 'display-capture', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'pointerLock']);
-app.on('second-instance', () => { if (hidden) setHidden(false); showMain(); }); app.on('before-quit', () => { quitting = true; write(); }); app.on('will-quit', () => globalShortcut.unregisterAll()); app.on('window-all-closed', () => { if (!barUp) app.quit(); });
+app.on('second-instance', () => { if (hidden) setHidden(false); if (barUp && live(bar)) { bar.showInactive(); bar.moveTop(); } else showMain(); }); app.on('before-quit', () => { quitting = true; write(); }); app.on('will-quit', () => globalShortcut.unregisterAll()); app.on('window-all-closed', () => { if (!barUp && main) app.quit(); });
 app.whenReady().then(async () => { const s = session.defaultSession; Menu.setApplicationMenu(null);
   s.setPermissionRequestHandler((wc, p, cb, i) => cb(OK.has(p) && ours(i.requestingUrl || wc.getURL()))); s.setPermissionCheckHandler((_w, p, o) => OK.has(p) && ours(o));
   // sharing the screen for the AI view: always asks which one
@@ -140,7 +143,7 @@ app.whenReady().then(async () => { const s = session.defaultSession; Menu.setApp
   bind(); if (C.clips) record();
   screen.on('display-metrics-changed', () => { if (live(bar) && barUp) placeBar(); });
   glassy = C.blur && glass.start(); const recheck = () => { clearTimeout(recheck.t); recheck.t = setTimeout(() => { if ((C.blur && glass.start()) !== glassy) frost(); }, 500); }; app.on('gpu-info-update', recheck); nativeTheme.on('updated', recheck);   // Windows' own see-through setting, or the graphics card being ready late
-  if (!process.argv.includes('--quiet')) makeMain(''); tryBar(); if (process.argv.includes('--quiet')) setTimeout(() => { if (!barUp && !live(main)) makeMain(''); }, 12000);
+  tryBar(); setTimeout(() => { if (!barUp && !live(main)) { forSign = true; makeMain(''); } }, 12000);   // only the bar opens; the big window comes up when you have to sign in or the site can't be reached
   if (!DEV && !STORE) try { const { autoUpdater } = require('electron-updater'); autoUpdater.on('error', () => {}); const look = () => autoUpdater.checkForUpdates().catch(() => {}); look(); setInterval(look, 4 * 3600e3); } catch (e) {}   // a new version installs when the app is next closed
   if (SMOKE) require('timers').setTimeout(async () => { const shot = async (w, n) => { if (live(w)) writeFileSync(`${SMOKE}-${n}.png`, (await w.webContents.capturePage()).toPNG()); }; for (const n of (process.env.OVERSITE_OPEN || '').split(',').filter(Boolean)) openWin(n, C.slug); await new Promise(r => setTimeout(r, 5000));
     await shot(main, 'main'); await shot(bar, 'bar'); for (const [n, w] of wins) await shot(w, n);
