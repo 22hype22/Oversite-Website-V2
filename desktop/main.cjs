@@ -13,7 +13,7 @@ if (!STORE) app.setAppUserModelId('com.oversitescad.desktop');
 
 // ── what it remembers ──
 const FILE = join(app.getPath('userData'), 'overlay.json'), DEF = { scale: 1, opacity: 1, volume: 60, alerts: 'mine', lock: false, blur: false, only: false, lite: false, names: false, clips: false, sound: true, laptop: true, keys: {}, talk: { vk: 0, name: '' }, bar: null, at: {}, open: [], slug: '', told: false };
-let C = { ...DEF }; try { C = { ...DEF, ...JSON.parse(readFileSync(FILE, 'utf8')) }; } catch (e) {}
+let C = { ...DEF }; try { C = { ...DEF, ...JSON.parse(readFileSync(FILE, 'utf8')) }; } catch (e) {} C.bar = null;   // the bar always starts in the middle at the top; drag it anywhere from there
 let st = 0; const save = () => { clearTimeout(st); st = setTimeout(write, 400); }, write = () => { try { mkdirSync(app.getPath('userData'), { recursive: true }); writeFileSync(FILE, JSON.stringify(C)); } catch (e) {} };
 
 let main = null, bar = null, tray = null, hidden = false, want = false, away = false,   // hidden: not on screen now, because you hid it (want) or the game isn't in front (away)
