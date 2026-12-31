@@ -44,7 +44,9 @@ const numFor = net => { for (let i = 0; i < 255; i++) { net.n = net.n % 255 + 1;
 
 // ── who is where ──
 // a radio's department, callsign and signal come from the game, never from the radio itself
-const named = (net, p) => { const L = net.look, dept = L.teams[p.team] || ''; return { dept, unit: dept ? `${L.short[p.team] || L.depts[dept]?.short || dept.toUpperCase()} ${p.callsign || p.name}`.slice(0, 40) : '' }; };
+const named = (net, p) => { const L = net.look, dept = L.teams[p.team] || '', unit = dept ? `${L.short[p.team] || L.depts[dept]?.short || dept.toUpperCase()} ${p.callsign || p.name}`.slice(0, 40) : ''; if (unit && !AS.has(unit)) { if (AS.size > 4000) AS.clear(); const v = p.callsign ? { call: p.callsign } : { name: p.name }; AS.set(unit, v); AS.set(p.callsign || p.name, v); } return { dept, unit }; };
+// "LE 2L-20" is { call: '2L-20' }, "LE Adam" is { name: 'Adam' }: what a unit goes by without the team's letters, and whether that's a callsign
+const AS = new Map(); export const goesBy = u => AS.get(u) || null;
 const place = r => { const { net } = r, p = net.at.get(r.rid), { dept, unit } = p ? named(net, p) : { dept: '', unit: '' }, was = r.unit;
   r.dept = dept; r.unit = unit; r.car = !!p?.car; const s = p && net.off ? signalAt(p.x + net.off[0], p.z + net.off[1], p.car) : 1; r.sig = r.sig < 0 ? s : r.sig + (s - r.sig) * .6;
   if (Math.abs(r.sig - r.told) > .02 || r.car !== r.toldCar) { r.told = r.sig; r.toldCar = r.car; tell(r, { t: 'sig', v: +r.sig.toFixed(2), m: r.car ? 1 : 0 }); } if (was !== unit && r.ch) roll(net, r.ch); };

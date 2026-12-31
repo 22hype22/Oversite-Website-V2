@@ -7,15 +7,18 @@
 import { rude } from './clean.mjs';
 import * as premises from './premises.mjs';
 import { encoder, SAMPLES } from './aircodec.mjs';
+import { goesBy } from './radio.mjs';
 const NATO = Object.fromEntries('Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu'.split(' ').map(w => [w[0].toLowerCase(), w]));
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = '0 0 twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 const num = s => { const n = +s; return s.length > 2 || (s.length > 1 && s[0] === '0') ? [...s].map(d => ONES[+d]).join(' ') : n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : ''); };
-// "LE 2L-20" is said "two Lima twenty", the way the bot says it: the team's short name in front is only for the screen
-export const sayUnit = u => { const t = String(u || '').replace(/[^\w -]/g, '').trim().slice(0, 24).replace(/^[A-Z]{2,4} (?=\S*\d)/, ''); return t.replace(/[A-Za-z]+|\d+/g, w => /\d/.test(w) ? ` ${num(w)} ` : w.length < 3 ? ` ${[...w].map(c => NATO[c.toLowerCase()]).join(' ')} ` : ` ${w} `).replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim(); };
+// "LE 2L-20" is said "two Lima twenty", the way the bot says it: the team's short name in front is only for the screen. Someone with no
+// callsign is called by the part of their name that can be said: xX_Sniper_Xx is Sniper
+const nameSaid = n => n.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[\d_]+/g, ' ').split(/\s+/).filter(w => w.length > 2).join(' ') || n.replace(/_/g, ' ');
+export const sayUnit = u => { const as = goesBy(u); if (as?.name) return nameSaid(as.name); const t = (as?.call || String(u || '').trim().replace(/^[A-Z]{2,4} (?=\S*\d)/, '')).replace(/[^\w -]/g, '').trim().slice(0, 24); return t.replace(/[A-Za-z]+|\d+/g, w => /\d/.test(w) ? ` ${num(w)} ` : w.length < 3 ? ` ${[...w].map(c => NATO[c.toLowerCase()]).join(' ')} ` : ` ${w} `).replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim(); };
 const tidy = t => { const s = String(t || '').replace(/\s*\((caller|dispatch) [^)]*\)\s*$/i, '').replace(/https?:\S+/g, '').replace(/[^\p{L}\p{N} .,'&-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300); return rude(s) ? '' : s; };
 // callsigns the way a fire department says them: "FD E-12" is Engine 12
 const RIG = { e: 'Engine', eng: 'Engine', l: 'Ladder', lad: 'Ladder', t: 'Truck', trk: 'Truck', tk: 'Truck', q: 'Quint', b: 'Battalion', bc: 'Battalion', bat: 'Battalion', m: 'Medic', med: 'Medic', a: 'Ambulance', amb: 'Ambulance', r: 'Rescue', res: 'Rescue', sq: 'Squad', br: 'Brush', u: 'Utility', ch: 'Chief' };
-export const unitSaid = (u, dept) => { const m = dept === 'fd' && /^(?:[A-Z]{2,4} )?([A-Za-z]{1,3})[- ]?(\d{1,4})$/.exec(String(u || '').trim()), r = m && RIG[m[1].toLowerCase()]; return r ? `${r} ${num(m[2])}` : sayUnit(u); };
+export const unitSaid = (u, dept) => { const m = dept === 'fd' && /^(?:[A-Z]{2,4} )?([A-Za-z]{1,3})[- ]?(\d{1,4})$/.exec(goesBy(u)?.call || String(u || '').trim()), r = m && RIG[m[1].toLowerCase()]; return r ? `${r} ${num(m[2])}` : sayUnit(u); };
 const and = L => L.length < 2 ? L[0] || '' : `${L.slice(0, -1).join(', ')} and ${L.at(-1)}`;
 const ROAD = { st: 'Street', rd: 'Road', ave: 'Avenue', av: 'Avenue', dr: 'Drive', ln: 'Lane', blvd: 'Boulevard', hwy: 'Highway', pkwy: 'Parkway', ct: 'Court', pl: 'Place', rt: 'Route', rte: 'Route' };
 const place = w => { const s = tidy(w).replace(/(?<=\w )(st|rd|ave?|dr|ln|blvd|hwy|pkwy|ct|pl|rte?)\b\.?(?=,|$| and | near )/gi, m => ROAD[m.replace('.', '').toLowerCase()]).replace(/\b(postal|unit|route|highway|channel) (\d+)/gi, (m, p, d) => `${p} ${num(d)}`).replace(/\b(\d{1,2})(\d\d)\b/g, (m, a, b) => b === '00' ? `${num(a)} hundred` : `${num(a)} ${+b < 10 ? 'oh ' + num(String(+b)) : num(b)}`); return s; };
