@@ -1,7 +1,7 @@
 name: Desktop app
 
 # Builds the Windows app in desktop/, installs and opens it on a real Windows machine, and publishes it as a release when its version
-# is new. People's copies update themselves from the newest release the next time they close the app.
+# is new. The site gets its own copy (app/deskfiles.mjs), and people's copies update themselves from it the next time they close the app.
 on:
   push:
     branches: [main]
@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write   # proves to the site that a new version really comes from this job
 
 concurrency:
   group: desktop
@@ -69,3 +70,5 @@ jobs:
           if gh release view "desktop-v$v" >/dev/null 2>&1 || gh release view "v$v" >/dev/null 2>&1; then echo "v$v is already out"; exit 0; fi
           ls dist
           gh release create "v$v" --draft dist/OversiteCAD-Setup.exe dist/OversiteCAD-Setup.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Oversite CAD for Windows $v" --notes "Download OversiteCAD-Setup.exe and open it."
+      - name: Hand it to the site
+        run: node send.cjs dist/OversiteCAD-Setup.exe

@@ -66,7 +66,7 @@ import { livesPage } from './app/livespage.mjs';
 import { replayPage } from './app/replaypage.mjs';
 import * as push from './app/push.mjs';
 import { appPage, WINDOWS } from './app/phone.mjs';
-import * as deskgate from './app/deskgate.mjs';
+import * as deskgate from './app/deskgate.mjs'; import * as deskfiles from './app/deskfiles.mjs';
 import { laptopPage } from './app/laptop.mjs';
 import { deskPage, downloadPage, phonePage, INSTALLER } from './app/desk.mjs';
 import * as mdtprefs from './app/mdtprefs.mjs';
@@ -1281,7 +1281,7 @@ const route = async (req, res) => {
     const f = await formBody(req), r = demo.signIn(req, f.get('user'), f.get('pass')); return r.error ? page(res, pages.demoPage({ logo: LOGO, on: demo.on(), error: r.error }), 401) : redirect(res, `/${demo.SLUG}`, { 'set-cookie': auth.signIn(req, r.user.id) }); }
   if (path === '/health') { const lag = Math.round(LAG.percentile(99) / 1e6), worst = Math.round(LAG.max / 1e6); let w = 0, perMin = 0; const live = [], errs = {}; for (const f of feeds.values()) { w += f.clients.size; perMin += f.sent.length; if (f.clients.size && f.rtt) live.push(f.stats()); const er = f.stats().err; if (er != null) errs[er] = (errs[er] || 0) + 1; }
     const avg = k => live.length ? Math.round(live.reduce((a, s) => a + s[k], 0) / live.length) : 0;   // how fresh the live feeds are: ER:LC round trip, time between updates, time between real moves
-    res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + `, Discord commands ${discordbot.state}` + (deskgate.HIDDEN && deskgate.have() ? ', files kept' : '') + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)${holdup.worst() ? `, last hour: ${holdup.worst()}` : ''}`); }
+    res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + `, Discord commands ${discordbot.state}` + (deskfiles.newest() ? `, app ${deskfiles.newest().v}` : '') + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)${holdup.worst() ? `, last hour: ${holdup.worst()}` : ''}`); }
   // an account that only ever came from a server code (no Discord, no Roblox) is nothing once its last server is gone: sign it out and start over
   const stranded = user => user && !user.discord_id && !user.roblox_id && !communities.forUser(user.id).length;
   if (path === '/' || path === '/dashboard') { const user = auth.currentUser(req); if (stranded(user)) return redirect(res, '/', { 'set-cookie': auth.signOut(req) }); }
@@ -1474,8 +1474,11 @@ const route = async (req, res) => {
     return page(res, replayPage({ logo: LOGO, user, c: x.c, off: gameOf(x.c) === 'era' ? [0, 0] : mapOff(x.c), game: gameOf(x.c), units: unitsOf(x.c), scene: x.scene, au: gameOf(x.c) === 'era' })); }
   // the phone app: one page, installed from the browser; it signs in like the rest of the site
   // the Windows app (desktop/): where to get it, and the floating bar it shows
-  if (path === '/download') return page(res, downloadPage({ logo: LOGO, user: auth.currentUser(req) }));
-  if (path === '/download/windows') return deskgate.HIDDEN ? (deskgate.send(res) || msg(res, auth.currentUser(req), 'Not ready yet', 'The installer is still being fetched. Try again in a minute.', { href: '/download', label: 'Back' }, 503)) : redirect(res, INSTALLER);
+  if (path === '/download') return page(res, downloadPage({ logo: LOGO, user: auth.currentUser(req), v: deskgate.HIDDEN ? deskfiles.newest()?.v : '' }));
+  if (path === '/download/windows') return deskgate.HIDDEN ? (deskfiles.send(req, res) || msg(res, auth.currentUser(req), 'Not ready yet', 'The newest version is still being built. Try again in a few minutes.', { href: '/download', label: 'Back' }, 503)) : redirect(res, INSTALLER);
+  // the app looks here for a newer version, with the sign-in it already has
+  if (path === '/download/app/latest.yml') { const f = deskfiles.feed(); res.writeHead(f ? 200 : 404, { 'content-type': 'text/yaml', 'cache-control': 'private, no-store' }); return res.end(f || ''); }
+  if (/^\/download\/app\/OversiteCAD-Setup-[\d.]+\.exe$/.test(path)) return deskfiles.send(req, res) || json(res, { error: 'Not found.' }, 404);
   if (path === '/desk') { const user = auth.currentUser(req); if (!user) return redirect(res, '/?next=/desk'); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/desk')}`);
     if (url.searchParams.get('w') === 'phone') { const { c, role, oversight } = await access(req, url.searchParams.get('s') || ''); if (!c || !role || c.suspended || oversight) return html(res, deskPage({ user, w: 'nophone', servers: [] })); return html(res, phonePage({ slug: c.slug, name: c.name, me: user.roblox_name || user.name || '', avatar: user.avatar || '', uid: user.id, game: gameOf(c), units: unitsOf(c), currency: c.settings.currency || '$', license: licenseCfg(c) })); }
     if (url.searchParams.get('w') === 'laptop') return html(res, laptopPage({ user, servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name })) }));
@@ -1552,6 +1555,7 @@ const gate = async (req, res) => {
   const url = new URL(req.url, 'http://x'), path = url.pathname;
   if (path === '/health' || path === '/liberty-county.jpg' || path === '/intro-splash.js' || /^\/(apple-touch-icon(-precomposed)?\.png|icon-(192|512|maskable-512|tab|search-192|search-48)\.png|icon-tab\.svg|manifest\.webmanifest|app\.webmanifest|sw\.js|favicon\.ico)$/.test(path) || path === '/privacy' || path === '/terms' || path === '/refunds' || path === '/developers') return route(req, res);   // legal pages stay public so Roblox and Discord can link to them
   if (!CODE && (path === '/lock' || path === '/unlock')) return redirect(res, '/');   // the site is open: no code screen to show
+  if (path === '/desktop/build') { if (req.method !== 'PUT' || auth.limited(req, 'deskbuild', 120, 600000)) return json(res, { error: 'Not found.' }, 404); const r = await deskfiles.take(req, url.searchParams); return json(res, r.body, r.status); }   // GitHub's build job hands over a new version of the Windows app
   if (path === '/unlock' && req.method === 'POST') { const f = await formBody(req); return unlock(req, res, String(f.get('code') || '').trim()); }
   if (path === '/lock') return html(res, lockPage(), 200, { 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0` });
   if (path === '/robots.txt' || path === '/sitemap.xml') return route(req, res);   // search engines read these even while the site is locked
@@ -1575,7 +1579,6 @@ const answer = (req, res) => {
     let u = null; try { u = auth.currentUser(req); } catch {}   // the database may be what broke
     msg(res, u, 'Something went wrong', 'Oversite hit an error loading this page. Try again in a moment. If it keeps happening, let us know.', { href: '/', label: 'Home' }, 500); }); };
 site.on('upgrade', activity.upgrade(PORT));   // live updates inside Discord
-deskgate.keep();
 site.listen(PORT, () => console.log(`Oversite on http://localhost:${PORT} (${communities.all().length} communities; ${CODE ? 'preview lock on' : 'site open'}; Discord sign-in ${auth.discordReady() ? 'on' : 'off'})`));
 // Status & Updates: what each part of a server looks like right now (see app/status.mjs for what the states mean)
 const probeStatus = c => { const f = feeds.get(c.id), t = Date.now(), watching = !!f && f.clients.size > 0, E = c.settings.profile?.erlc, P = { cad: { s: 'ok' } };
