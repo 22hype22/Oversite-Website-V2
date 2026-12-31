@@ -1145,7 +1145,7 @@
   /* civ:start  Civilian tab: the staff tablet's layout, in its own colour */
   body[data-view="civ"] .cdock{transform:translateX(-50%);pointer-events:auto}
   body[data-view="civ"] .rail,body[data-view="civ"] .stage{transform:translateX(calc(-100% - 60px));opacity:0;pointer-events:none}
-  body[data-view="civ"] .pins{display:none}
+  body[data-view="civ"] .pins,body[data-view="civ"] .panicbar .pb:not(.own){display:none}
   body[data-view="civ"] .view::after{opacity:.3}
   .cdock .screen{--fd:#3FBF8A;--fd-soft:rgba(63,191,138,.14)}
   .cv-bal{padding:18px 18px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(63,191,138,.16),rgba(63,191,138,.03));border:1px solid rgba(63,191,138,.26);margin-bottom:16px}
@@ -2660,7 +2660,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const sndBtn = document.getElementById('warnSound'); sndBtn.setAttribute('aria-pressed', soundOn);
   const unlock = () => { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (actx && actx.state === 'suspended') actx.resume(); window.MdtSounds?.unlock(); };
   addEventListener('pointerdown', unlock, { once: true }); addEventListener('keydown', unlock, { once: true });
-  const tone = pri => { if (!soundOn || document.body.classList.contains('off-callsound')) return; unlock(); if (!actx || actx.state !== 'running') return;
+  const tone = pri => { if (!soundOn || document.body.dataset.view === 'civ' || document.body.classList.contains('off-callsound')) return; unlock(); if (!actx || actx.state !== 'running') return;
     const now = performance.now(); if (pri !== 1 && now - toneAt < 4000) return; toneAt = now;   // several calls at once chime once; an urgent one always sounds
     const M = window.OVERSITE?.setup; window.MdtSounds?.call(M?.call || 'station', pri, M?.vol ?? 90); };   // the sounds are in mdt-setup.js; a Premium person can pick their own and its volume
   sndBtn.addEventListener('click', e => { e.stopPropagation(); soundOn = !soundOn; sndBtn.setAttribute('aria-pressed', soundOn); try { localStorage.setItem('oversite.sound', soundOn ? 'on' : 'off'); } catch (x) {} if (soundOn) { unlock(); toneAt = -1e4; tone(2); } });
@@ -3293,7 +3293,7 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
   const bar = document.createElement('div'); bar.className = 'panicbar'; bar.setAttribute('role', 'alert'); bar.setAttribute('aria-live', 'assertive'); document.body.appendChild(bar);
   const ago = t => { const s = Math.max(0, (Date.now() - t) / 1000 | 0); return s < 60 ? 'just now' : `${s / 60 | 0} min ago`; };
   const mine = p => p.by && p.by === O.me;
-  const render = () => { bar.innerHTML = [...P.values()].map(({ p }) => `<div class="pb${muted.has(p.id) || mine(p) ? ' mute' : ''}" data-id="${esc(p.id)}"><b>PANIC</b>
+  const render = () => { bar.innerHTML = [...P.values()].map(({ p }) => `<div class="pb${muted.has(p.id) || mine(p) ? ' mute' : ''}${mine(p) ? ' own' : ''}" data-id="${esc(p.id)}"><b>PANIC</b>
       <div class="pt"><strong>${esc(p.unit || p.by)}${mine(p) ? ' (you)' : ''} needs help</strong>${esc([DN[p.dept], p.crew && p.crew.length ? p.crew.join(', ') : p.by, p.where || 'Location unknown', ago(p.at)].filter(Boolean).join(' · '))}</div>
       ${Number.isFinite(p.x) ? '<button type="button" data-a="map">Show on map</button>' : ''}${mine(p) || muted.has(p.id) ? '' : '<button type="button" data-a="mute">Mute alarm</button>'}<button type="button" class="pc" data-a="clear">Clear panic</button></div>`).join(''); };
   // the alarm: ER:LC's panic beeping every couple of seconds while any panic you haven't muted is open (panics override the sound switch)
@@ -3308,7 +3308,8 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
         o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .09); } } catch (e) {} };
   const loud = () => [...P.values()].some(({ p }) => !muted.has(p.id) && !mine(p));
   window.playPanicTone = () => { let on = true; try { on = localStorage.getItem('oversite.sound') !== 'off'; } catch (e) {} if (on) siren(); };   // a Code 3 backup call: one siren, if sound is on
-  const alarm = () => { clearInterval(sirenT); if (!loud()) return; beeps(); sirenT = setInterval(() => loud() ? beeps() : clearInterval(sirenT), 1700); };
+  const onCiv = () => document.body.dataset.view === 'civ';   // the Civilian page doesn't ring or show an officer's panic; it rings again on any other page
+  const alarm = () => { clearInterval(sirenT); if (!loud()) return; if (!onCiv()) beeps(); sirenT = setInterval(() => loud() ? onCiv() || beeps() : clearInterval(sirenT), 1700); };
   const add = p => { if (!p || !p.id || P.has(p.id)) return;
     const call = { pri: 1, code: '10-99', type: `PANIC: ${p.unit || p.by} needs help`, where: p.where || 'Unknown location', unit: p.unit || '', dept: p.dept, stage: 2, startedAt: p.at, x: Number.isFinite(p.x) ? p.x : 1000, y: Number.isFinite(p.y) ? p.y : 1000, live: !mine(p), panic: p.id };
     const added = Number.isFinite(p.x) && !mine(p);   // your own panic isn't a call assigned to you
@@ -3769,7 +3770,8 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
 
   // ───────── alerts on every MDT and dispatch: backup requests and new BOLOs ─────────
   const alerts = document.createElement('div'); alerts.className = 'pdalerts'; alerts.setAttribute('role', 'alert'); alerts.setAttribute('aria-live', 'assertive'); document.body.appendChild(alerts);
-  const otherDept = () => document.body.classList.contains('mdt-open') && !isPD();   // a firefighter's MDT doesn't need police backup calls
+  const onCiv = () => document.body.dataset.view === 'civ';   // someone on the Civilian page is a civilian: police alerts aren't theirs to see
+  const otherDept = () => onCiv() || (document.body.classList.contains('mdt-open') && !isPD());   // a firefighter's MDT doesn't need police backup calls
   const shown = new Set();
   const alert = (id, cls, title, sub, btns, ttl, anyDept) => { if (shown.has(id) || (!anyDept && otherDept())) return; shown.add(id); const el = document.createElement('div'); el.className = 'pda ' + cls; el.dataset.id = id;
     el.innerHTML = `<div><b>${esc(title)}</b><small>${esc(sub)}</small></div><div class="a">${btns.map(([k, l, p]) => `<button type="button" data-k="${k}" class="${p ? 'p' : ''}">${esc(l)}</button>`).join('')}</div>`;
@@ -3799,13 +3801,13 @@ if (window.OVERSITE && window.OVERSITE.api) { const pullUnits = () => fetch(wind
       [['stop', 'Start traffic stop', true], ['x', 'Dismiss']], 60000); if (el) el.dataset.plate = h.plate; });
   // someone on an ankle monitor left their area, went into a no-go zone, or came back
   // a call came in where there's a location note (premises.js): a pre-incident plan or premise note for the units going there
-  addEventListener('ov:premise', e => { const h = e.detail || {}; if (!h.id) return;
+  addEventListener('ov:premise', e => { const h = e.detail || {}; if (!h.id || onCiv()) return;
     const el = alert('pre:' + h.id + ':' + h.call, 'premise', `${h.kind}: ${h.title}`, [h.call_type ? 'Call: ' + h.call_type : '', h.address, h.points ? h.points + ' marked on the plan' : ''].filter(Boolean).join(' · '), [['premise', 'Show', true], ['x', 'Dismiss']], 60000, true); if (el) el.dataset.premise = h.id; });   // every department that may see the note
   addEventListener('ov:monitor', e => { const h = e.detail || {}; if (!h.name) return; const bad = h.state === 'out' || h.state === 'nogo';
     const el = alert('mon:' + h.id + ':' + h.at, bad ? 'monitor out' : 'monitor', `Ankle monitor: ${h.name} ${h.state === 'out' ? 'left their area' : h.state === 'nogo' ? 'is in a no-go zone' : 'is back in their area'}`,
       h.where || '', [['monitor', 'Show', true], ['x', 'Dismiss']], bad ? 90000 : 30000); if (el) el.dataset.monitor = h.id; });
   // an automation's alert: shown on dispatch and to the departments it names
-  addEventListener('ov:autoalert', e => { const a = e.detail || {}, D = a.depts || ['all'], mine = document.body.classList.contains('mdt-open') ? (window.mdtDept || '') : 'dispatch';
+  addEventListener('ov:autoalert', e => { const a = e.detail || {}, D = a.depts || ['all'], mine = onCiv() ? 'civ' : document.body.classList.contains('mdt-open') ? (window.mdtDept || '') : 'dispatch';
     if (!D.includes('all') && mine !== 'dispatch' && !D.includes(mine)) return; alert('auto:' + Date.now() + Math.random(), 'auto', a.title || 'Automation', a.text || '', [['x', 'OK']], 45000, true); });
   // the MDT switched department, or opened: PD loads its records; the others never see PD panes
   addEventListener('mdtrank', () => { cfgAt = 0; if (isPD()) loadCfg().then(badges); });   // a new rank can change what you may approve
@@ -5392,7 +5394,7 @@ body.voice-open .stage .warn{transform:translate3d(calc(-1 * (var(--adminw) + va
           <label>About<input name="about" maxlength="300" value="${esc(z.about)}" placeholder="What you do, shown in Shops and on the job board"></label>
           <label class="chk"><input type="checkbox" name="hiring"${z.hiring ? ' checked' : ''}>Hiring: show on the job board</label>
           <label>Job title<input name="role" maxlength="40" value="${esc(z.jobTitle || '')}" placeholder="Tow driver"></label>
-          <div class="cv-inl" style="margin-top:0"><label>Weekly pay from<input name="lo" type="number" min="0" max="1000000" value="${z.lo || ''}" placeholder="450"></label><label>to<input name="hi" type="number" min="0" max="1000000" value="${z.hi || ''}" placeholder="650"></label></div>
+          <div class="grid3"><label>Weekly pay from<input name="lo" type="number" min="0" max="1000000" value="${z.lo || ''}" placeholder="450"></label><label>Up to<input name="hi" type="number" min="0" max="1000000" value="${z.hi || ''}" placeholder="650"></label></div>
           <div class="grid2">${REQL.map(([k, l]) => `<label class="chk"><input type="checkbox" name="${k}"${z.reqs[k] ? ' checked' : ''}>${l}</label>`).join('')}</div>
           <div class="cv-inl" style="margin-top:0"><button class="btn" type="submit">Save</button><button class="st-btn" type="button" data-close="${z.id}" data-name="${esc(z.name)}" style="margin-left:auto">Close business</button></div></form>`;
       return `<div class="cv-home mine cv-bizcard" data-biz="${z.id}"${prem && X.color ? ` style="border-left:3px solid ${esc(X.color)}"` : ''}><h3>${esc(z.name)} ${pill(BSTT[z.status] || z.status, BST[z.status])}${X.onShift.length ? pill('Open', 'good') : pill('Closed')}${own ? '' : pill('You manage it')}${prem ? '<span class="cv-pb">Premium</span>' : ''}</h3><p>${esc(z.kind)}${z.address ? ' · ' + esc(z.address) : ''}${own ? '' : ' · owned by @' + esc(z.owner)}</p>

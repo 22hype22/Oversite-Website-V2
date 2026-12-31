@@ -424,5 +424,7 @@ export const grant = (c, by, j) => { const who = T(j.user, 40);
   if (!Number.isFinite(amount) || !amount || Math.abs(amount) > 1e7) return { error: 'Enter an amount, like 500 or -200.' };
   ensure(c, u.id); return move(c.id, u.id, amount, amount > 0 ? 'grant' : 'charge', T(j.memo, 80) || `By staff (${by})`, true); };
 
-export const start = () => { const run = () => { for (const c of communities.all()) { try { cycle(c); } catch (e) { console.log('civ:', e.message); } } };
+// A few servers at a time with a breath in between: all of them in one go held up every live map for over half a second
+export const start = () => { let on = false; const run = async () => { if (on) return; on = true; let t = performance.now(); try { for (const c of communities.all()) { try { cycle(c); } catch (e) { console.log('civ:', e.message); }
+    if (performance.now() - t > 15) { await new Promise(r => setTimeout(r, 25)); t = performance.now(); } } } finally { on = false; } };
   setTimeout(run, 20000); setInterval(run, 60000); };   // every minute: pay, bills and due dates are checked against the clock; the old comment said a day is only 24
