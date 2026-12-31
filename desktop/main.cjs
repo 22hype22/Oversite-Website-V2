@@ -76,7 +76,7 @@ const tryBar = () => { if (trying || (live(bar) && barUp)) return; trying = true
   bar.webContents.on('did-fail-load', (_e, code, _d, _u, top) => { if (!top || code === -3) return; trying = false; barUp = false; if (live(bar)) bar.destroy(); bar = null; setTimeout(tryBar, 15000); });
   bar.webContents.on('render-process-gone', () => { trying = false; barUp = false; setTimeout(tryBar, 3000); }); };
 
-const SIZE = { home: [330, 560], calls: [340, 400], map: [380, 340], lookup: [340, 460], settings: [380, 740], radio: [300, 420], phone: [273, 560], clips: [380, 440], notes: [320, 420], hud: [310, 116], sos: [340, 440], laptop: [1337, 950] }, LID = 2053 / 1459   /* the laptop picture's own shape */, APP = ['home', 'calls', 'map', 'lookup'], TYPE = ['lookup', 'calls', 'settings', 'phone', 'notes', 'sos', 'laptop'], THRU = ['home', 'calls', 'map', 'hud'];
+const SIZE = { home: [330, 560], calls: [340, 400], map: [380, 340], lookup: [340, 460], settings: [380, 740], radio: [300, 420], phone: [276, 571], clips: [380, 440], notes: [320, 420], hud: [310, 116], sos: [340, 440], laptop: [1337, 950] }, LID = 2053 / 1459   /* the laptop picture's own shape */, APP = ['home', 'calls', 'map', 'lookup'], TYPE = ['lookup', 'calls', 'settings', 'phone', 'notes', 'sos', 'laptop'], THRU = ['home', 'calls', 'map', 'hud'];
 const urlOf = (n, slug) => `/${APP.includes(n) ? 'app' : 'desk'}?w=${n}&${Q()}&s=${encodeURIComponent(slug || C.slug || '')}`;
 // the laptop always keeps its shape, and starts as big as fits under the bar
 const lidSize = (a, w) => { const m = Math.min(a.width * .94, (a.height - 92) * LID), W = Math.round(clamp(w === Infinity ? m : w, 640, Math.min(a.width, a.height * LID))); return [W, Math.round(W / LID)]; };
