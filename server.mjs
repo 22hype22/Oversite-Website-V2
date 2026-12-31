@@ -589,7 +589,7 @@ const communityApi = async (req, res, slug, rest) => {
       police.setVehicle(c.id, v.vehicle.plate, { stolen: !!j.on }); return ok({ ok: true }); }
     if (sub === 'grant') { if (!can(role, 'admin')) return json(res, { error: 'Only admins and up can give or take money.' }, 403); return ok(civ.grant(c, user.roblox_name || user.name, j)); }
     if (sub === 'home') return ok(j.out ? civ.moveOut(c, user, j) : civ.moveIn(c, user, j));
-    const BIZ = { 'biz/open': civ.openBiz, 'biz/edit': civ.editBiz, 'biz/cash': civ.bizCash, 'biz/close': civ.closeBiz, 'biz/decide': civ.decide, 'biz/staff': civ.staffSet, 'biz/invoice': civ.invoice, 'job/apply': civ.apply, 'job/quit': civ.quit };
+    const BIZ = { 'biz/open': (...a) => papers.bizOk(c, user) || civ.openBiz(...a), 'biz/edit': civ.editBiz, 'biz/cash': civ.bizCash, 'biz/close': civ.closeBiz, 'biz/decide': civ.decide, 'biz/staff': civ.staffSet, 'biz/invoice': civ.invoice, 'job/apply': civ.apply, 'job/quit': civ.quit };
     if (BIZ[sub]) return ok(BIZ[sub](c, user, j));
     if (sub === 'biz/clock') return ok(civbiz.clock(c, user, j, liveSide(c, user)));
     if (sub === 'biz/spot') return ok(civbiz.setSpot(c, user, j, posOf(c, user)));
@@ -806,7 +806,7 @@ const communityApi = async (req, res, slug, rest) => {
       if (sub === 'img') { const b = civphone.image(c, String(qs.get('f') || '')); if (!b) return json(res, { error: 'Not found.' }, 404); res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': b.length, 'cache-control': 'private, max-age=604800', 'x-content-type-options': 'nosniff' }); return res.end(b); }
       if (sub === 'weather') { try { return out({ ...await weather.full(c), canSet: can(role, 'co_owner') }); } catch (e) { return json(res, { error: 'The weather is unavailable right now.' }, 502); } } }
     if (M === 'POST') { let j = {}; try { j = JSON.parse(await body(req, sub === 'post' ? 1.3e6 : 1e5) || '{}'); } catch (e) {}
-      if (sub === 'money') return out(await civphone.purseDo(c, user, j)); if (sub === 'papers') return out(papers.buy(c, user, String(j.kind || ''))); if (sub === 'call') return out(civphone.call(c, user, j)); if (sub === 'post') return out(await civphone.post(c, user, j)); if (sub === 'like') return out(civphone.like(c, user, j)); if (sub === 'drop') return out(civphone.drop(c, user, mod, j)); if (sub === 'flag') return out(civphone.flag(c, user, j)); if (sub === 'friend') return out(civphone.friend(c, user, j)); if (sub === 'translate') return out(await civphone.translate(user, j)); }
+      if (sub === 'money') return out(await civphone.purseDo(c, user, j)); if (sub === 'papers') return out(papers.act(c, user, j)); if (sub === 'call') return out(civphone.call(c, user, j)); if (sub === 'post') return out(await civphone.post(c, user, j)); if (sub === 'like') return out(civphone.like(c, user, j)); if (sub === 'drop') return out(civphone.drop(c, user, mod, j)); if (sub === 'flag') return out(civphone.flag(c, user, j)); if (sub === 'friend') return out(civphone.friend(c, user, j)); if (sub === 'translate') return out(await civphone.translate(user, j)); if (sub === 'hear') return out(await civphone.hear(user)); }
     return json(res, { error: 'Not found.' }, 404); }
   // the Civilian phone's Maps: where you are in game right now (on the 2D map picture, 5355 across), and the postals
   if (rest === 'phone/where' && M === 'GET') { if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);

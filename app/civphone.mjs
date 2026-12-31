@@ -96,8 +96,15 @@ const SAID = new Map(), RULES = 'You are a translator inside a phone app. The us
 export const translate = async (user, j) => { const text = clean(j.text, 500), from = LANGS[j.from] ? j.from : '', to = LANGS[j.to] ? j.to : ''; if (!text || !to) return { error: 'Type something to translate.' }; if (from === to) return { ok: true, text };
   const k = `${from}>${to}:${text}`; if (SAID.has(k)) return { ok: true, text: SAID.get(k) }; if (often('tr' + user.id, 40, 60000) || often('trd' + user.id, 600, 864e5)) return { error: 'That’s a lot of translating. Wait a minute.' };
   let out = ''; try { out = await ask(RULES, `${from ? `From ${LANGS[from]} to` : 'To'} ${LANGS[to]}:\n\n${text}`); } catch (e) { console.log('translate:', e.message); }
+  if (!out) out = (await ears({ do: 'translate', text, from: LANGS[from] || '', to: LANGS[to] })).text || '';
   if (!out && from) try { const r = await fetch(`https://api.mymemory.translated.net/get?mt=1&onlyprivate=1&q=${encodeURIComponent(text)}&langpair=${from}|${to === 'zh' ? 'zh-CN' : to}`, { signal: AbortSignal.timeout(8000) }), b = await r.json(); if (b.responseStatus === 200) out = String(b.responseData?.translatedText || ''); } catch (e) {}
   if (!out) return { error: 'The translator can’t be reached right now.' }; if (SAID.size > 3000) SAID.clear(); SAID.set(k, out); return { ok: true, text: out }; };
+
+// what someone says in game, as words: a pass that lets the phone stream one recording to the voice service itself, so the words show while
+// they're still being said (oversite.shop's cad-listen hands it out). Without one the phone listens on the player's own PC.
+const EARS = process.env.OVERSITE_LISTEN_URL || 'https://kqhyjxtylvigrezlxzpl.supabase.co/functions/v1/cad-listen';
+const ears = async b => { const secret = process.env.CAD_LINK_SECRET || ''; if (!secret) return {}; try { const r = await fetch(EARS, { method: 'POST', signal: AbortSignal.timeout(12000), headers: { 'content-type': 'application/json', 'x-cad-link-secret': secret }, body: JSON.stringify(b) }), d = await r.json().catch(() => ({})); if (!r.ok) console.log(`listen: ${b.do} ${r.status}`); return r.ok ? d : {}; } catch (e) { console.log(`listen: ${b.do} ${e.message}`); return {}; } };
+export const hear = async user => { if (often('he' + user.id, 15, 60000) || often('hed' + user.id, 200, 864e5)) return { ok: true }; const r = await ears({ do: 'token' }); return { ok: true, token: r.token || '' }; };
 
 // ── money between two people (Wallet): sending it, asking for it, and answering an ask ──
 db.exec(`CREATE TABLE IF NOT EXISTS civ_asks (id INTEGER PRIMARY KEY, community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, from_uid INTEGER NOT NULL, to_uid INTEGER NOT NULL, amount INTEGER NOT NULL, at INTEGER NOT NULL);

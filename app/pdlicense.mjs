@@ -14,10 +14,13 @@ const q = sql => db.prepare(sql);
 
 import { isEra } from './eramap.mjs';
 import { auText } from './game.mjs';
+import { HIDDEN } from './deskgate.mjs';
 const named = (cid, n) => isEra(cid) ? auText(n) : n;   // licences, on an Australian server
 export const KINDS = { driver: 'Driver’s license', firearm: 'Firearms permit', boat: 'Boating license', hunt: 'Hunting license', fish: 'Fishing license' };
-// licenses a person has to get first (the boating license, app/boats.mjs): without one it reads None, not Valid
-const ISSUED = { boat: true, hunt: true, fish: true }, givers = [], issued = (...a) => givers.some(f => f(...a)); export const issuedBy = fn => { givers.push(fn); };
+// licenses a person has to get first, in the phone's Wallet (app/papers.mjs) or for a boat (app/boats.mjs): without one it reads None, and once its
+// time is up Expired. A driver's license and a firearms permit count as Valid for everyone until the phone is open to everyone (STRICT)
+export const STRICT = !HIDDEN, state = r => !r ? '' : r.until && r.until <= now() ? 'Expired' : 'Valid';
+const ISSUED = { boat: true, hunt: true, fish: true, driver: STRICT, firearm: STRICT }, givers = [], issued = (...a) => { for (const f of givers) { const s = f(...a); if (s) return s; } return 'None'; }; export const issuedBy = fn => { givers.push(fn); };
 export const STATUSES = ['Valid', 'Suspended', 'Revoked'];
 export const DAYS = [1, 3, 7, 14, 30];   // how long a suspension can be (0: until someone reinstates it)
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
@@ -29,7 +32,7 @@ const now_ = (r, t) => !r || (r.status === 'Suspended' && r.until && r.until <= 
 // hunting and fishing licenses are left out for someone who never got one, unless `every` is set
 export const of = (cid, rid, name, every) => { const w = key(rid, name), t = now(); const rows = w ? q('SELECT * FROM pd_licenses WHERE community_id = ? AND who = ?').all(cid, w) : [];
   return Object.entries(KINDS).map(([kind, l0]) => { const label = named(cid, l0), r = now_(rows.find(x => x.kind === kind), t);
-    return { kind, name: label, status: r ? r.status : ISSUED[kind] && !issued(cid, w, kind) ? 'None' : 'Valid', until: r?.until || null, reason: r?.reason || '', by: r?.by_name || '', at: r?.at || null }; }).filter(l => every || l.status !== 'None' || l.kind === 'boat'); };
+    return { kind, name: label, status: r && r.status !== 'Valid' ? r.status : ISSUED[kind] ? issued(cid, w, kind) : 'Valid', until: r?.until || null, reason: r?.reason || '', by: r?.by_name || '', at: r?.at || null }; }).filter(l => every || l.status !== 'None' || !['hunt', 'fish'].includes(l.kind)); };
 export const statusOf = (cid, rid, name, kind) => of(cid, rid, name, true).find(l => l.kind === kind)?.status || 'Valid';
 export const history = (cid, rid, name) => { const w = key(rid, name); return w ? q('SELECT kind, status, until, reason, by_name AS by, at FROM pd_license_log WHERE community_id = ? AND who = ? ORDER BY at DESC LIMIT 20').all(cid, w).map(r => ({ ...r, name: named(cid, KINDS[r.kind] || r.kind) })) : []; };
 
@@ -38,7 +41,7 @@ export const set = (cid, by, j) => { const w = key(j.rid, T(j.name, 40)); if (!w
   if (!KINDS[j.kind]) return { error: 'kind is "driver", "firearm", "boat", "hunt" or "fish".' }; if (!STATUSES.includes(j.status)) return { error: 'status is Valid, Suspended or Revoked.' };
   const reason = T(j.reason, 200); if (j.status !== 'Valid' && !reason) return { error: 'Say why.' };
   const days = j.status === 'Suspended' ? Math.max(0, Math.min(365, Math.round(+j.days || 0))) : 0, t = now(), until = days ? t + days * 864e5 : null;
-  const cur = statusOf(cid, j.rid, j.name, j.kind); if (cur === 'Valid' && j.status === 'Valid') return { error: 'It’s already valid.' }; if (cur === 'None') return { error: `They don’t have a ${KINDS[j.kind].toLowerCase()}.` };
+  const cur = statusOf(cid, j.rid, j.name, j.kind); if (cur === 'Valid' && j.status === 'Valid') return { error: 'It’s already valid.' }; if (cur === 'Expired' && j.status === 'Valid') return { error: 'It has expired. They renew it themselves.' }; if (cur === 'None') return { error: `They don’t have a ${KINDS[j.kind].toLowerCase()}.` };
   q(`INSERT INTO pd_licenses (community_id, who, kind, status, until, reason, by_name, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (community_id, who, kind) DO UPDATE SET status = excluded.status, until = excluded.until, reason = excluded.reason, by_name = excluded.by_name, at = excluded.at`).run(cid, w, j.kind, j.status, until, reason, T(by, 40), t);
   q('INSERT INTO pd_license_log (community_id, who, kind, status, until, reason, by_name, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(cid, w, j.kind, j.status, until, reason, T(by, 40), t);
