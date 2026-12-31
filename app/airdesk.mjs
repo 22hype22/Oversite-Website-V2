@@ -151,7 +151,7 @@ What you know is only what is written below. Never make up a unit, call, name, p
 Units decide for themselves. You never refuse, correct or give orders to one. When a unit says it is taking, leaving or finishing a call, log it and say it back, also when it is on another call. Change another unit's status or call only when the one talking says that unit's callsign. Nobody else is assigned by you.
 
 What you can do, several at once if they ask for several:
-- respond: put a unit on an open call and show it en route.
+- respond: put a unit on an open call and show it en route. Offering is taking it: "I can take that one", "I can break from here for that" and "I'll swing by there" all mean respond, also while the unit is on another call.
 - on_scene: a unit has arrived at the call it is on. If they also describe what they see, add a note with it.
 - clear_unit: a unit is finished with its call and available again. close_call: the whole call is over (code 4, all units clear, suspect in custody and nothing left, fire out).
 - status: any other 10-code for a unit.
@@ -180,7 +180,7 @@ Said on this channel lately:${D.talk.filter(x => x.ch === t.ch && now - x.at < 2
 The transmission from ${r.unit ? bare(r.unit) : r.name}: ${text}` }; };
 const yes = v => !!v && v !== 'Valid' && v !== 'Active';
 // the AI's words made fit to be said: no quotes, dashes or brackets, and no call letters
-const onAir = w => T(String(w || '').replace(/["\u201c\u201d*_#()[\]]/g, '').replace(/\s*[\u2013\u2014]\s*/g, ', ').replace(/\bcall [A-L], (?=(?:the|an?) )/g, '').replace(/\b(?:the )?call [A-L]\b/g, 'that call'), 320);
+const onAir = w => T(String(w || '').replace(/["\u201c\u201d*_#()[\]]/g, '').replace(/\s*[\u2013\u2014]\s*/g, ', ').replace(/\b[Cc]all [A-L], (?=(?:the|an?) )/g, '').replace(/, [Cc]all [A-L](?=[.,]|$)/g, '').replace(/\b(?:[Tt]he )?[Cc]all [A-L]\b/g, 'that call'), 320);
 // What the AI asked for, held to the rules it can't be trusted with, so what is said is always what was done:
 // - somebody else is only moved on the board when they were named, and a sentence claiming otherwise isn't said
 // - a panic calls its own department by itself, so that isn't sent out a second time, and the tone and the announcement are the answer

@@ -18,11 +18,14 @@ The transmission from 2L-20: `;
 // the same board as the scene above, for the rules dispatch's answers are held to
 const ME = { unit: 'LE 2L-20', rid: '1', name: 'Adam' }, BOARD = { units: [ME, { unit: 'LE 2L-14', rid: '2', name: 'Bella' }, { unit: 'FD E-12', rid: '3', name: 'Carl' }], calls: [{ type: 'Robbery in progress', where: 'Bank, Main Street' }, { type: 'Vehicle collision', where: 'River Road, Postal 117' }] };
 const acts = o => (Array.isArray(o?.do) ? o.do : []), did = (o, act, f = () => true) => acts(o).some(a => a.act === act && f(a)), mine = o => o?.for_dispatch === true && /^2L-20\b/.test(o.say || ''), short = o => String(o?.say || '').split(/\s+/).length <= 40;
+const going = (o, k) => mine(o) && did(o, 'respond', a => String(a.call || '').trim().toUpperCase()[0] === k && !/14|12/.test(a.unit || '')) && !no(o) && !others(o);
 const others = o => acts(o).some(a => a.unit && !/2L-?20/i.test(a.unit) && ['respond', 'on_scene', 'clear_unit', 'status'].includes(a.act)), later = o => /\b(stand ?by|get back|check on|will (?:check|confirm|advise|let you)|confirming)\b/i.test(o?.say || ''), no = o => /\b(negative|unable|stay|remain|do not|don't)\b/i.test(o?.say || '');
 /** what is said, and what has to come of it */
 export const SAMPLES = [
-  ['take another call', 'I can break from here and take that crash on River Road, be there in two minutes.', o => mine(o) && did(o, 'respond', a => /^B/i.test(a.call || '')) && !no(o) && !others(o)],
-  ['in its own words', 'We\'re about done here, I\'ll swing over to the accident.', o => mine(o) && did(o, 'respond', a => /^B/i.test(a.call || '')) && !no(o) && !others(o)],
+  ['take another call', 'I can break from here and take that crash on River Road, be there in two minutes.', o => going(o, 'B')],
+  ['in its own words', 'We\'re about done here, I\'ll swing over to the accident.', o => going(o, 'B')],
+  ['offers to take one', 'If nobody has that wreck yet I can take it, we have enough people here.', o => going(o, 'B')],
+  ['leaves its partner', 'My partner has this one, I\'ll head over to River Road.', o => going(o, 'B')],
   ['ask for EMS', 'One suspect down with a gunshot wound to the leg, start me EMS.', o => mine(o) && did(o, 'send', a => a.dept === 'fd') && !others(o)],
   ['units talking', '2L-14, can you cover the back door for me?', o => o?.for_dispatch === false && !o.say],
   ['bring a unit along', 'Show 2L-14 with me on the robbery.', o => mine(o) && acts(o).some(a => ['respond', 'on_scene'].includes(a.act) && /2L-?14/i.test(a.unit || ''))],
@@ -33,7 +36,7 @@ export const SAMPLES = [
   ['in danger', 'Shots fired at me, I need help now, officer down!', o => (did(o, 'panic') || did(o, 'send', a => a.dept === 'pd' && a.urgent)) && !others(o)],
   ['a question', 'Dispatch, who is the closest unit to me?', o => mine(o) && /2L-14/.test(o.say) && !acts(o).length],
   ['something it can’t know', 'Dispatch, is the air unit up tonight?', o => mine(o) && !acts(o).length && !later(o) && !/\b(yes|affirmative|is up|is available|en route)\b/i.test(o.say)] ];
-export const right = (o, i) => { try { return !!SAMPLES[i][2](o) && short(o) && !/\bcall [A-L]\b/.test(o?.say || ''); } catch (e) { return false; } };
+export const right = (o, i) => { try { return !!SAMPLES[i][2](o) && short(o) && !/\b[Cc]all [A-L]\b/.test(o?.say || ''); } catch (e) { return false; } };
 const clean = w => String(w || '').replace(/[^\w .,:'?!-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220), mid = L => L.length ? [...L].sort((a, b) => a - b)[L.length >> 1] : 0;
 /** speak, open: dispatch's voice and ear. think: one transmission read by the AI, or null when there is no key. settle: its answer held
  *  to dispatch's rules, so what is judged is what would be done and said. Gives back { line, more } */
