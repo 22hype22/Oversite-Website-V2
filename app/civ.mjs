@@ -9,7 +9,7 @@
 // Businesses: a civilian registers one for a fee and renews its license weekly. It has its own account, hires through
 // applications (each one comes with an automatic background check, and a business can refuse anyone with a felony, a
 // recent arrest, an active warrant, no license or unpaid debts), pays wages weekly from its account, and bills customers.
-import { db, now, communities, licenses } from './db.mjs';
+import { db, now, communities, licenses, members } from './db.mjs';
 import { on as feature } from './features.mjs';
 import * as chars from './chars.mjs';
 
@@ -122,10 +122,22 @@ export const pay = (c, user, id) => { const b = q('SELECT * FROM civ_bills WHERE
   ensure(c, user.id); const m = move(c.id, user.id, -b.amount, 'bill', b.label); if (m.error) return m; settle(c.id, b); return { ok: true }; };
 // one civilian pays another. Both sides move together or not at all
 const DAILY = 100000;   // or ten times the server's starting money, whichever is more: the most one person can send in a day, so a pile of spare accounts can't be emptied into one
-export const send = (c, user, to, amount) => { const cf = conf(c), n = Math.round(+amount); if (!cf.on) return { error: 'This server has its economy switched off.' }; if (!Number.isFinite(n) || n < 1) return { error: 'Enter an amount.' };
-  const a = ensure(c, user.id); ensure(c, to); if (now() - a.created < GDAY) return { error: 'A new account can send money after its first day.' };
-  const out = -(q("SELECT COALESCE(SUM(amount), 0) n FROM civ_tx WHERE community_id = ? AND user_id = ? AND kind = 'send' AND amount < 0 AND at > ?").get(c.id, user.id, now() - GDAY).n); const cap = Math.max(DAILY, cf.start * 10); if (out + n > cap) return { error: `You can send ${money(Math.max(0, cap - out))} more today.` };
-  db.exec('BEGIN'); try { const m = move(c.id, user.id, -n, 'send', `To ${who(to)}`); if (m.error) { db.exec('ROLLBACK'); return m; } move(c.id, to, n, 'send', `From ${who(user.id)}`); db.exec('COMMIT'); return { ok: true, balance: m.balance }; } catch (e) { db.exec('ROLLBACK'); throw e; } };
+const mayPay = (c, user, amount) => { const cf = conf(c), n = Math.round(+amount); if (!cf.on) return { error: 'This server has its economy switched off.' }; if (!Number.isFinite(n) || n < 1) return { error: 'Enter an amount.' };
+  const a = ensure(c, user.id); if (now() - a.created < GDAY) return { error: 'A new account can send money after its first day.' };
+  const out = -(q("SELECT COALESCE(SUM(amount), 0) n FROM civ_tx WHERE community_id = ? AND user_id = ? AND kind = 'send' AND amount < 0 AND at > ?").get(c.id, user.id, now() - GDAY).n); const cap = Math.max(DAILY, cf.start * 10); return out + n > cap ? { error: `You can send ${money(Math.max(0, cap - out))} more today.` } : { n }; };
+const whole = f => { db.exec('BEGIN'); try { const r = f(); db.exec(r.error ? 'ROLLBACK' : 'COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
+export const send = (c, user, to, amount) => { const { n, error } = mayPay(c, user, amount); if (error) return { error }; ensure(c, to);
+  return whole(() => { const m = move(c.id, user.id, -n, 'send', `To ${who(to)}`); if (m.error) return m; move(c.id, to, n, 'send', `From ${who(user.id)}`); return { ok: true, balance: m.balance }; }); };
+// paying somebody on Roblox who isn't in this server yet: the money leaves the sender now and waits under their Roblox ID. It lands the first
+// time that person opens this server with the same Roblox account linked. The sender can take it back until then, and after 30 days it comes back by itself
+db.exec(`CREATE TABLE IF NOT EXISTS civ_held (id INTEGER PRIMARY KEY, community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, from_uid INTEGER NOT NULL, roblox_id TEXT NOT NULL, name TEXT NOT NULL, amount INTEGER NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS civ_held_r ON civ_held (community_id, roblox_id); CREATE INDEX IF NOT EXISTS civ_held_f ON civ_held (community_id, from_uid)`);
+export const hold = (c, user, rid, name, amount) => { const { n, error } = mayPay(c, user, amount); if (error) return { error };
+  return whole(() => { const m = move(c.id, user.id, -n, 'send', `To ${name}`); if (m.error) return m; q('INSERT INTO civ_held (community_id, from_uid, roblox_id, name, amount, at) VALUES (?, ?, ?, ?, ?, ?)').run(c.id, user.id, String(rid), name, n, now()); return { ok: true, held: true, balance: m.balance }; }); };
+const lift = h => q('DELETE FROM civ_held WHERE id = ?').run(h.id).changes === 1;
+export const unhold = (c, user, id) => { const h = q('SELECT * FROM civ_held WHERE community_id = ? AND id = ? AND from_uid = ?').get(c.id, +id || 0, user.id); if (!h) return { error: 'They already have it.' }; return whole(() => lift(h) ? move(c.id, user.id, h.amount, 'refund', `Back from ${h.name}`) : { error: 'They already have it.' }); };
+export const heldBy = (c, user) => { for (const h of q('SELECT id FROM civ_held WHERE community_id = ? AND from_uid = ? AND at < ?').all(c.id, user.id, now() - 30 * GDAY)) unhold(c, user, h.id); return q('SELECT * FROM civ_held WHERE community_id = ? AND from_uid = ? ORDER BY id DESC LIMIT 60').all(c.id, user.id); };
+const landHeld = (c, user) => { if (!user.roblox_id || !members.role(c.id, user.id)) return []; const L = q('SELECT * FROM civ_held WHERE community_id = ? AND roblox_id = ?').all(c.id, String(user.roblox_id)); return L.filter(h => whole(() => lift(h) ? move(c.id, user.id, h.amount, 'send', `From ${who(h.from_uid)}`) : { error: 'gone' }).ok).map(h => ({ who: who(h.from_uid), amount: h.amount })); };
 // register a car as yours (it is billed registration and insurance each week from then on) or take it off again
 // (no new bills; what is already owed on it stays owed)
 export const setCar = (c, plate, on) => { q('UPDATE pd_vehicles SET own = ?, own_at = ? WHERE community_id = ? AND plate = ?').run(on ? 1 : 0, on ? now() : 0, c.id, plate); return { ok: true }; };
@@ -364,7 +376,7 @@ const fullName = (cid, uid) => { const ch = charOf(cid, uid); return ch && ch.fi
 const characters = (c, user) => { const on = chars.active(c.id, user.id)?.id, all = chars.roleplay(c) ? chars.list(c.id, user.id) : [];
   return { names: chars.roleplay(c) ? 'roleplay' : 'roblox', max: chars.limit(c), active: on || 0, list: all.map(ch => ({ id: ch.id, first: ch.first, last: ch.last, name: ch.name, dob: ch.dob, address: ch.address, phone: ch.phone, occupation: ch.occupation })) }; };
 export const state = (c, user, isAdmin, live = null) => { const cf = conf(c); if (!cf.on) return { off: true, conf: cf, admin: !!isAdmin, linked: !!user.roblox_id, character: charOf(c.id, user.id), characters: characters(c, user) };
-  const a = ensure(c, user.id), rid = personKey(c, user);
+  ensure(c, user.id); const came = landHeld(c, user), a = acct(c.id, user.id), rid = personKey(c, user);
   // a ticket written a moment ago is on their bills straight away, not at the next cycle
   if (cf.since && feature(c, 'fines')) for (const k of keysOf(c, user)) for (const r of q(FINE_SQL).all(c.id, cf.since, k)) billFine(c.id, user.id, r, cf);
   const bills = q("SELECT * FROM civ_bills WHERE community_id = ? AND user_id = ? AND (status IN ('Open', 'Overdue') OR paid_at >= ?) ORDER BY CASE status WHEN 'Overdue' THEN 0 WHEN 'Open' THEN 1 ELSE 2 END, due").all(c.id, user.id, now() - 30 * DAY).map(billRow);
@@ -394,7 +406,7 @@ export const state = (c, user, isAdmin, live = null) => { const cf = conf(c); if
     apps: q("SELECT * FROM civ_apps WHERE biz_id = ? AND status = 'Pending' ORDER BY at").all(z.id).map(x => ({ id: x.id, who: who(x.user_id), name: fullName(c.id, x.user_id), note: x.note, at: x.at, bg: JSON.parse(x.bg || '{}') })),
     ledger: q('SELECT amount, balance, memo, at FROM civ_btx WHERE biz_id = ? ORDER BY at DESC LIMIT 15').all(z.id) }));
   const allBiz = isAdmin ? q('SELECT b.*, (SELECT count(*) FROM civ_staff s WHERE s.biz_id = b.id) AS staff FROM civ_biz b WHERE b.community_id = ? ORDER BY b.name').all(c.id).map(z => ({ id: z.id, name: z.name, kind: z.kind, owner: who(z.owner_id), status: z.status, staff: z.staff, balance: z.balance })) : undefined;
-  return { conf: cf, admin: !!isAdmin, linked: !!user.roblox_id, balance: a.balance, autopay: !!a.autopay, nextPay, character: charOf(c.id, user.id), characters: characters(c, user), bills, vehicles, carsLive: !!live, record, tx, calls, homes, market, props,
+  return { conf: cf, admin: !!isAdmin, linked: !!user.roblox_id, ...(came.length ? { came } : {}), balance: a.balance, autopay: !!a.autopay, nextPay, character: charOf(c.id, user.id), characters: characters(c, user), bills, vehicles, carsLive: !!live, record, tx, calls, homes, market, props,
     bg: me, jobs, work, apps, owned, allBiz, kinds: BIZ_KINDS }; };
 
 // ── staff: put money in or take it out ──

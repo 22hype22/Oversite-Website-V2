@@ -11,6 +11,7 @@ import { checkImage } from './imagecheck.mjs';
 import { ask } from './vision.mjs';
 import { ICE } from './radio.mjs';
 import * as civ from './civ.mjs';
+import * as rbxfind from './rbxfind.mjs';
 
 db.exec(`CREATE TABLE IF NOT EXISTS sq_posts (id INTEGER PRIMARY KEY, community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   parent INTEGER, body TEXT NOT NULL DEFAULT '', img TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
@@ -21,7 +22,7 @@ CREATE TABLE IF NOT EXISTS orbit (community_id INTEGER NOT NULL REFERENCES commu
 CREATE TABLE IF NOT EXISTS orbit_off (community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, PRIMARY KEY (community_id, user_id));
 CREATE TABLE IF NOT EXISTS ph_calls (id INTEGER PRIMARY KEY, community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, from_uid INTEGER NOT NULL, to_uid INTEGER NOT NULL, at INTEGER NOT NULL, secs INTEGER NOT NULL DEFAULT -1);
 CREATE INDEX IF NOT EXISTS ph_calls_c ON ph_calls (community_id, id);`);
-const q = sql => db.prepare(sql), nameOf = u => u ? u.roblox_name || u.name || 'Someone' : 'Someone', who = id => { const u = users.byId(id); return { id, name: nameOf(u), avatar: u?.avatar || null }; };
+const q = sql => db.prepare(sql), nameOf = u => u ? u.roblox_name || u.name || 'Someone' : 'Someone', faceOf = u => u?.avatar || (u?.roblox_id ? `/rbx/avatar/${u.roblox_id}` : null), who = id => { const u = users.byId(id); return { id, name: nameOf(u), avatar: faceOf(u) }; };   // their Discord picture, or their Roblox character without one
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n), TIMES = new Map();
 const often = (k, n, ms) => { const t = now(), L = (TIMES.get(k) || []).filter(x => t - x < ms); if (L.length >= n) return true; L.push(t); TIMES.set(k, L); if (TIMES.size > 5000) TIMES.clear(); return false; };
 
@@ -51,7 +52,10 @@ export const call = (c, user, j) => { const k = calls.get(String(j.id || '')), m
   return { error: 'Bad request.' }; };
 export const recents = (c, user) => q('SELECT * FROM ph_calls WHERE community_id = ? AND (from_uid = ? OR to_uid = ?) ORDER BY id DESC LIMIT 40').all(c.id, user.id, user.id).map(r => ({ id: r.id, out: r.from_uid === user.id, missed: r.secs < 0, secs: Math.max(0, r.secs), at: r.at, who: who(r.from_uid === user.id ? r.to_uid : r.from_uid) }));
 // everyone in the server, with the phone number on their ID when they gave one
-export const contacts = (c, user) => { const num = new Map(q("SELECT user_id, phone FROM civ_characters WHERE community_id = ? AND phone <> '' ORDER BY id DESC").all(c.id).map(r => [r.user_id, r.phone])); return members.list(c.id).filter(m => m.id !== user.id).slice(0, 1500).map(m => ({ id: m.id, name: nameOf(users.byId(m.id)), avatar: m.avatar || null, num: num.get(m.id) || '' })); };
+export const contacts = (c, user) => { const num = new Map(q("SELECT user_id, phone FROM civ_characters WHERE community_id = ? AND phone <> '' ORDER BY id DESC").all(c.id).map(r => [r.user_id, r.phone])); const pals = new Set(q('SELECT a, b FROM orbit WHERE community_id = ? AND ok = 1 AND (a = ? OR b = ?)').all(c.id, user.id, user.id).map(r => r.a === user.id ? r.b : r.a)); return members.list(c.id).filter(m => m.id !== user.id).slice(0, 1500).map(m => ({ ...who(m.id), num: num.get(m.id) || '', ...(pals.has(m.id) ? { pal: 1 } : {}) })); };
+// anyone on Roblox, by name. Somebody already in this server comes back as themselves, so the money goes straight to them
+const here = (c, rid) => users.allByRoblox(String(rid)).map(u => u.id).find(id => members.role(c.id, id));
+export const find = async (c, user, text) => { if (often('find' + user.id, 40, 60000)) return { error: 'Too many searches. Wait a minute.' }; try { return { people: (await rbxfind.search(text)).filter(p => p.rid !== String(user.roblox_id || '')).map(p => { const id = here(c, p.rid); return id && id !== user.id ? { ...who(id), rid: p.rid } : { rid: p.rid, name: p.name, display: p.display, avatar: `/rbx/avatar/${p.rid}` }; }) }; } catch (e) { return { error: 'Roblox didn’t answer. Try again in a moment.' }; } };
 // a new text shows on the phone at once
 export const texted = (c, from, to, body) => tellAll(c.id, +to, 'text', { from: who(from), body: String(body || '').slice(0, 160) });
 
@@ -99,12 +103,16 @@ export const translate = async (user, j) => { const text = clean(j.text, 500), f
 db.exec(`CREATE TABLE IF NOT EXISTS civ_asks (id INTEGER PRIMARY KEY, community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, from_uid INTEGER NOT NULL, to_uid INTEGER NOT NULL, amount INTEGER NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS civ_asks_to ON civ_asks (community_id, to_uid)`);
 const DONE = new Map();   // a send that was already made, by the key its phone gave it: pressing twice, or trying again after a lost answer, never pays twice
-export const purse = (c, user) => { const row = (r, u) => ({ id: r.id, amount: r.amount, at: r.at, who: who(u) }); return { in: q('SELECT * FROM civ_asks WHERE community_id = ? AND to_uid = ? ORDER BY id DESC LIMIT 30').all(c.id, user.id).map(r => row(r, r.from_uid)), out: q('SELECT * FROM civ_asks WHERE community_id = ? AND from_uid = ? ORDER BY id DESC LIMIT 30').all(c.id, user.id).map(r => row(r, r.to_uid)) }; };
-export const purseDo = (c, user, j) => { const cf = civ.conf(c), n = Math.round(+j.amount), to = +j.to; if (!cf.on) return { error: 'This server has its economy switched off.' };
-  if (j.do === 'send' || j.do === 'ask') { if (to === user.id || !members.role(c.id, to)) return { error: 'They are not in this server.' }; if (!Number.isFinite(n) || n < 1 || n > 1e7) return { error: 'Enter an amount.' }; }
-  if (j.do === 'send') { const key = `${c.id}:${user.id}:${String(j.key || '').slice(0, 60)}`; if (j.key && DONE.has(key)) return DONE.get(key); if (often('send' + user.id, 12, 60000)) return { error: 'Too many at once. Wait a minute.' }; const r = civ.send(c, user, to, n); if (r.ok) { if (j.key) { if (DONE.size > 4000) DONE.clear(); DONE.set(key, r); } tellAll(c.id, to, 'money', { t: 'got', who: who(user.id), amount: n }); } return r; }
+export const purse = (c, user) => { const row = (r, u) => ({ id: r.id, amount: r.amount, at: r.at, who: who(u) }); return { in: q('SELECT * FROM civ_asks WHERE community_id = ? AND to_uid = ? ORDER BY id DESC LIMIT 30').all(c.id, user.id).map(r => row(r, r.from_uid)), out: q('SELECT * FROM civ_asks WHERE community_id = ? AND from_uid = ? ORDER BY id DESC LIMIT 30').all(c.id, user.id).map(r => row(r, r.to_uid)), held: civ.heldBy(c, user).map(h => ({ id: h.id, amount: h.amount, at: h.at, who: { rid: h.roblox_id, name: h.name, avatar: `/rbx/avatar/${h.roblox_id}` } })),
+  flow: q('SELECT COALESCE(SUM(MAX(amount, 0)), 0) i, COALESCE(-SUM(MIN(amount, 0)), 0) o FROM civ_tx WHERE community_id = ? AND user_id = ? AND at > ?').get(c.id, user.id, now() - 30 * 864e5) }; };
+export const purseDo = async (c, user, j) => { const out = /^\d{1,20}$/.test(String(j.rid || '')) && !j.to ? { rid: String(j.rid), id: here(c, j.rid) } : null; if (out && !out.id) { if (j.do !== 'send') return { error: 'They have to be in this server before you can ask them for money.' }; if (out.rid === String(user.roblox_id || '')) return { error: 'That’s you.' }; if (often('hold' + user.id, 12, 60000)) return { error: 'Too many at once. Wait a minute.' }; out.name = await rbxfind.nameOf(out.rid); if (!out.name) return { error: 'Roblox didn’t answer. Try again in a moment.' }; }
+  // nothing below waits for anything, so two of the same press can't both get past the key
+  const cf = civ.conf(c), n = Math.round(+j.amount), to = out ? out.id : +j.to; if (!cf.on) return { error: 'This server has its economy switched off.' };
+  if (j.do === 'send' || j.do === 'ask') { if (!out?.name && (to === user.id || !members.role(c.id, to))) return { error: 'They are not in this server.' }; if (!Number.isFinite(n) || n < 1 || n > 1e7) return { error: 'Enter an amount.' }; }
+  if (j.do === 'send') { const key = `${c.id}:${user.id}:${String(j.key || '').slice(0, 60)}`; if (j.key && DONE.has(key)) return DONE.get(key); if (often('send' + user.id, 12, 60000)) return { error: 'Too many at once. Wait a minute.' }; const r = out?.name ? civ.hold(c, user, out.rid, out.name, n) : civ.send(c, user, to, n); if (r.ok) { if (j.key) { if (DONE.size > 4000) DONE.clear(); DONE.set(key, r); } if (!r.held) tellAll(c.id, to, 'money', { t: 'got', who: who(user.id), amount: n }); } return r; }
   if (j.do === 'ask') { if (often('ask' + user.id, 8, 60000)) return { error: 'Too many at once. Wait a minute.' }; if (q('SELECT COUNT(*) n FROM civ_asks WHERE community_id = ? AND from_uid = ? AND to_uid = ?').get(c.id, user.id, to).n >= 3) return { error: 'They already have three requests from you.' };
     q('INSERT INTO civ_asks (community_id, from_uid, to_uid, amount, at) VALUES (?, ?, ?, ?, ?)').run(c.id, user.id, to, n, now()); tellAll(c.id, to, 'money', { t: 'ask', who: who(user.id), amount: n }); return { ok: true }; }
+  if (j.do === 'back') return civ.unhold(c, user, j.id);
   const a = q('SELECT * FROM civ_asks WHERE community_id = ? AND id = ?').get(c.id, +j.id || 0), drop = () => q('DELETE FROM civ_asks WHERE id = ?').run(a.id);
   if (!a || (j.do === 'cancel' ? a.from_uid : a.to_uid) !== user.id) return { error: 'That request is gone.' };
   if (j.do === 'pay') { if (!members.role(c.id, a.from_uid)) { drop(); return { error: 'They left this server.' }; } const r = civ.send(c, user, a.from_uid, a.amount); if (r.ok) { drop(); tellAll(c.id, a.from_uid, 'money', { t: 'got', who: who(user.id), amount: a.amount }); } return r; }
