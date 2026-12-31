@@ -26,6 +26,10 @@ body{--bg:rgba(17,17,20,.84);--pn:rgba(14,14,17,.55);--cd:rgba(43,44,50,.94);--c
 .t-a svg{width:34px;height:34px;stroke-width:1.5;left:15px}.t-a b{font-size:22px}
 .ft{display:grid;gap:10px;margin-top:12px}.ft button{display:flex;align-items:center;justify-content:center;gap:9px;height:44px;border-radius:12px;background:var(--cd);font-size:15px;font-weight:600;text-shadow:inherit;transition:background .18s,scale .12s}.ft svg{width:17px;height:17px;stroke-width:2}.ft button:hover{background:var(--ch)}.ft button:active{scale:.985}.ft .ask{background:#C93030}.ft .ask:hover{background:#DA3B3B}
 .lite .t{scale:none}
+/* not in the game: one big lock over every card but the first */
+.grid{position:relative}.lk .t:not(.t-a){background:rgba(10,10,11,.95);cursor:default;scale:none}.lk .t:not(.t-a)>*{opacity:.3}.lock{grid-area:1/2/3/5;justify-self:stretch;align-self:stretch;display:none;place-items:center;pointer-events:none;color:#fff;z-index:1}.lk .lock{display:grid}.lock svg{height:204px;width:auto;translate:0 7px}
+/* the corner to size it by */
+#rz{position:absolute;right:0;bottom:0;width:38px;height:38px;display:none;cursor:nwse-resize;touch-action:none;color:#fff;opacity:.6;transition:opacity .18s}#rz svg{position:absolute;right:0;bottom:0;width:30px;height:30px;display:block}#rz:hover,.sizing #rz{opacity:1}.s2>#rz{display:block}.up #rz{bottom:auto;top:0;rotate:-90deg;cursor:nesw-resize}.sizing,.sizing *{cursor:nwse-resize!important}.sizing .t{transition:none}
 #als{display:flex;flex-direction:column;gap:8px;width:360px}#als:empty{display:none}
 .al{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;width:100%;padding:11px 10px 11px 14px;border-radius:10px;overflow:hidden;background:var(--bg);box-shadow:inset 0 0 0 1px var(--hl);text-shadow:0 1px 2px rgba(0,0,0,.35);animation:up .3s cubic-bezier(.2,.85,.25,1) both}.al:last-child{animation-name:up}@keyframes up{from{opacity:0;transform:translateY(-10px)}}
 .al b{display:block;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.al small{display:block;color:rgba(255,255,255,.72);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.al.panic{background:rgba(150,28,28,.82)}.al.panic small{color:#F2C9C9}
@@ -53,7 +57,7 @@ body{--bg:rgba(17,17,20,.84);--pn:rgba(14,14,17,.55);--cd:rgba(43,44,50,.94);--c
 const WINS = ['clips', 'radio', 'notes', 'hud', 'sos', 'nophone'];
 
 export const deskPage = ({ user, servers, w, g }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Oversite overlay</title><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><style>${CSS}</style></head><body${g ? ' class="g"' : ''}>
-<script>window.APP=${JSON.stringify({ me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' || WINS.includes(w) ? w : '' }).replace(/</g, '\\u003c')}</script><script src="/mdt-setup.js?v=4"></script><script src="/${WINS.includes(w) ? 'deskwin.js?v=2' : 'desk.js?v=18'}"></script></body></html>`;
+<script>window.APP=${JSON.stringify({ me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' || WINS.includes(w) ? w : '' }).replace(/</g, '\\u003c')}</script><script src="/mdt-setup.js?v=4"></script><script src="/${WINS.includes(w) ? 'deskwin.js?v=2' : 'desk.js?v=19'}"></script></body></html>`;
 
 // The Civilian phone on its own, cut out of the CAD's page: its styles, its markup and the scripts it runs on, without the map and the rest of
 // the CAD, so it costs next to nothing beside the game.
