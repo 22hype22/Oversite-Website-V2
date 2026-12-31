@@ -1,7 +1,8 @@
-"""The phone's dark map (Maps and Orbit): real road, lot, coast and building shapes traced from the satellite picture → phonemap.json, one path per layer
-in map units (0..2000). Asphalt in the picture is one exact colour, and roadnet.json says which asphalt is a road.
+"""The phone's dark map (Maps and Orbit): coast, lots and buildings traced from the satellite picture, streets, dirt roads and
+street names from streets.py → phonemap.json, in map units (0..2000).
 Run from the repo root: python3 preview/newmap/build-phonemap.py   (needs numpy and opencv-python-headless)"""
-import cv2, numpy as np, json
+import cv2, numpy as np, json, os, sys; sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import streets as ST
 im = cv2.imread('preview/liberty-county-hd.jpg')[:, :, ::-1].astype(np.int16); NN = im.shape[0]; k = NN / 2000
 G = json.load(open('preview/newmap/roadnet.json')); B = json.load(open('preview/liberty-county-3d.json'))['buildings']
 el = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)); mo = cv2.morphologyEx; U8 = np.uint8
@@ -28,52 +29,29 @@ m[cv2.distanceTransform(1 - line, cv2.DIST_L2, 5) > 26 * k] = 0
 gap = lines(lambda e: not e[4], .6) & (1 - cv2.dilate(m, el(2))); gap = specks(gap, 25)
 m |= cv2.dilate(gap, el(int(3.1 * k)))
 m = holes(m, 330); half = cv2.distanceTransform(m, cv2.DIST_L2, 5) / k
-# streets: lines joined straight on through every junction. A long run is a street, and so is a shorter one with curbs a street's width apart; what's left is lots and driveways
-E = [e for e in G['edges'] if not e[7]]; P = [np.array(e[6]).reshape(-1, 2) for e in E]
+# streets: drawn as lines from streets.py, the owner's own map
 def walk(p, step):   # points every `step` along a line
-    d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; t = np.arange(0, d[-1] + step / 2, step); return np.c_[np.interp(t, d, p[:, 0]), np.interp(t, d, p[:, 1])], d[-1]
-def way(p):   # which way it leaves its first point
-    q, l = walk(p, 1); v = q[min(len(q) - 1, 12)] - q[min(len(q) - 1, 1)] if len(q) > 3 else p[-1] - p[0]; return np.arctan2(v[1], v[0])
-ends = {}
-for i, e in enumerate(E):
-    ends.setdefault(e[0], []).append((i, 0, way(P[i]))); ends.setdefault(e[1], []).append((i, 1, way(P[i][::-1])))
-link = {}
-for L in ends.values():
-    c = sorted((abs(np.pi - abs((a[2] - b[2] + np.pi) % (2 * np.pi) - np.pi)), a[:2], b[:2]) for x, a in enumerate(L) for b in L[x + 1:] if a[0] != b[0])
-    for t, a, b in c:
-        if t < .62 and a not in link and b not in link: link[a] = b; link[b] = a
-used, runs = set(), []
-for i in range(len(E)):
-    if i in used: continue
-    s0 = (i, 0); seen = {i}
-    while s0 in link and link[s0][0] not in seen: a = link[s0]; seen.add(a[0]); s0 = (a[0], 1 - a[1])
-    q, cur, ids = [], s0, []
-    while True:
-        a, d = cur; ids.append(a); used.add(a); p = P[a] if d == 0 else P[a][::-1]; q += list(p if not q else p[1:]); n = link.get((a, 1 - d))
-        if not n or n[0] in used: break
-        cur = n
-    runs.append((np.array(q), ids))
-def street(q, ids):
-    w, l = walk(q, 1); h = half[np.clip((w[:, 1] * k).astype(int), 0, NN - 1), np.clip((w[:, 0] * k).astype(int), 0, NN - 1)]; lot = sum(E[i][2] for i in ids if E[i][4]) / max(l, 1); mid = np.median(h); tight = ((h > 2.5) & (h < 4.7)).mean()
-    ok = lot < .4 and (l > 150 and tight > .25 or l > 260 or l > 34 and tight > .72 and 2.8 < mid < 4.4)
-    return ok, l, mid
-road = np.zeros((NN, NN), U8)
-for q, ids in runs:
-    ok, l, mid = street(q, ids)
-    if not ok: continue
-    w, _ = walk(q, 1.5); n = 5; pad = np.r_[np.repeat(w[:1], n, 0), w, np.repeat(w[-1:], n, 0)]; w = np.c_[[np.convolve(pad[:, x], np.ones(2 * n + 1) / (2 * n + 1), 'valid') for x in (0, 1)]].T
-    at = lambda g: g[np.clip((w[:, 1] * k).astype(int), 0, NN - 1), np.clip((w[:, 0] * k).astype(int), 0, NN - 1)]; r = 4.1 if l < 420 else min(9, max(4.1, mid + 1.5))
-    fit = np.convolve(np.r_[[1] * 6, at(half) < r + .7, [1] * 6], np.ones(13) / 13, 'valid') > .6   # only where it has its own curbs; beside an open lot the straight runs below decide
-    if l > 700: fit[:] = True
-    z = np.flatnonzero(fit)
-    for a, b in zip(z[:-1], z[1:]):
-        if b - a < 22: fit[a:b] = True   # a short break is a junction or a lot beside it
-    for a, b, o in zip(w[:-1], w[1:], fit):
-        if o: cv2.polylines(road, [(np.array([a, b]) * k * 16).astype(np.int32)], False, 1, int(2 * r * k), cv2.LINE_8, 4)
-# the towns are laid out square: a straight strip of asphalt this long is a street, whatever it runs past
-run, thick = int(74 * k), int(5.6 * k)
-road |= mo(m, cv2.MORPH_OPEN, np.ones((thick, run), U8)) | mo(m, cv2.MORPH_OPEN, np.ones((run, thick), U8))
-road = specks(mo(road & m, cv2.MORPH_OPEN, el(int(1.9 * k))), int(200 * k * k)); road = holes(soft(road, 4), 330); lots = holes(soft(m | road, 4), 330)
+    d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; t = np.arange(0, d[-1] + step / 2, step); return np.c_[np.interp(t, d, p[:, 0]), np.interp(t, d, p[:, 1])]
+def curve(p):   # smooth through every point (centripetal, so no loops where points sit close)
+    p = np.r_[[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]]; o = []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
+        t = np.cumsum([0] + [max(np.hypot(*(v - u)), .1) ** .5 for u, v in ((a, b), (b, c), (c, d))]); n = max(2, int(np.hypot(*(c - b)) / 4))
+        for x in np.linspace(t[1], t[2], n, endpoint=False):
+            m = lambda u, v, i, j: ((t[j] - x) * u + (x - t[i]) * v) / (t[j] - t[i])
+            A1, A2, A3 = m(a, b, 0, 1), m(b, c, 1, 2), m(c, d, 2, 3); o.append(m(m(A1, A2, 0, 2), m(A2, A3, 1, 3), 1, 2))
+    return np.array(o + [p[-2]])
+def round_(L):   # straight runs, corners rounded by the radius given with them
+    o = [np.array(L[0][:2])]
+    for a, b, c in zip(L, L[1:], L[2:]):
+        r = b[2] if len(b) > 2 else 0; q = np.array(b[:2]); u, v = np.array(a[:2]) - q, np.array(c[:2]) - q; u, v = u / np.hypot(*u), v / np.hypot(*v)
+        o += [q + u * r * (1 - t) ** 2 + v * r * t ** 2 for t in np.linspace(0, 1, 9)] if r else [q]
+    return np.array(o + [np.array(L[-1][:2])])
+num = lambda s: [[float(v) for v in t.split(',')] for t in s.split()]
+WAYS = {c: [curve(np.array(num(s))) for s in ST.C.get(c, [])] + [round_(num(s)) for s in ST.R.get(c, [])] for c in ('tr', 'ln', 'st', 'av', 'hw')}
+WIDE = {'tr': 4, 'ln': 5, 'st': 7.5, 'av': 7.5, 'hw': 11}; road = np.zeros((NN, NN), U8)
+for c, L in WAYS.items():
+    for w in L: cv2.polylines(road, [(w * k * 16).astype(np.int32)], False, 1, int(WIDE[c] * k), cv2.LINE_8, 4)
+lots = holes(soft(m | road, 4), 330)
 town = cv2.distanceTransform(1 - m, cv2.DIST_L2, 5) / k   # boxes far from any asphalt are rocks
 water = soft(specks(holes(mo(near((62, 105, 114), 14), cv2.MORPH_CLOSE, el(5)), int(120 * k * k)), int(300 * k * k)), 6)
 land = specks(1 - water, int(60 * k * k))
@@ -97,5 +75,17 @@ for x, y, w, h, a, *_ in B:
     z = np.zeros((int(60 * k),) * 2, U8); ox, oy = X - len(z) // 2, Y - len(z) // 2; cv2.fillPoly(z, [((np.array(q) * k - (ox, oy)) * 1).astype(np.int32)], 1); t = road[max(0, oy):oy + len(z), max(0, ox):ox + len(z)]
     if t.shape != z.shape or town[Y, X] > 30 or (t & z).sum() > .12 * max(1, z.sum()) or w * h < 20 or max(w, h) / max(.1, min(w, h)) > 6: continue
     b.append('M' + 'L'.join(f'{p[0]:.1f} {p[1]:.1f}' for p in q) + 'Z')
-out = {'land': path(land, .5, 3), 'lots': path(lots, .4, 1.5), 'roads': path(road, .42, 2.2), 'buildings': ''.join(b)}
+line_ = lambda w: 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in w); poly = lambda L: ''.join('M' + 'L'.join(f'{x} {y}' for x, y in zip(q[::2], q[1::2])) + 'Z' for q in L)
+names = []   # [name, x, y, angle] on the road's middle, never upside down
+for n, at in ST.NAMES.items():
+    for x, y in num(at):
+        best = (9e9,)
+        for c, L in WAYS.items():
+            if (c == 'tr') != n.endswith(('Trail', 'Trail 61')): continue
+            for w in L:
+                w = walk(w, 2); d = np.hypot(*(w - (x, y)).T); j = d.argmin()
+                if d[j] < best[0]: a, b2 = w[max(0, j - 8)], w[min(len(w) - 1, j + 8)]; best = (d[j], *(w[j] if d[j] < 7 and not n.startswith(('Highway', 'Freedom')) else (x, y)), np.arctan2(*(b2 - a)[::-1]))
+        a = best[3]; a = a - np.pi if a > np.pi / 2 + .02 else a + np.pi if a <= -np.pi / 2 + .02 else a; names.append([n, round(best[1], 1), round(best[2], 1), round(a, 2)])
+        if best[0] > 16: print('far from its road:', n, x, y, best[0])
+out = {'land': path(land, .5, 3), 'lots': path(lots, .4, 1.5), 'fields': poly(ST.FIELDS), 'strip': poly(ST.STRIP), 'buildings': ''.join(b), 'lines': {c: [WIDE[c], ''.join(map(line_, L))] for c, L in WAYS.items()}, 'names': names}
 json.dump(out, open('preview/newmap/phonemap.json', 'w'), separators=(',', ':')); print({a: len(v) for a, v in out.items()})
