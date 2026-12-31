@@ -109,10 +109,11 @@
     J('over', d => { if (C?.id === d.id) off({ declined: 'Call declined', missed: C.in ? 'Missed call' : 'No answer', gone: 'Call ended', cancelled: 'Call ended' }[d.why] || 'Call ended'); for (const f of on.over || []) f(d); }); for (const n of ['text', 'squawk', 'orbit']) J(n, d => { for (const f of on[n] || []) f(d); }); };
 
   // ── the desktop app ──
-  let set = {}; const got = new Set(); O?.on(m => { if (m.t === 'settings') { set = m.s; document.body.classList.toggle('lite', !!set.lite); } if (m.t === 'leave') leave(); for (const f of got) f(m); }); send('settings');
+  let set = {}; const got = new Set(); O?.on(m => { if (m.t === 'settings') { set = m.s; document.body.classList.toggle('lite', !!set.lite); const [a, b, c] = String(set.version || '9').split('.').map(Number); document.body.classList.toggle('nosize', a === 1 && b === 4 && c < 13);   /* older apps size from the wrong corner */ } if (m.t === 'leave') leave(); for (const f of got) f(m); }); send('settings');
   const jump = v => { const [id, t] = String(v || '').split(' '); if (Date.now() - t < 6000 && apps.has(id)) open(id); };   // the overlay's menu says which app to open
-  addEventListener('storage', e => { if (e.key === 'ovapp.phone') jump(e.newValue); });
+  addEventListener('storage', e => { if (e.key === 'ovapp.phone' && !window.PARK) jump(e.newValue); });
 
   window.P = { translate: say2, A, O, send, call, API, esc, html, store, prefs, save, I, ic, tile, app, apps, open, home, leave, badge, page, stack, acts, sheet, menu, alert, note, isl, av, ringUp, hush, hear, got, bye, snd, RINGS, setVol, setSilent, time, tick, WALLS, drawWall, hms, still, bars, scr, rec, ghosts, drop, end, cur: () => cur, layout, setLayout, line, Z: () => Z, set: () => set, isOpen: id => cur?.id === id };
-  addEventListener('DOMContentLoaded', () => { layout(); rec.push(...store.get('rec', []).filter(id => apps.has(id) && !rec.includes(id))); drawHome(); line(); setInterval(line, 15000); requestAnimationFrame(() => requestAnimationFrame(() => { dev.classList.add('up'); jump(LS.getItem('ovapp.phone')); })); });
+  // window.PARK: the desktop app keeps the next phone drawn just out of sight. It isn't on the line and does nothing until P.start()
+  addEventListener('DOMContentLoaded', () => { layout(); drawHome(); let on = false; const start = P.start = () => { if (on) return; on = true; window.PARK = false; dev.classList.add('up'); tick(); rec.push(...store.get('rec', []).filter(id => apps.has(id) && !rec.includes(id))); line(); setInterval(line, 15000); send('settings'); jump(LS.getItem('ovapp.phone')); }; if (!window.PARK) requestAnimationFrame(() => requestAnimationFrame(start)); });
 })();
