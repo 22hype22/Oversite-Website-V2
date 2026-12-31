@@ -22,6 +22,8 @@ const lines = new Map();   // sid → { sid, cid, uid, res, phone }
 const say = (l, ev, d) => { try { l.res.write(`event: ${ev}\ndata: ${JSON.stringify(d)}\n\n`); } catch (e) {} }, linesOf = (cid, uid) => [...lines.values()].filter(l => l.cid === cid && l.uid === uid), tellAll = (cid, uid, ev, d) => { for (const l of linesOf(cid, uid)) say(l, ev, d); };
 // on whichever server they have the phone open
 export const tellUser = (uid, ev, d) => { for (const l of lines.values()) if (l.uid === uid) say(l, ev, d); };
+// on this server only
+export const tellIn = (cid, uid, ev, d) => tellAll(cid, uid, ev, d);
 export const live = (req, res, c, user, phone) => { const old = linesOf(c.id, user.id); if (old.length >= 6) old[0].res.end(); const l = { sid: randomUUID(), cid: c.id, uid: user.id, res, phone }; lines.set(l.sid, l);
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' }); res.write('retry: 3000\n\n'); say(l, 'hello', { sid: l.sid, ice: ICE() });
   for (const k of calls.values()) if (k.cid === c.id && k.to === user.id && !k.toSid) say(l, 'ring', { id: k.id, from: who(k.from) });   // opened while it was ringing

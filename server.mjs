@@ -74,7 +74,7 @@ import * as mdtprefs from './app/mdtprefs.mjs';
 import * as supporter from './app/supporter.mjs';
 import * as staffhub from './app/staffhub.mjs';
 import * as civ from './app/civ.mjs';
-import * as civbiz from './app/civbiz.mjs';
+import * as civbiz from './app/civbiz.mjs'; import * as doors from './app/doors.mjs';
 import * as features from './app/features.mjs';
 import * as deptReports from './app/reports.mjs';
 import * as srvStatus from './app/status.mjs';
@@ -565,7 +565,7 @@ const communityApi = async (req, res, slug, rest) => {
   if ((rest.startsWith('pd/') && rest !== 'pd/config') || rest.startsWith('civ/') || rest === 'court' || rest.startsWith('court/')) { const k = rest.startsWith('pd/') ? 'pd' : 'civ', L = await discordlink.locksFor(c, user, role);
     const P = k === 'pd' ? divisions.list(c).filter(d => d.kind === 'pd') : [], need = k === 'pd' && divisions.custom(c) ? (P.length && P.every(d => L[d.id]) ? L[P[0].id] : null) : L[k] && P.every(d => L[d.id]) ? L[k] : null;
     if (need) return json(res, { error: `${k === 'pd' ? 'The police MDT' : 'The Civilian tab'} is only for people with ${need.length > 1 ? 'one of these Discord roles: ' : 'the Discord role '}${need.join(', ')}.`, locked: k }, 403); }
-  if (rest.startsWith('civ/')) { const sub = rest.slice(4), st = () => { const s = civ.state(c, user, can(role, 'admin'), spawnedBy(c, user)); return s.off ? s : { ...s, ...civbiz.state(c, user) }; },
+  if (rest.startsWith('civ/')) { const sub = rest.slice(4), st = () => { const s = civ.state(c, user, can(role, 'admin'), spawnedBy(c, user)); return s.off ? s : { ...s, ...civbiz.state(c, user), ...doors.state(c, user) }; },
       ok = r => json(res, r.error ? r : { ...r, state: st() }, r.error ? 400 : 200);
     // players on a police, fire or DOT team in game don't use the Civilian tab (server staff, mod and up, excepted)
     if (M === 'POST' && !can(role, 'mod') && !['settings', 'grant', 'prop', 'biz/admin'].includes(sub)) { const side = liveSide(c, user);
@@ -589,6 +589,7 @@ const communityApi = async (req, res, slug, rest) => {
       police.setVehicle(c.id, v.vehicle.plate, { stolen: !!j.on }); return ok({ ok: true }); }
     if (sub === 'grant') { if (!can(role, 'admin')) return json(res, { error: 'Only admins and up can give or take money.' }, 403); return ok(civ.grant(c, user.roblox_name || user.name, j)); }
     if (sub === 'home') return ok(j.out ? civ.moveOut(c, user, j) : civ.moveIn(c, user, j));
+    if (sub === 'door') return ok(doors.act(c, user, j));
     const BIZ = { 'biz/open': (...a) => papers.bizOk(c, user) || civ.openBiz(...a), 'biz/edit': civ.editBiz, 'biz/hire': civ.setAd, 'biz/cash': civ.bizCash, 'biz/close': civ.closeBiz, 'biz/decide': civ.decide, 'biz/staff': civ.staffSet, 'biz/invoice': civ.invoice, 'job/apply': civ.apply, 'job/quit': civ.quit };
     if (BIZ[sub]) return ok(BIZ[sub](c, user, j));
     if (sub === 'biz/ad' && j.on !== undefined) return ok(civ.setAd(c, user, j));   // a phone page from before the job ad had its own address
