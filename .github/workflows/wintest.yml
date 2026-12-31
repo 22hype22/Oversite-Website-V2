@@ -1,0 +1,26 @@
+name: Radio test on Windows
+on:
+  push:
+    branches: ["claude/busy-bardeen-j3he5q"]
+permissions:
+  contents: read
+jobs:
+  radio:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --omit=dev || npm i --omit=dev; cd desktop && npm ci
+      - run: |
+          export DATA_DIR="$PWD/tdata" TOK="$PWD/tok" OVERSITE_URL=http://127.0.0.1:8951 OVERSITE_DATA="$PWD/tprof" ELECTRON_ENABLE_LOGGING=1; mkdir -p tdata
+          node wintest/prep.mjs; node wintest/seed.mjs; PORT=8951 node server.mjs > server.log 2>&1 & sleep 5
+          export DATA_DIR="$PWD/tdata" TOK="$PWD/tok" OVERSITE_URL=http://127.0.0.1:8951 OVERSITE_DATA="$PWD/tprof"
+          timeout 240 desktop/node_modules/electron/dist/electron.exe wintest/t.cjs > out.log 2>&1; grep "^T" out.log || (tail -30 out.log; tail -20 server.log; exit 1)
