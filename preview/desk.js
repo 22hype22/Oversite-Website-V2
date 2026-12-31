@@ -176,7 +176,8 @@
   const team = () => { const p = S && me(), T = p?.Team || ''; if (T && last && T !== last && picked() === 'dispatch') LS.set('ovapp.team', ''); if (T) last = T;
     const c = picked(), lk = out(p, c), k = lk ? '' : c === 'dispatch' ? c : (S && myDept()) || (p ? 'civ' : c), m = MENUS[k] ? k : ''; lay(m, lk); post(lk ? '' : k);
     const t = m ? MENUS[m][0] : !S ? 'Connecting' : live ? 'Not in game' : S.connected && !told ? 'Connecting' : S.connected ? 'Game offline' : 'Server not linked'; word(t); };
-  addEventListener('storage', e => { if (e.key === 'ovapp.team') team(); }); team(); setInterval(() => { if (S) team(); }, 2000);   // leaving the game is often the last thing the server hears, so the lock can't wait for more news
+  addEventListener('storage', e => { if (e.key === 'ovapp.team') team(); }); let belt = 0; const wearIt = () => { if (!job || !set.belt || !me() || set.open.includes('radio') || Date.now() - belt < 20000) return; belt = Date.now(); send('belt'); };   // on a team, the radio is on you even if you never opened it
+  team(); setInterval(() => { if (S) { team(); wearIt(); } }, 2000);   // leaving the game is often the last thing the server hears, so the lock can't wait for more news
 
   // ── pop-ups over the game ──
   const alert = (id, o) => { if ($(id)) return; o.t = o.t.replace(/ \(dispatch [^)]*\)$/, ''); while ($('als').children.length > 2) $('als').firstChild.remove(); const d = document.createElement('div'); d.className = 'al' + (o.panic ? ' panic' : ''); d.id = id; d.setAttribute('role', 'alert'); d.innerHTML = `<div><b${o.who ? ' data-raw' : ''}>${esc(o.t)}</b><small${o.raw ? ' data-raw' : ''}>${esc(o.s)}</small></div>${o.b ? `<button class="pri" type="button">${esc(o.b)}</button>` : '<span></span>'}<button class="x" type="button" aria-label="Dismiss">${X}</button>`;
@@ -185,7 +186,7 @@
   const respond = async key => { const c = calls().find(c => c.key === key), u = myUnit(), d = myDept(); if (!c) throw new Error('That call was cleared.'); if (!u) throw new Error('Join a department team in game first.');
     const st = { unit: c.st.unit || u, dept: c.st.unit ? c.st.dept || '' : d, stage: Math.max(c.st.stage || 0, 1), more: [...(c.st.more || [])] }; if (c.st.unit && !on(c, u)) st.more.push({ name: u, dept: d }); mine.add(key); await req(api + '/calls/state', { key, ...st }); STT[key] = st; if (S.can.unitstatus) req(api + '/status', { unit: u, st: '10-76' }).catch(() => {}); };
   const check = () => { team(); if (!live || !S) return; const L = calls(), u = myUnit(), d = myDept(), first = !seen; seen ||= new Set();
-    const air = !!set.peek && !!job && set.open.includes('radio');   // the radio brings your own team's calls up itself
+    const air = !!job && (!!set.belt || (!!set.peek && set.open.includes('radio')));   // the radio brings your own team's calls up itself
     for (const c of L) { const fresh = !seen.has(c.key), sent = on(c, u); seen.add(c.key);
       if (sent && !mine.has(c.key)) { mine.add(c.key); $('c' + hash(c.key))?.remove(); if (!first && !air) alert('s' + hash(c.key), { t: `You’re on ${c.type}`, s: c.where || 'No place given', b: 'Open', go: async () => { if (!set.open.includes('calls')) open('calls'); }, pri: c.pri }); }
       else if (fresh && !first && !sent && set.alerts !== 'off' && (set.alerts === 'all' || c.d === d) && !(air && c.d === d)) alert('c' + hash(c.key), { t: c.type, s: c.where || 'No place given', b: u && S.can.assign !== false ? 'Respond' : '', go: () => respond(c.key), pri: c.pri }); }

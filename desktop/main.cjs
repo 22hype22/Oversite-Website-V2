@@ -126,7 +126,7 @@ const frost = () => { dropAll(); noGlass(); glassy = C.blur && glass.start(); if
 const keepOpen = () => { if (!quitting) tell(); };
 const lockOne = (n, w) => { if (THRU.includes(n)) w.setIgnoreMouseEvents(C.lock); };
 const startup = () => { try { return app.getLoginItemSettings().openAtLogin; } catch (e) { return false; } };
-const tell = () => { const s = { scale: C.scale, opacity: C.opacity, volume: C.volume, alerts: C.alerts, lock: C.lock, blur: C.blur, only: C.only, lite: C.lite, names: C.names, clips: C.clips, sound: C.sound, laptop: C.laptop, keys: keysOf(), talk: C.talk, taken: [...taken], win: win.can, rec: clips.state(), startup: startup(), store: STORE, undo: win.can, near: true, media: true, gear: true, stowed: !!wins.get('radio')?.stowed, peek: true, open: [...wins.keys()], version: app.getVersion(), fresh }; for (const w of [bar, ...wins.values()]) if (live(w)) w.webContents.send('osd', { t: 'settings', s }); };
+const tell = () => { const s = { scale: C.scale, opacity: C.opacity, volume: C.volume, alerts: C.alerts, lock: C.lock, blur: C.blur, only: C.only, lite: C.lite, names: C.names, clips: C.clips, sound: C.sound, laptop: C.laptop, keys: keysOf(), talk: C.talk, taken: [...taken], win: win.can, rec: clips.state(), startup: startup(), store: STORE, undo: win.can, near: true, media: true, gear: true, stowed: !!wins.get('radio')?.stowed, peek: true, belt: true, open: [...wins.keys()], version: app.getVersion(), fresh }; for (const w of [bar, ...wins.values()]) if (live(w)) w.webContents.send('osd', { t: 'settings', s }); };
 const setHidden = h => { if (!h && want) closeAll();   /* hidden by you: only the bar comes back */ want = h; if (!h) away = false; shown(); }, shown = () => { const h = want || away; if (h === hidden) return menu(); hidden = h; if (h) unpeek(); if (h && live(bar)) bar.webContents.send('osd', { t: 'hid' }); for (const w of [bar, ...wins.values()]) if (live(w)) h ? w.hide() : !w.stowed && w.showInactive(); laid(); for (const w of wins.values()) back(w); menu(); };
 const setLock = v => { C.lock = v; for (const [n, w] of wins) if (live(w)) lockOne(n, w); save(); tell(); menu(); };
 const closeAll = () => { for (const w of [...wins.values()]) if (live(w)) w.destroy(); wins.clear(); for (const g of under.values()) if (live(g)) g.destroy(); under.clear(); };
@@ -185,6 +185,8 @@ ipcMain.on('osd', (e, cmd, d) => { if (!e.senderFrame || !ours(e.senderFrame.url
   if (cmd === 'toggle') { const n = String(d.w), s = String(d.slug || ''); if (/^[a-z0-9-]{0,32}$/.test(s) && s) C.slug = s; return toggle(n); }
   if (cmd === 'stow' && w === bar) { if (!d.shut) return stow(!!d.on); const r = wins.get('radio'); if (live(r)) r.stowed ? r.close() : shut('radio', true); return; }
   // the radio's own page: a call came in, it was pressed, it's done; and whether you're on a team at all
+  // on a team the radio is always with you: if it isn't open yet it's loaded out of sight, ready for a call
+  if (cmd === 'belt' && w === bar) { if (live(wins.get('radio')) || !C.slug) return; openWin('radio', C.slug); const r = wins.get('radio'); if (!live(r)) return; r.stowed = r.duty = true; r.webContents.on('did-finish-load', () => { if (live(r) && r.stowed && !r.peek) r.webContents.send('osd', { t: 'leave' }); }); return tell(); }
   if (cmd === 'peek' && name === 'radio') return d.full ? stow(false) : d.away ? stow(true) : peek(!!d.on);
   if (cmd === 'duty' && name === 'radio') { w.duty = !!d.on; if (!d.on && w.stowed) w.close(); return; }
   if (cmd === 'settings') return tell();
