@@ -13,7 +13,7 @@ if (!STORE) app.setAppUserModelId('com.oversitescad.desktop');
 
 // ── what it remembers ──
 const FILE = join(app.getPath('userData'), 'overlay.json'), DEF = { scale: 1, opacity: 1, volume: 60, alerts: 'mine', lock: false, blur: false, only: false, lite: false, names: false, clips: false, sound: true, laptop: true, keys: {}, talk: { vk: 0, name: '' }, bar: null, at: {}, open: [], slug: '', told: false };
-let C = { ...DEF }; try { C = { ...DEF, ...JSON.parse(readFileSync(FILE, 'utf8')) }; } catch (e) {} C.bar = null;   // the bar always starts in the middle at the top; drag it anywhere from there
+let C = { ...DEF }; try { C = { ...DEF, ...JSON.parse(readFileSync(FILE, 'utf8')) }; } catch (e) {} C.bar = null;   // the bar always starts in the middle at the top (DEFBAR); drag it anywhere from there
 let st = 0; const save = () => { clearTimeout(st); st = setTimeout(write, 400); }, write = () => { try { mkdirSync(app.getPath('userData'), { recursive: true }); writeFileSync(FILE, JSON.stringify(C)); } catch (e) {} };
 
 let main = null, bar = null, tray = null, hidden = false, want = false, away = false,   // hidden: not on screen now, because you hid it (want) or the game isn't in front (away)
@@ -46,7 +46,11 @@ const area = p => screen.getDisplayNearestPoint(p).bounds, clamp = (v, a, b) => 
 const bounded = b => { const a = area({ x: b.x + (b.width >> 1), y: b.y + (b.height >> 1) }); return { width: b.width, height: b.height, x: Math.round(clamp(b.x, a.x, a.x + a.width - b.width)), y: Math.round(clamp(b.y, a.y, a.y + a.height - b.height)) }; };
 // The bar lives on a see-through canvas that never changes size, so nothing jumps while it grows. The page says where it has drawn something
 // (rects); only there does the canvas take the mouse, and only there is there glass. Near the bottom of the screen it grows upwards.
-const DEFBAR = () => { const a = screen.getPrimaryDisplay().bounds; return { cx: a.x + a.width / 2, top: a.y }; }, WIDE = 1080, TALL = 640, LOW = 38;   // wide enough for the open menu to slide fully to one side of the bar
+// Until you drag it, it sits in the middle at the top of the Roblox window, level with Roblox's own round buttons: their middle is 34 down
+// from the top of the game, and the small bar's is 25 down from the top of its canvas.
+let seat = null; const DEFBAR = () => { const a = seat || screen.getPrimaryDisplay().bounds; return { cx: a.x + a.width / 2, top: Math.max(a.y, Math.round(a.y + 34 - 25 * C.scale)) }; },
+  sit = () => { if (C.bar || grab) return; const r = win.where(); if (!r) return; const g = screen.screenToDipRect ? screen.screenToDipRect(null, r) : r; if (seat && ['x', 'y', 'width'].every(k => Math.abs(seat[k] - g[k]) < 2)) return; seat = g; placeBar(); };
+const WIDE = 1080, TALL = 640, LOW = 38;   // wide enough for the open menu to slide fully to one side of the bar
     // LOW: how tall the small bar is with its margins
 let up = false, rects = [], isOver = null, glassy = false, trying = false; const panes = [], under = new Map();
 const placeBar = () => { if (!live(bar)) return; const s = C.scale, W = Math.round(WIDE * s), T = Math.round(TALL * s), p = Number.isFinite(C.bar?.top) ? C.bar : DEFBAR(), a = area({ x: Math.round(p.cx), y: Math.round(p.top) }), cx = clamp(p.cx, a.x + 50 * s, a.x + a.width - 50 * s), top = clamp(p.top, a.y, a.y + a.height - LOW * s);
@@ -68,7 +72,7 @@ const tryBar = () => { if (trying || (live(bar) && barUp)) return; trying = true
   let code = 0; bar.webContents.on('did-navigate', (_e, _u, c) => { code = c; });
   bar.webContents.on('did-finish-load', () => { trying = false; let ok = false; try { ok = code === 200 && ours(bar.webContents.getURL()) && new URL(bar.webContents.getURL()).pathname === '/desk'; } catch (e) {}
     if (!ok) { barUp = false; if (code < 400 && !live(main)) { forSign = true; makeMain(''); } bar.destroy(); bar = null; if (code >= 400) { clearTimeout(tryBar.t); tryBar.t = setTimeout(tryBar, 20000); } return; }   // not signed in yet: the CAD window shows the sign-in
-    if (!barUp) { barUp = true; signedIn(); placeBar(); if (!hidden) bar.showInactive(); laid(); for (const n of C.open) openWin(n, C.slug); menu(); } placeBar(); tell(); });
+    if (!barUp) { barUp = true; signedIn(); sit(); placeBar(); if (!hidden) bar.showInactive(); laid(); for (const n of C.open) openWin(n, C.slug); menu(); } placeBar(); tell(); });
   bar.webContents.on('did-fail-load', (_e, code, _d, _u, top) => { if (!top || code === -3) return; trying = false; barUp = false; if (live(bar)) bar.destroy(); bar = null; setTimeout(tryBar, 15000); });
   bar.webContents.on('render-process-gone', () => { trying = false; barUp = false; setTimeout(tryBar, 3000); }); };
 
@@ -100,7 +104,7 @@ const bind = () => { globalShortcut.unregisterAll(); taken.clear(); for (const [
 let held = false; const talking = v => { if (v === held) return; held = v; const w = wins.get('radio'); if (live(w)) w.webContents.send('osd', { t: 'talk', v }); };
 setInterval(() => { if (C.talk.vk && live(wins.get('radio'))) talking(win.down(C.talk.vk)); }, 20);
 // ── only over the game: hidden while another program is in front ──
-setInterval(() => { if (!barUp || grab) return; const f = C.only && win.can ? win.front() : null, me = require('path').basename(process.execPath).toLowerCase(), a = f === null ? false : f === '' ? away : !/^roblox/.test(f) && f !== me; if (a !== away) { away = a; shown(); } }, 600);
+setInterval(() => { if (!barUp || grab) return; sit(); const f = C.only && win.can ? win.front() : null, me = require('path').basename(process.execPath).toLowerCase(), a = f === null ? false : f === '' ? away : !/^roblox/.test(f) && f !== me; if (a !== away) { away = a; shown(); } }, 600);
 // ── clips ──
 const pop = (s, sub, bad) => { if (live(bar)) bar.webContents.send('osd', { t: 'pop', s, sub, bad: !!bad }); };
 const clipList = () => { const w = wins.get('clips'); if (live(w)) w.webContents.send('osd', { t: 'cliplist', L: clips.list() }); };
@@ -157,4 +161,4 @@ app.whenReady().then(async () => { const s = session.defaultSession; Menu.setApp
     await shot(main, 'main'); await shot(bar, 'bar'); for (const [n, w] of wins) await shot(w, n);
     let pane = 'off'; if (process.env.OVERSITE_GLASS === 'force') { pane = glass.start() ? 'on' : 'failed: ' + glass.why; if (pane === 'on') { const g = glass.make(); g.setBounds({ x: 60, y: 60, width: 420, height: 230 }); g.showInactive(); await new Promise(r => setTimeout(r, 6000)); pane += ' ' + glass.told; } }
     let clip = 'off'; if (process.env.OVERSITE_CLIPS) { clips.start({ small: true, sound: false }); for (let i = 0; i < 40 && clips.state().s !== 'on'; i++) await new Promise(r => setTimeout(r, 250)); await new Promise(r => setTimeout(r, 4000)); try { const r = await clips.save(); clip = `saved ${r.secs}s ${clips.list()[0].mb} MB`; } catch (e) { clip = `${clips.state().s}: ${e.message}`; } clips.stop(); }
-    writeFileSync(`${SMOKE}.json`, JSON.stringify({ barUp, pane, clip, glassy, rects, panes: panes.filter(live).map(g => [g.getBounds(), g.isVisible()]), gpu: app.getGPUFeatureStatus().gpu_compositing, bar: live(bar) && bar.getBounds(), main: live(main) && main.webContents.getURL(), wins: [...wins].map(([n, w]) => [n, w.getBounds(), w.isAlwaysOnTop()]), keys: globalShortcut.isRegistered('Control+Shift+O'), win: win.can, front: win.front(), why: win.why, game: win.game(), version: app.getVersion() })); app.quit(); }, 9000); });
+    writeFileSync(`${SMOKE}.json`, JSON.stringify({ barUp, where: win.where(), seat, pane, clip, glassy, rects, panes: panes.filter(live).map(g => [g.getBounds(), g.isVisible()]), gpu: app.getGPUFeatureStatus().gpu_compositing, bar: live(bar) && bar.getBounds(), main: live(main) && main.webContents.getURL(), wins: [...wins].map(([n, w]) => [n, w.getBounds(), w.isAlwaysOnTop()]), keys: globalShortcut.isRegistered('Control+Shift+O'), win: win.can, front: win.front(), why: win.why, game: win.game(), version: app.getVersion() })); app.quit(); }, 9000); });
