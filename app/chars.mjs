@@ -12,6 +12,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS civ_characters (id INTEGER PRIMARY KEY, comm
 CREATE INDEX IF NOT EXISTS civ_characters_u ON civ_characters (community_id, user_id);
 CREATE TABLE IF NOT EXISTS civ_active (community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, char_id INTEGER NOT NULL,
   PRIMARY KEY (community_id, user_id));`);
+// what the phone's setup asks on top of that. Kept apart from FIELDS because police lookups show those, and a story is the player's own
+for (const x of ["middle TEXT NOT NULL DEFAULT ''", "race TEXT NOT NULL DEFAULT ''", "story TEXT NOT NULL DEFAULT ''"]) try { db.exec('ALTER TABLE civ_characters ADD COLUMN ' + x); } catch (e) {}
 const q = sql => db.prepare(sql);
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -33,10 +35,12 @@ export const forget = cid => mode.delete(cid);
 
 // ── characters ──
 export const FIELDS = { first: 30, last: 30, dob: 10, address: 80, phone: 20, occupation: 40 };
+export const EXTRA = { middle: 30, race: 24, story: 2000 };
+const long = (v, n) => String(v ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f<>]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 export const KEY = /^c(\d{1,12})$/;
 export const key = ch => ch ? 'c' + ch.id : '';
 export const nameOf = ch => ch ? [ch.first, ch.last].filter(Boolean).join(' ') : '';
-const row = r => r && { id: r.id, key: 'c' + r.id, user_id: r.user_id, ...Object.fromEntries(Object.keys(FIELDS).map(k => [k, r[k]])), name: nameOf(r) };
+const row = r => r && { id: r.id, key: 'c' + r.id, user_id: r.user_id, ...Object.fromEntries([...Object.keys(FIELDS), ...Object.keys(EXTRA)].map(k => [k, r[k]])), name: nameOf(r) };
 export const list = (cid, uid) => q('SELECT * FROM civ_characters WHERE community_id = ? AND user_id = ? ORDER BY id').all(cid, uid).map(row);
 export const byId = (cid, id) => row(q('SELECT * FROM civ_characters WHERE community_id = ? AND id = ?').get(cid, +id || 0));
 export const byKey = (cid, k) => { const m = KEY.exec(String(k || '')); return m ? byId(cid, m[1]) : null; };
@@ -61,12 +65,12 @@ export const save = (c, user, j) => { const v = Object.fromEntries(Object.entrie
   if (id && !mine.some(x => x.id === id)) return { error: 'That character is not yours.' };
   // with characters on, a name check has to find one person
   if (roleplay(c) && named(c.id, `${v.first} ${v.last}`).some(x => x.id !== id)) return { error: `Someone on this server already has a character called ${v.first} ${v.last}.` };
-  const t = now();
-  if (id) { q('UPDATE civ_characters SET first = ?, last = ?, dob = ?, address = ?, phone = ?, occupation = ?, updated = ? WHERE id = ?').run(v.first, v.last, v.dob, v.address, v.phone, v.occupation, t, id);
+  const t = now(), more = cid => { for (const [k, n] of Object.entries(EXTRA)) if (j[k] !== undefined) q(`UPDATE civ_characters SET ${k} = ? WHERE id = ?`).run(k === 'story' ? long(j[k], n) : T(j[k], n), cid); };   // a form that doesn't have these leaves them alone
+  if (id) { q('UPDATE civ_characters SET first = ?, last = ?, dob = ?, address = ?, phone = ?, occupation = ?, updated = ? WHERE id = ?').run(v.first, v.last, v.dob, v.address, v.phone, v.occupation, t, id); more(id);
     return { ok: true, id }; }
   const max = limit(c); if (mine.length >= max) return { error: `This server allows ${max} character${max > 1 ? 's' : ''} each.` };
   const r = q('INSERT INTO civ_characters (community_id, user_id, first, last, dob, address, phone, occupation, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(c.id, user.id, v.first, v.last, v.dob, v.address, v.phone, v.occupation, t, t);
+    .run(c.id, user.id, v.first, v.last, v.dob, v.address, v.phone, v.occupation, t, t); more(Number(r.lastInsertRowid));
   if (!mine.length || j.use) use(c, user, r.lastInsertRowid);
   return { ok: true, id: Number(r.lastInsertRowid) }; };
 // pick who you are playing

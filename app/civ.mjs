@@ -88,7 +88,7 @@ export const move = (cid, uid, amount, kind, memo, force = false) => { const a =
   q('INSERT INTO civ_tx (community_id, user_id, amount, balance, kind, memo, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(cid, uid, amount, bal, kind, T(memo, 120), now()); return { ok: true, balance: bal }; };
 
 // ── character: what police see on a name lookup; the one they are playing when the server uses roleplay characters (app/chars.mjs) ──
-export const charOf = (cid, uid) => { const ch = chars.active(cid, uid); return ch && { id: ch.id, key: ch.key, ...Object.fromEntries(Object.keys(chars.FIELDS).map(k => [k, ch[k]])) }; };
+export const charOf = (cid, uid) => { const ch = chars.active(cid, uid); return ch && { id: ch.id, key: ch.key, ...Object.fromEntries([...Object.keys(chars.FIELDS), ...Object.keys(chars.EXTRA)].map(k => [k, ch[k]])) }; };
 export const saveChar = (c, user, j) => chars.save(c, user, j);
 // the police key their record is under: the character they are playing, or their Roblox account
 const personKey = (c, user) => chars.roleplay(c) ? chars.active(c.id, user.id)?.key || '-' : user.roblox_id ? String(user.roblox_id) : '-';
