@@ -589,8 +589,9 @@ const communityApi = async (req, res, slug, rest) => {
       police.setVehicle(c.id, v.vehicle.plate, { stolen: !!j.on }); return ok({ ok: true }); }
     if (sub === 'grant') { if (!can(role, 'admin')) return json(res, { error: 'Only admins and up can give or take money.' }, 403); return ok(civ.grant(c, user.roblox_name || user.name, j)); }
     if (sub === 'home') return ok(j.out ? civ.moveOut(c, user, j) : civ.moveIn(c, user, j));
-    const BIZ = { 'biz/open': (...a) => papers.bizOk(c, user) || civ.openBiz(...a), 'biz/edit': civ.editBiz, 'biz/ad': civ.setAd, 'biz/cash': civ.bizCash, 'biz/close': civ.closeBiz, 'biz/decide': civ.decide, 'biz/staff': civ.staffSet, 'biz/invoice': civ.invoice, 'job/apply': civ.apply, 'job/quit': civ.quit };
+    const BIZ = { 'biz/open': (...a) => papers.bizOk(c, user) || civ.openBiz(...a), 'biz/edit': civ.editBiz, 'biz/hire': civ.setAd, 'biz/cash': civ.bizCash, 'biz/close': civ.closeBiz, 'biz/decide': civ.decide, 'biz/staff': civ.staffSet, 'biz/invoice': civ.invoice, 'job/apply': civ.apply, 'job/quit': civ.quit };
     if (BIZ[sub]) return ok(BIZ[sub](c, user, j));
+    if (sub === 'biz/ad' && j.on !== undefined) return ok(civ.setAd(c, user, j));   // a phone page from before the job ad had its own address
     if (sub === 'biz/clock') return ok(civbiz.clock(c, user, j, liveSide(c, user)));
     if (sub === 'biz/spot') return ok(civbiz.setSpot(c, user, j, posOf(c, user)));
     if (sub === 'biz/job') return ok(civbiz.startJob(c, user, j, posOf(c, user)));
