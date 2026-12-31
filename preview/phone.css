@@ -12,8 +12,8 @@ button,input,textarea,select{font:inherit;letter-spacing:inherit;color:inherit}b
 .key{position:absolute;width:21px;z-index:4;background:rgba(0,0,0,.012);--d:-1;left:calc(var(--w) * .006 - 14px)}#kP{--d:1;left:auto;right:calc(var(--w) * .0075 - 14px)}.key:focus-visible{outline-offset:-2px}
 .key i{position:absolute;top:0;bottom:0;left:0;width:14px;clip-path:inset(-30px 0 -30px -30px)}#kP i{left:auto;right:0;clip-path:inset(-30px -30px -30px 0)}
 .key i::before{content:"";position:absolute;top:0;bottom:0;left:8.500px;width:16px;border-radius:3px;background:linear-gradient(90deg,#5b5b60,#d6d6db 16%,#9a9aa0 34%,#6b6b70);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.45),0 0 2px rgba(0,0,0,.6);transition:transform .32s cubic-bezier(.34,1.5,.5,1),box-shadow .22s ease,filter .22s ease}#kP i::before{left:auto;right:8.500px;background:linear-gradient(270deg,#5b5b60,#d6d6db 16%,#9a9aa0 34%,#6b6b70)}
-@media (hover:hover){.key:hover i::before{transform:translateX(calc(var(--d) * 3.500px));filter:brightness(1.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(0,0,0,.35),0 0 9px 1.500px rgba(255,255,255,.6)}}
-.key.dn i::before{transform:translateX(calc(var(--d) * -3.500px));filter:brightness(1.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 12px 3px rgba(255,255,255,.75);transition:transform .08s ease-out,box-shadow .08s,filter .08s}
+@media (hover:hover){.key:hover i::before{transform:translateX(calc(var(--d) * 3.500px));filter:brightness(1.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(0,0,0,.35)}}
+.key.dn i::before{transform:translateX(calc(var(--d) * -3.500px));filter:brightness(1.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.7);transition:transform .08s ease-out,box-shadow .08s,filter .08s}
 .lite .key i::before{transition:none}
 #scr{position:absolute;left:4.47%;top:1.96%;width:90.9%;height:96.08%;overflow:clip;background:#000;border-radius:calc(var(--w) * .127);z-index:2;isolation:isolate}
 #in{position:absolute;left:0;top:0;width:375px;height:813px;transform-origin:0 0;overflow:clip;contain:strict}

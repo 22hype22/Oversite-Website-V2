@@ -61,7 +61,7 @@ export const deskPage = ({ user, servers, w, g }) => `<!doctype html><html lang=
 
 // The phone in the overlay (preview/phone.js draws it; phone-apps.js, phone-maps.js and phone-life.js are its apps). A page of its own, without
 // the CAD around it, so it costs next to nothing beside the game.
-const PV = 4;
+const PV = 5;
 export const phonePage = cfg => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Phone</title><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/phone.css?v=${PV}"></head><body><script>window.APP=${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script><script src="/license-card.js?v=7"></script>${['phone', 'phone-pull', 'phone-home', 'phone-keys', 'phone-apps', 'phone-maps', 'phone-life'].map(f => `<script src="/${f}.js?v=${PV}"></script>`).join('')}</body></html>`;
 
 const I = p => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
