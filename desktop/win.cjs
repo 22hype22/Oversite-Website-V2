@@ -11,4 +11,8 @@ module.exports.front = () => { if (!W) return ''; try { const h = W.top(); if (!
 module.exports.game = () => { try { return !!W && !!W.find(null, 'Roblox'); } catch (e) { return false; } };
 // where the Roblox window is on the screen, without its title bar and in real pixels; null when there isn't one to see
 module.exports.where = () => { try { const h = W && W.find(null, 'Roblox'); if (!h || !W.seen(h) || W.small(h)) return null; const r = [0, 0, 0, 0], p = [0, 0]; return W.size(h, r) && W.spot(h, p) && r[2] > 500 && r[3] > 300 ? { x: p[0], y: p[1], width: r[2], height: r[3] } : null; } catch (e) { return null; } };
+// Windows gives every page a layer inside its window that catches the mouse. When a window is hidden and shown again that layer can stay hidden: you see the page, but nothing hears your clicks.
+// This brings it back; true when it had to
+let K = null; module.exports.wake = buf => { if (!W) return false; try { if (!K) { const u = require('koffi').load('user32.dll'); K = { kid: u.func('intptr_t __stdcall FindWindowExW(intptr_t p, intptr_t after, str16 c, str16 n)'), style: u.func('intptr_t __stdcall GetWindowLongPtrW(intptr_t h, int i)'), show: u.func('bool __stdcall ShowWindow(intptr_t h, int how)') }; }
+  const h = buf.length === 8 ? buf.readBigInt64LE() : buf.readInt32LE(), k = K.kid(h, 0, 'Chrome_RenderWidgetHostHWND', null); if (!Number(k) || Number(K.style(k, -16)) & 0x10000000) return false; K.show(k, 8); return true; } catch (e) { module.exports.why = String(e); return false; } };
 module.exports.can = !!W;

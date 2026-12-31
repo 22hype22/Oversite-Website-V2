@@ -129,7 +129,9 @@
   const lap = (to, big) => { if (!slug || (O && !set.laptop)) return O ? send('cad') : window.open('/' + slug); if (big && set.open.includes('laptop')) return open('laptop'); LS.set('ovapp.go', to + ' ' + Date.now()); if (!set.open.includes('laptop')) open('laptop'); };
   // an app on the phone: the phone reads which one when it opens, or right away when it's open; the card for the phone itself also puts it away
   const pho = (app, more = '') => { const up = set.open.includes('phone'); if (up && app === 'home' && !more) return open('phone'); if (slug) LS.set('ovapp.phone', app + ' ' + Date.now() + more); if (!up) open('phone'); };
-  const open = w => { if (w === 'settings' && O && slug && set.keys) return pho('settings', ' over');   /* they're in the phone's Settings. An older app, or no server yet, still has the window */
+  // nothing but the bar comes up by itself when the app starts: the radio and MDT only start swapping once you've opened one of them (a reload of this page doesn't forget)
+  const SS = window.sessionStorage, used = () => { try { return SS.getItem('ovapp.used') === '1'; } catch (e) { return false; } }, use = () => { try { SS.setItem('ovapp.used', '1'); } catch (e) {} };
+  const open = w => { if (w === 'radio' || w === 'laptop') use(); if (w === 'settings' && O && slug && set.keys) return pho('settings', ' over');   /* they're in the phone's Settings. An older app, or no server yet, still has the window */
     if (w !== 'settings' && !slug) return send('cad'); if (O && !set.keys && ['phone', 'clips', 'sos'].includes(w)) return !F ? (word('Update the app to use this'), setTimeout(team, 6000)) : alert('old', { t: 'Update the app to use this', s: 'Your version of Oversite CAD is too old', quiet: true });
     if (w === 'bank') { LS.set('ovapp.phone', 'home ' + Date.now()); if (set.open.includes('phone')) return; w = 'phone'; }   // the bank is the phone's Wallet: the phone reads this when it opens, or right away when it's open
     if (O) return send('toggle', { w, slug }); window.open(w === 'settings' ? '/desk?w=settings' : `/${['home', 'calls', 'map', 'lookup'].includes(w) ? 'app' : 'desk'}?w=${w}&s=${slug}`, 'ov' + w, 'width=380,height=520'); };
@@ -162,7 +164,7 @@
   const out = (p, c) => { if (p) inAt = Date.now(); if (!S || !A.rid || S.connected === false || S.game === 'era' || c === 'dispatch') return false; return shut || (!p && live && Date.now() - inAt > 8000) || (!p && !live && menu?.[0] === '!'); };
   // ── MDT in a vehicle, radio on foot ── The game never says who is in a vehicle, so it's told by how fast you move: nobody runs at 28 mph, and the stretch between a sprint and that counts as neither unless you'd just stopped. Getting out is
   // slower to tell from a car rolling along: a few seconds at walking pace after a stop, longer without one. Distances are in the game's own 0.45 m steps
-  let mv = null, job = '', due = false; const auto = () => !!set.gear && LS.get('ovapp.gear') !== '0', mdt = () => { const x = MENUS[job]?.[1]; if (x) lap(x[2].slice(2)); };
+  let mv = null, job = '', due = false; const auto = () => !!set.gear && LS.get('ovapp.gear') !== '0' && used(), mdt = () => { const x = MENUS[job]?.[1]; if (x) lap(x[2].slice(2)); };
   const wear = g => { if (g === gear) return; gear = g; team(); if (!job || !auto()) return; due = g === 'car'; send('stow', { on: due }); if (!due && set.open.includes('laptop')) open('laptop'); };
   // which team you're on now: joining one hands you its radio, leaving takes it back
   const post = k => { const t = TEAMS.includes(k) ? k : ''; if (t === job) return; const was = job; job = t; mv = null; due = false; if (!t) { if (was && gear && auto()) send('stow', { shut: true }); gear = ''; return; } if (!was && G?.Players?.length && me()) setTimeout(() => { if (job && !gear) wear('foot'); }, 0); };
@@ -176,7 +178,7 @@
   const team = () => { const p = S && me(), T = p?.Team || ''; if (T && last && T !== last && picked() === 'dispatch') LS.set('ovapp.team', ''); if (T) last = T;
     const c = picked(), lk = out(p, c), k = lk ? '' : c === 'dispatch' ? c : (S && myDept()) || (p ? 'civ' : c), m = MENUS[k] ? k : ''; lay(m, lk); post(lk ? '' : k);
     const t = m ? MENUS[m][0] : !S ? 'Connecting' : live ? 'Not in game' : S.connected && !told ? 'Connecting' : S.connected ? 'Game offline' : 'Server not linked'; word(t); };
-  addEventListener('storage', e => { if (e.key === 'ovapp.team') team(); }); let belt = 0; const wearIt = () => { if (!job || !set.belt || !me() || set.open.includes('radio') || Date.now() - belt < 20000) return; belt = Date.now(); send('belt'); };   // on a team, the radio is on you even if you never opened it
+  addEventListener('storage', e => { if (e.key === 'ovapp.team') team(); }); let belt = 0; const wearIt = () => { if (!job || !set.belt || !me() || set.open.includes('radio') || Date.now() - belt < 20000) return; belt = Date.now(); send('belt', { slug }); };   // on a team, the radio is on you even if you never opened it
   team(); setInterval(() => { if (S) { team(); wearIt(); } }, 2000);   // leaving the game is often the last thing the server hears, so the lock can't wait for more news
 
   // ── pop-ups over the game ──
