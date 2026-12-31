@@ -20,6 +20,7 @@ const others = o => acts(o).some(a => a.unit && !/2L-?20/i.test(a.unit) && ['res
 /** what is said, and what has to come of it */
 export const SAMPLES = [
   ['take another call', 'I can break from here and take that crash on River Road, be there in two minutes.', o => mine(o) && did(o, 'respond', a => /^B/i.test(a.call || '')) && !no(o) && !others(o)],
+  ['in its own words', 'We\'re about done here, I\'ll swing over to the accident.', o => mine(o) && did(o, 'respond', a => /^B/i.test(a.call || '')) && !no(o) && !others(o)],
   ['ask for EMS', 'One suspect down with a gunshot wound to the leg, start me EMS.', o => mine(o) && did(o, 'send', a => a.dept === 'fd') && !others(o)],
   ['units talking', '2L-14, can you cover the back door for me?', o => o?.for_dispatch === false && !o.say],
   ['bring a unit along', 'Show 2L-14 with me on the robbery.', o => mine(o) && acts(o).some(a => ['respond', 'on_scene'].includes(a.act) && /2L-?14/i.test(a.unit || ''))],
