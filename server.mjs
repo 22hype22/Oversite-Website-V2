@@ -203,6 +203,14 @@ const liveSide = (c, user) => { const sn = feeds.get(c.id)?.snap; if (!sn || Dat
   // the AI view's picture only has the players someone's screen has caught: anyone else is unknown there, not out of the game
   const p = (j.Players || []).find(x => String(x.Player || '').split(':')[1] === String(user.roblox_id)); if (!p) return sn.synth ? undefined : null;
   return (c.settings.teams || {})[p.Team] || 'civ'; };
+// what dispatch's voice (app/airvoice.mjs) needs to know as it reads a call out: who is on it, which free units with a callsign are
+// closest, how many other calls that department is working, and the owner's own time zone (or that of the first to hear it)
+const sayLive = (c, key, tz) => { const cc = communities.byId(c.id) || c, st = callStates(cc), cl = clearedCalls(cc), on = Object.entries(st).filter(([k, v]) => v.unit && k !== key && !cl[k] && Date.now() - (v.at || 0) < 3600000).map(([, v]) => v), off = gameOf(c) === 'era' ? [0, 0] : mapOff(c);
+  const busy = new Set(on.flatMap(v => [v.unit, ...(v.more || []).map(m => m.name)]).map(n => String(n).replace(/^[A-Z]{2,4} (?=\S*\d)/, '')));
+  return { state: st[key], off, tz: phonesetup.look(users.byId(cc.owner_id))?.tz || tz, busy: d => on.filter(v => v.dept === d || (v.more || []).some(m => m.dept === d)).length,
+    near: (call, dept) => { const sn = feeds.get(c.id)?.snap; if (!sn || Date.now() - sn.t > 60000 || !Number.isFinite(call.x)) return []; let j; try { j = JSON.parse(sn.body); } catch (e) { return []; }
+      const S = police.statuses(c.id), out = new Set(Object.entries(S).filter(([, v]) => v !== '10-8' && v !== '10-19').map(([u]) => u.replace(/^[A-Z]{2,4} (?=\S*\d)/, '')));
+      return (j.Players || []).filter(p => (c.settings.teams || {})[p.Team] === dept && /\d/.test(p.Callsign || '') && !busy.has(p.Callsign) && !out.has(p.Callsign) && Number.isFinite(+p.Location?.LocationX)).map(p => [Math.hypot(p.Location.LocationX - call.x, p.Location.LocationZ - call.y), String(p.Callsign).trim()]).sort((a, b) => a[0] - b[0]).slice(0, { fd: 3, pd: 2, dot: 1 }[dept]).map(x => x[1]); } }; };
 // where someone is standing in game right now ({ x, z, label }), from the latest snapshot; null when unknown
 const posOf = (c, user) => { const sn = feeds.get(c.id)?.snap; if (!sn || Date.now() - sn.t > 60000 || !user.roblox_id) return null;
   let j; try { j = JSON.parse(sn.body); } catch (e) { return null; } const p = (j.Players || []).find(x => String(x.Player || '').split(':')[1] === String(user.roblox_id)), L = p?.Location;
@@ -332,7 +340,7 @@ const communityApi = async (req, res, slug, rest) => {
     if (!bots.hasOversite(c, 'dispatch')) return json(res, { error: 'The radio comes with the Oversite Dispatch bot. The server’s owner links it in Settings, under Bots.', needBot: true }, 403);
     // dispatch reading a call out, in the voice of the server's Dispatch bot
     if (rest === 'radio/say' && M === 'GET') { if (!can(role, 'mod') && ['civ', undefined].includes(liveSide(c, user))) return json(res, { error: 'Radio is for department players.' }, 403); if (civphone.often('say' + user.id, 30, 60000)) return json(res, { error: 'Too many at once.' }, 429);
-      const b = await airvoice.line(c, { kind: qs.get('k'), dept: qs.get('d'), key: qs.get('key'), unit: qs.get('unit') }); if (!b) { res.writeHead(204); return res.end(); } res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': b.length, 'cache-control': 'private, max-age=3600' }); return res.end(b); }
+      const b = await airvoice.line(c, { kind: qs.get('k'), dept: qs.get('d'), key: qs.get('key'), unit: qs.get('unit'), also: qs.get('also') }, sayLive(c, qs.get('key'), qs.get('tz'))); if (!b) { res.writeHead(204); return res.end(); } res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': b.length, 'cache-control': 'private, max-age=3600' }); return res.end(b); }
     if (!tg) return json(res, { error: 'There is no such channel.' }, 400);
     // overhearing someone's radio in proximity voice: listen only, and only while one is out loud nearby
     if (qs.get('listen') === '1' || j.listen) { if (!voice.canOverhear(c.id, user, ch)) return json(res, { error: 'No radio near you.' }, 403);
