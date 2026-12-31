@@ -46,9 +46,9 @@ const area = p => screen.getDisplayNearestPoint(p).bounds, clamp = (v, a, b) => 
 const bounded = b => { const a = area({ x: b.x + (b.width >> 1), y: b.y + (b.height >> 1) }); return { width: b.width, height: b.height, x: Math.round(clamp(b.x, a.x, a.x + a.width - b.width)), y: Math.round(clamp(b.y, a.y, a.y + a.height - b.height)) }; };
 // The bar lives on a see-through canvas that never changes size, so nothing jumps while it grows or you pull it bigger by its corner (up to 1.5). The page says where it has drawn something
 // (rects); only there does the canvas take the mouse, and only there is there glass. Near the bottom of the screen it grows upwards.
-// Until you drag it, it sits in the middle at the top of the Roblox window, level with Roblox's own round buttons: their middle is 34 down
-// from the top of the game, and the small bar's is 25 down from the top of its canvas.
-let seat = null, stay = null; const DEFBAR = () => { const a = seat || screen.getPrimaryDisplay().bounds; return { cx: a.x + a.width / 2, top: stay ?? Math.max(a.y, Math.round(a.y + 34 - 25 * C.scale)) }; },
+// Until you drag it, it sits in the middle at the top of the Roblox window, beside Roblox's own round buttons: its middle is 28 down
+// from the top of the game, and 25 down from the top of its canvas.
+let seat = null, stay = null; const DEFBAR = () => { const a = seat || screen.getPrimaryDisplay().bounds; return { cx: a.x + a.width / 2, top: stay ?? Math.max(a.y, Math.round(a.y + 28 - 25 * C.scale)) }; },
   sit = () => { if (C.bar || grab) return; const r = win.where(); if (!r) return; const g = screen.screenToDipRect ? screen.screenToDipRect(null, r) : r; if (seat && ['x', 'y', 'width'].every(k => Math.abs(seat[k] - g[k]) < 2)) return; seat = g; stay = null; placeBar(); };   // stay: sized by its corner, so its top edge holds still
 const WIDE = 1080, TALL = 640, LOW = 38;   // wide enough for the open menu to slide fully to one side of the bar
     // LOW: how tall the small bar is with its margins
