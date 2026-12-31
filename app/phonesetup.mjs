@@ -7,8 +7,14 @@ import { licenseOf, saveLicense } from './license.mjs';
 import { discordReady, robloxOAuthReady } from './auth.mjs';
 
 db.exec(`CREATE TABLE IF NOT EXISTS phone_setup (community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, at INTEGER NOT NULL,
-  PRIMARY KEY (community_id, user_id));`);
+  PRIMARY KEY (community_id, user_id));
+CREATE TABLE IF NOT EXISTS user_look (user_id INTEGER PRIMARY KEY, lang TEXT NOT NULL DEFAULT '', tz TEXT NOT NULL DEFAULT '', h24 INTEGER, at INTEGER NOT NULL);`);
 const q = sql => db.prepare(sql);
+// the language, time zone and 24-hour clock someone picked, the same on every server and PC (preview/phone-time.js uses them)
+const zone = z => { try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return true; } catch (e) { return false; } };
+export const look = user => { const r = user && q('SELECT lang, tz, h24, at FROM user_look WHERE user_id = ?').get(user.id); return r ? { ...r, h24: r.h24 === null ? null : !!r.h24 } : null; };
+export const saveLook = (user, j) => { const lang = /^[a-z]{2}$/.test(j.lang) ? j.lang : '', tz = typeof j.tz === 'string' && j.tz.length < 60 && j.tz && zone(j.tz) ? j.tz : '', at = Math.min(Number(j.at) || 0, Date.now()); if (at < (look(user)?.at || 0)) return { ok: true };
+  q('INSERT OR REPLACE INTO user_look (user_id, lang, tz, h24, at) VALUES (?, ?, ?, ?, ?)').run(user.id, lang, tz, typeof j.h24 === 'boolean' ? +j.h24 : null, at); return { ok: true }; };
 // the reviewers' demo account can't link anything, so its phone comes set up
 export const done = (c, user) => demo.is(user) || !!q('SELECT 1 FROM phone_setup WHERE community_id = ? AND user_id = ?').get(c.id, user.id);
 

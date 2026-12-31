@@ -1,0 +1,24 @@
+// The language, the time zone and the 24-hour clock a person picked. They belong to the person: kept on their account (app/phonesetup.mjs) and on
+// this PC, so every server's phone, the bar and any other PC agree. window.LOOK has them, and says when they change.
+// The time zone works by moving this page's own idea of "local time": every clock, date and alarm in every app follows without knowing about it.
+(() => { const D = window.Date, F = Intl.DateTimeFormat, A = window.APP || {}, KEY = 'ovapp.look', fns = new Set(); let v = { lang: '', tz: '', h24: null, at: 0 }, Z = '', f = null, mem = new Map();
+  const ok = z => { try { new F('en-US', { timeZone: z }); return true; } catch (e) { return false; } }, read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } };
+  // how far the zone is ahead of UTC at a moment (it only ever changes on a quarter of an hour)
+  const off = t => { const k = Math.floor(t / 9e5); let o = mem.get(k); if (o === undefined) { const p = {}; for (const x of f.formatToParts(k * 9e5)) p[x.type] = +x.value; o = D.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - k * 9e5; if (mem.size > 3000) mem.clear(); mem.set(k, o); } return o; };
+  const here = d => { const t = d.getTime(); return new D(isNaN(t) ? t : t + off(t)); }, utc = l => isNaN(l) ? l : l - off(l - off(l)), P = D.prototype, own = {};
+  for (const n of ['FullYear', 'Month', 'Date', 'Day', 'Hours', 'Minutes', 'Seconds', 'Milliseconds']) { const g = own[n] = P['get' + n]; P['get' + n] = function () { return Z ? here(this)['getUTC' + n]() : g.call(this); }; if (n === 'Day') continue; const s = P['set' + n]; P['set' + n] = function (...a) { if (!Z) return s.apply(this, a); const l = here(this); l['setUTC' + n](...a); return this.setTime(utc(l.getTime())); }; }
+  const tzo = P.getTimezoneOffset, ds = P.toDateString; P.getTimezoneOffset = function () { return Z ? -off(this.getTime()) / 6e4 : tzo.call(this); }; P.toDateString = function () { if (!Z) return ds.call(this); const m = here(this).toUTCString().match(/^(\w+), (\d+) (\w+) (\d+)/); return m ? `${m[1]} ${m[3]} ${m[2]} ${m[4]}` : 'Invalid Date'; };
+  const zoned = o => Z && !o?.timeZone ? { ...o, timeZone: Z } : o; for (const n of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']) { const g = P[n]; P[n] = function (l, o) { return g.call(this, l, zoned(o)); }; }
+  Intl.DateTimeFormat = function (l, o) { return new F(l, zoned(o)); }; Intl.DateTimeFormat.prototype = F.prototype; Intl.DateTimeFormat.supportedLocalesOf = F.supportedLocalesOf.bind(F);
+  // "2026-01-31T10:00" and "1/31/2026, 10:00 AM" have no zone of their own, so they mean this one
+  const parse = s => { const t = D.parse(s); if (!Z || isNaN(t) || /^\d{4}(-\d\d){0,2}$/.test(s) || /(Z|GMT|UTC|\d[+-]\d\d:?\d\d)\s*(\(.*\))?$/i.test(s)) return t; const d = new D(t), g = n => own[n].call(d); return utc(D.UTC(g('FullYear'), g('Month'), g('Date'), g('Hours'), g('Minutes'), g('Seconds'), g('Milliseconds'))); };
+  const N = function (...a) { if (!new.target) return new D().toString(); return a.length > 1 && Z ? new D(utc(D.UTC(...a))) : a.length === 1 && typeof a[0] === 'string' ? new D(parse(a[0])) : new D(...a); }; N.prototype = P; N.now = D.now; N.UTC = D.UTC; N.parse = parse; Object.defineProperty(P, 'constructor', { value: N, writable: true, configurable: true }); window.Date = N;
+  const pc = () => new F().resolvedOptions().timeZone;
+  const use = n => { v = { lang: '', tz: '', h24: null, at: 0, ...n }; Z = v.tz && v.tz !== pc() && ok(v.tz) ? v.tz : ''; mem = new Map(); f = Z ? new F('en-US', { timeZone: Z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }) : null; };
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }, tell = () => { for (const g of fns) g(v); };
+  // the newest one wins: this PC's, or the account's
+  const mine = read(), acc = A.pf || null; use((acc?.at || 0) > (mine?.at || 0) ? acc : mine || acc || {}); if (acc && acc.at > (mine?.at || 0)) store();
+  const save = () => { if (A.slug) fetch(`/c/${A.slug}/api/phone/look`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify(v) }).catch(() => {}); };
+  if (A.slug && v.at > (acc?.at || 0)) save();
+  addEventListener('storage', e => { if (e.key !== KEY) return; const n = read(); if (n && n.at !== v.at) { use(n); tell(); } });
+  window.LOOK = { get v() { return v; }, get zone() { return Z || pc(); }, pc, on: g => fns.add(g), set: p => { use({ ...v, ...p, at: D.now() }); store(); save(); tell(); }, mirror: p => { if ((p.lang || 'en') !== (v.lang || 'en') || !!p.h24 !== !!v.h24) LOOK.set({ lang: p.lang || 'en', h24: !!p.h24 }); } }; })();
