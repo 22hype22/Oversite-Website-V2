@@ -2,10 +2,6 @@
 <defs><linearGradient id="b" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#8f8f94"/><stop offset=".45" stop-color="#4a4a4e"/><stop offset="1" stop-color="#1c1c1e"/></linearGradient>
 <linearGradient id="s" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff" stop-opacity=".16"/><stop offset=".14" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient>
 <radialGradient id="c"><stop stop-color="#5a6cc0"/><stop offset=".32" stop-color="#232a5c"/><stop offset=".7" stop-color="#0c0e1e"/><stop offset="1" stop-color="#050507"/></radialGradient></defs>
-<rect x=".5" y="268" width="8" height="58" rx="2.4" fill="url(#b)"/>
-<rect x=".5" y="374" width="8" height="104" rx="2.4" fill="url(#b)"/>
-<rect x=".5" y="506" width="8" height="105" rx="2.4" fill="url(#b)"/>
-<rect x="662.5" y="444" width="8" height="167" rx="2.4" fill="url(#b)" transform="rotate(180 666.5 527.5)"/>
 <path fill="#000" fill-rule="evenodd" d="M116 1h438a112 112 0 0 1 112 112v1150a112 112 0 0 1 -112 112h-438a112 112 0 0 1 -112 -112v-1150a112 112 0 0 1 112 -112zM116 28h438a85 85 0 0 1 85 85v1150a85 85 0 0 1 -85 85h-438a85 85 0 0 1 -85 -85v-1150a85 85 0 0 1 85 -85z"/>
 <path stroke="#686868" stroke-width="1.2" d="M116.0 1.6h437.99999999999994a111.4 111.4 0 0 1 111.4 111.4v1150.0a111.4 111.4 0 0 1 -111.4 111.4h-437.99999999999994a111.4 111.4 0 0 1 -111.4 -111.4v-1150.0a111.4 111.4 0 0 1 111.4 -111.4z"/>
 <path stroke="#3e3e3e" stroke-width="1.7" d="M116.0 2.85h437.99999999999994a110.15 110.15 0 0 1 110.15 110.15v1150.0a110.15 110.15 0 0 1 -110.15 110.15h-437.99999999999994a110.15 110.15 0 0 1 -110.15 -110.15v-1150.0a110.15 110.15 0 0 1 110.15 -110.15z"/>

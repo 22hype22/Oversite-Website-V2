@@ -175,7 +175,7 @@
 
   // ── the phone while it's put away ── who's calling or texting, and the clock's alarms and timers. An open phone tells you itself.
   const PK = 'ov.ph:' + slug + ':', ph = k => { try { return JSON.parse(LS.get(PK + k) || 'null'); } catch (e) { return null; } }, away = () => !set.open.includes('phone'); let PE = null, tone = 0;
-  const hush = () => { clearInterval(tone); tone = 0; for (const e of $('als').querySelectorAll('[id^=ring]')) e.querySelector('.x').click(); }, quiet = app => { const p = ph('prefs') || {}; return !!p.silent || !!p.mute?.[app]; };
+  const hush = () => { clearInterval(tone); tone = 0; for (const e of $('als').querySelectorAll('[id^=ring]')) e.querySelector('.x').click(); }, quiet = app => { const p = ph('prefs') || {}; return !!(p.silent || p.dnd || (p.air && !p.wifi) || p.mute?.[app]); };
   const phone = () => { if (!S || (O && !set.keys) || (PE && PE.readyState !== 2)) return; PE = new EventSource(api + '/phone/live'); const J = (n, f) => PE.addEventListener(n, e => { if (away()) try { f(JSON.parse(e.data)); } catch (x) {} });
     J('ring', d => { hush(); const go = async () => { hush(); LS.set('ovapp.answer', d.id); pho('phone'); }; alert('ring' + hash(d.id), { t: d.from.name, s: 'Phone call', b: 'Answer', go, quiet: true, stay: 32000 }); const r = () => { if (away() && !quiet('phone')) beep([[880, 0], [1108, .16], [1318, .32], [1108, .48]]); }; r(); tone = setInterval(r, 2600); setTimeout(hush, 32000); }); for (const n of ['taken', 'answered', 'over']) PE.addEventListener(n, hush);
     J('text', d => { if (quiet('msgs')) return; beep([[1046, 0], [1318, .12]]); alert('text' + Date.now(), { t: d.from.name, s: d.body.slice(0, 90), b: 'Open', go: async () => pho('msgs'), quiet: true, stay: 8000 }); });
