@@ -52,7 +52,7 @@ import * as divisions from './app/divisions.mjs';
 import * as duty from './app/duty.mjs';
 import * as monitors from './app/monitors.mjs';
 import * as weather from './app/weather.mjs';
-import * as civphone from './app/civphone.mjs';
+import * as civphone from './app/civphone.mjs'; import * as squawk from './app/squawk.mjs';
 import * as texts from './app/texts.mjs';
 import * as court from './app/court.mjs';
 import * as cmdq from './app/cmdqueue.mjs';
@@ -801,12 +801,12 @@ const communityApi = async (req, res, slug, rest) => {
   // the overlay's phone (app/civphone.mjs): Squawk, Orbit, calls, the translator and the full forecast. Hidden with the rest of the Windows app
   if (rest.startsWith('phone/') && rest !== 'phone/where' && rest !== 'phone/postals') { if (!deskgate.canSee(user)) return json(res, { error: 'Not found.' }, 404); if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
     const qs = new URL(req.url, 'http://x').searchParams, sub = rest.slice(6), mod = can(role, 'mod'), out = r => json(res, r, r.error ? 400 : 200), off = mapOff(c), at = u => { const p = u && posOf(c, u); return p ? { x: p.x + off[0], z: p.z + off[1], label: p.label } : null; };
-    if (M === 'GET') { if (sub === 'live') return civphone.live(req, res, c, user); if (sub === 'recents') return json(res, { calls: civphone.recents(c, user) }); if (sub === 'contacts') return json(res, { people: civphone.contacts(c, user) }); if (sub === 'feed') return json(res, civphone.feed(c, user, mod, qs)); if (sub === 'thread') return out(civphone.thread(c, user, mod, qs.get('id')));
+    if (M === 'GET') { if (sub === 'live') return civphone.live(req, res, c, user); if (sub === 'recents') return json(res, { calls: civphone.recents(c, user) }); if (sub === 'contacts') return json(res, { people: civphone.contacts(c, user) }); if (Object.hasOwn(squawk.GET, sub)) return out(squawk.GET[sub](c, user, mod, qs));
       if (sub === 'friends') return json(res, civphone.friends(c, user, at)); if (sub === 'langs') return json(res, { langs: civphone.LANGS }); if (sub === 'money') return json(res, civphone.purse(c, user)); if (sub === 'find') return out(await civphone.find(c, user, qs.get('q'))); if (sub === 'papers') return json(res, papers.view(c, user));
-      if (sub === 'img') { const b = civphone.image(c, String(qs.get('f') || '')); if (!b) return json(res, { error: 'Not found.' }, 404); res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': b.length, 'cache-control': 'private, max-age=604800', 'x-content-type-options': 'nosniff' }); return res.end(b); }
+      if (sub === 'img') { const b = squawk.image(c, user, mod, String(qs.get('f') || '')); if (!b) return json(res, { error: 'Not found.' }, 404); res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': b.length, 'cache-control': 'private, max-age=604800', 'x-content-type-options': 'nosniff' }); return res.end(b); }
       if (sub === 'weather') { try { return out({ ...await weather.full(c), canSet: can(role, 'co_owner') }); } catch (e) { return json(res, { error: 'The weather is unavailable right now.' }, 502); } } }
     if (M === 'POST') { let j = {}; try { j = JSON.parse(await body(req, sub === 'post' ? 1.3e6 : 1e5) || '{}'); } catch (e) {}
-      if (sub === 'money') return out(await civphone.purseDo(c, user, j)); if (sub === 'papers') return out(papers.act(c, user, j)); if (sub === 'call') return out(civphone.call(c, user, j)); if (sub === 'post') return out(await civphone.post(c, user, j)); if (sub === 'like') return out(civphone.like(c, user, j)); if (sub === 'drop') return out(civphone.drop(c, user, mod, j)); if (sub === 'flag') return out(civphone.flag(c, user, j)); if (sub === 'friend') return out(civphone.friend(c, user, j)); if (sub === 'translate') return out(await civphone.translate(user, j)); if (sub === 'hear') return out(await civphone.hear(user)); }
+      if (sub === 'money') return out(await civphone.purseDo(c, user, j)); if (sub === 'papers') return out(papers.act(c, user, j)); if (sub === 'call') return out(civphone.call(c, user, j)); if (Object.hasOwn(squawk.POST, sub)) return out(await squawk.POST[sub](c, user, mod, j)); if (sub === 'friend') return out(civphone.friend(c, user, j)); if (sub === 'translate') return out(await civphone.translate(user, j)); if (sub === 'hear') return out(await civphone.hear(user)); }
     return json(res, { error: 'Not found.' }, 404); }
   // the Civilian phone's Maps: where you are in game right now (on the 2D map picture, 5355 across), and the postals
   if (rest === 'phone/where' && M === 'GET') { if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
