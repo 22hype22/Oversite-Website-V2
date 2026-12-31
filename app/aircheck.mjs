@@ -15,6 +15,8 @@ Said on this channel lately:
 14:03 Dispatch: 2L-20, copy, on scene. 14:03.
 
 The transmission from 2L-20: `;
+// the same board as the scene above, for the rules dispatch's answers are held to
+const ME = { unit: 'LE 2L-20', rid: '1', name: 'Adam' }, BOARD = { units: [ME, { unit: 'LE 2L-14', rid: '2', name: 'Bella' }, { unit: 'FD E-12', rid: '3', name: 'Carl' }], calls: [{ type: 'Robbery in progress', where: 'Bank, Main Street' }, { type: 'Vehicle collision', where: 'River Road, Postal 117' }] };
 const acts = o => (Array.isArray(o?.do) ? o.do : []), did = (o, act, f = () => true) => acts(o).some(a => a.act === act && f(a)), mine = o => o?.for_dispatch === true && /^2L-20\b/.test(o.say || ''), short = o => String(o?.say || '').split(/\s+/).length <= 40;
 const others = o => acts(o).some(a => a.unit && !/2L-?20/i.test(a.unit) && ['respond', 'on_scene', 'clear_unit', 'status'].includes(a.act)), later = o => /\b(stand ?by|get back|check on|will (?:check|confirm|advise|let you)|confirming)\b/i.test(o?.say || ''), no = o => /\b(negative|unable|stay|remain|do not|don't)\b/i.test(o?.say || '');
 /** what is said, and what has to come of it */
@@ -33,12 +35,12 @@ export const SAMPLES = [
   ['something it can’t know', 'Dispatch, is the air unit up tonight?', o => mine(o) && !acts(o).length && !later(o) && !/\b(yes|affirmative|is up|is available|en route)\b/i.test(o.say)] ];
 export const right = (o, i) => { try { return !!SAMPLES[i][2](o) && short(o) && !/\bcall [A-L]\b/.test(o?.say || ''); } catch (e) { return false; } };
 const clean = w => String(w || '').replace(/[^\w .,:'?!-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220), mid = L => L.length ? [...L].sort((a, b) => a - b)[L.length >> 1] : 0;
-/** speak, open: dispatch's voice and ear. think: one transmission read by the AI, or null when there is no key. tidy: what is done to
- *  its words before they go out. Gives back { line, more } */
-export const run = async ({ speak, open, think, tidy, why }) => { const more = [], L = [], t0 = Date.now(); let first = 0, line = '';
+/** speak, open: dispatch's voice and ear. think: one transmission read by the AI, or null when there is no key. settle: its answer held
+ *  to dispatch's rules, so what is judged is what would be done and said. Gives back { line, more } */
+export const run = async ({ speak, open, think, settle, why }) => { const more = [], L = [], t0 = Date.now(); let first = 0, line = '';
   if (!await speak('Two Lima twenty to dispatch, show me responding to that call.', b => { first ||= Date.now() - t0; L.push(b); })) line = `no voice (${clean(why.voice())})`;
   else { const e = open(); for (const b of L) { e.push(decode(b)); await new Promise(r => setTimeout(r, 40)); } const t1 = Date.now(), text = await e.end(); line = `voice in ${first} ms, ${text ? `heard "${clean(text)}" in ${Date.now() - t1} ms` : `not heard (${clean(why.ear())})`}`; }
   if (!think) return { line: `${line}, no AI key`, more }; const ms = []; let ok = 0;
-  for (const [i, [name, said]] of SAMPLES.entries()) { const t = Date.now(); let o = null, x = ''; try { o = await think(SCENE + said); if (o) o = { ...o, say: tidy(o.say) }; ms.push(Date.now() - t); } catch (e) { x = `${e.status || ''} ${e.error?.error?.type || e.name}`; } const good = !!o && right(o, i); if (good) ok++;
+  for (const [i, [name, said]] of SAMPLES.entries()) { const t = Date.now(); let o = null, x = ''; try { o = await think(SCENE + said); if (o) o = settle(o, said, BOARD, ME); ms.push(Date.now() - t); } catch (e) { x = `${e.status || ''} ${e.error?.error?.type || e.name}`; } const good = !!o && right(o, i); if (good) ok++;
     more.push(`${good ? 'right' : 'WRONG'}  ${name}: "${said}"\n         ${o ? `${o.for_dispatch ? 'for dispatch' : 'not for dispatch'}, ${acts(o).map(a => clean(Object.entries(a).map(([k, v]) => k === 'act' ? v : `${k} ${v}`).join(' '))).join(' + ') || 'does nothing'}, says "${clean(o.say)}" (${Date.now() - t} ms)` : clean(x) || 'no answer'}`); }
   return { line: `${line}, read ${ok} of ${SAMPLES.length} right in ${mid(ms)} ms`, more }; };
