@@ -120,7 +120,8 @@
     // the mouse over it: it lifts a little to say it can be pressed. The first press only takes it out, it never turns a knob by accident
     O?.on(m => { if (m.t !== 'over' || m.v === over) return; over = m.v; if (pk) slide(half(over ? 30.5 : 33), 220, EASE); if (!over && (pk || popped)) down(popped ? 15000 : 7000); });
     // It opens as the button is let go, never while it's down: the window moves, and Windows loses a press whose window moved away
-    const soft = e => { const b = e.target.closest?.('#lcd .f b'); return b && b.textContent ? 'abc'[[...b.parentNode.children].indexOf(b)] : ''; };
+    const soft = e => { let b = e.target.closest?.('#lcd .f b'); if (!b && pk) b = [...LCD.querySelectorAll('.f b')].find(x => { const r = x.getBoundingClientRect(); return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 10 && e.clientY <= r.bottom + 22; });   /* half up it lifts a little as the mouse arrives, so a quick press may land just beside the word */
+      return b && b.textContent ? 'abc'[[...b.parentNode.children].indexOf(b)] : ''; };
     let hit = ''; RAD.addEventListener('pointerdown', e => { hit = soft(e); if (pk || hit) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     RAD.addEventListener('click', e => { const k = pk ? hit || soft(e) : soft(e); if (!pk && !k) return; e.stopImmediatePropagation(); e.preventDefault(); if (k && !(pk && k === 'c')) { key(k); if (pk) O?.send('peek', { full: true }); return; } if (k) { view = 'home'; shown = ''; draw(); return O?.send('peek', { on: false }); } O?.send('peek', { full: true }); }, true);
     // the app keeps the radio on you, out of sight, while you're on a team; off the team it's really switched off
