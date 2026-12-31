@@ -24,7 +24,7 @@ export const saveConf = (c, j) => { const s = { licenseFee: Math.max(0, Math.min
   const st = communities.byId(c.id).settings; st.boats = s; communities.saveSettings(c.id, st); c.settings.boats = s; return { ok: true }; };
 
 // the person a player is right now: their character, or their Roblox account
-const who = (c, user) => { const ch = civ.charOf(c.id, user.id); return { key: personKey(ch ? ch.key : user.roblox_id, ch ? '' : user.roblox_name), name: ch ? `${ch.first} ${ch.last}`.trim() : user.roblox_name || user.name || 'Someone' }; };
+export const who = (c, user) => { const ch = civ.charOf(c.id, user.id); return { key: personKey(ch ? ch.key : user.roblox_id, ch ? '' : user.roblox_name), name: ch ? `${ch.first} ${ch.last}`.trim() : user.roblox_name || user.name || 'Someone' }; };
 const held = (cid, w) => !!q('SELECT 1 FROM civ_boat_licenses WHERE community_id = ? AND who = ?').get(cid, w);
 issuedBy((cid, w, kind) => kind === 'boat' && held(cid, w));
 const rid = w => w.startsWith('r:') ? w.slice(2) : w.startsWith('c') ? w : '';
