@@ -8,7 +8,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS texts (id INTEGER PRIMARY KEY, community_id 
 CREATE INDEX IF NOT EXISTS texts_to ON texts (community_id, to_uid, read_at);
 CREATE INDEX IF NOT EXISTS texts_pair ON texts (community_id, from_uid, to_uid, id);`);
 const q = sql => db.prepare(sql);
-const nameOf = u => u ? (u.roblox_name || u.name || 'Someone') : 'Someone';
+const faceOf = u => u?.avatar || (u?.roblox_id ? `/rbx/avatar/${u.roblox_id}` : null), nameOf = u => u ? (u.roblox_name || u.name || 'Someone') : 'Someone';
 const SENT = new Map();   // user -> times they sent lately, so nobody floods
 
 // everyone they've texted with, newest first, with the last text and how many are unread
@@ -16,7 +16,7 @@ export const threads = (c, me) => {
   const rows = q(`SELECT CASE WHEN from_uid = ? THEN to_uid ELSE from_uid END AS other, MAX(id) AS last FROM texts WHERE community_id = ? AND (from_uid = ? OR to_uid = ?) GROUP BY other ORDER BY last DESC LIMIT 50`)
     .all(me.id, c.id, me.id, me.id);
   return rows.map(r => { const t = q('SELECT * FROM texts WHERE id = ?').get(r.last), u = users.byId(r.other);
-    return { with: r.other, name: nameOf(u), avatar: u?.avatar || null, last: t.body.slice(0, 120), mine: t.from_uid === me.id, at: t.at,
+    return { with: r.other, name: nameOf(u), avatar: faceOf(u), last: t.body.slice(0, 120), mine: t.from_uid === me.id, at: t.at,
       unread: q('SELECT COUNT(*) n FROM texts WHERE community_id = ? AND from_uid = ? AND to_uid = ? AND read_at IS NULL').get(c.id, r.other, me.id).n }; }); };
 export const unread = (c, me) => q('SELECT COUNT(*) n FROM texts WHERE community_id = ? AND to_uid = ? AND read_at IS NULL').get(c.id, me.id).n;
 // one conversation (texts after `after`), which marks theirs as read
@@ -25,7 +25,7 @@ export const thread = (c, me, other, after = 0) => { other = +other; if (!member
     .all(c.id, me.id, other, other, me.id, +after || 0).reverse();
   q('UPDATE texts SET read_at = ? WHERE community_id = ? AND from_uid = ? AND to_uid = ? AND read_at IS NULL').run(Date.now(), c.id, other, me.id);
   const u = users.byId(other), seen = q('SELECT MAX(id) id FROM texts WHERE community_id = ? AND from_uid = ? AND to_uid = ? AND read_at IS NOT NULL').get(c.id, me.id, other).id || 0;
-  return { with: other, name: nameOf(u), avatar: u?.avatar || null, seen, texts: L.map(t => ({ id: t.id, mine: t.from_uid === me.id, body: t.body, at: t.at })) }; };
+  return { with: other, name: nameOf(u), avatar: faceOf(u), seen, texts: L.map(t => ({ id: t.id, mine: t.from_uid === me.id, body: t.body, at: t.at })) }; };
 export const send = (c, me, to, body) => { to = +to; body = String(body || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000);
   if (!body) return { error: 'Type a message first.' }; if (to === me.id) return { error: 'You can’t text yourself.' };
   if (!members.role(c.id, to)) return { error: 'They are not in this server.' };
