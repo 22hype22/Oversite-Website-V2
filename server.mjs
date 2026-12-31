@@ -598,7 +598,7 @@ const communityApi = async (req, res, slug, rest) => {
     if (sub === 'biz/job') return ok(civbiz.startJob(c, user, j, posOf(c, user)));
     if (sub === 'biz/task') return ok(civbiz.takeTask(c, user, j, posOf(c, user)));
     if (sub === 'biz/game') return ok(civbiz.playGame(c, user, j));
-    const BIZ2 = { 'biz/request': civbiz.request, 'biz/respond': civbiz.respond, 'biz/cancel': civbiz.cancelRequest, 'biz/item': civbiz.saveItem, 'biz/buy': civbiz.buy, 'biz/staffx': civbiz.staffx, 'biz/bonus': civbiz.bonus, 'biz/loan': civbiz.loan, 'biz/brand': civbiz.brand, 'biz/ad': civbiz.advertise, 'biz/review': civbiz.review };
+    const BIZ2 = { 'biz/request': civbiz.request, 'biz/respond': civbiz.respond, 'biz/cancel': civbiz.cancelRequest, 'biz/item': civbiz.saveItem, 'biz/buy': civbiz.buy, 'biz/cart': civbiz.checkout, 'biz/pic': civbiz.setPic, 'biz/staffx': civbiz.staffx, 'biz/bonus': civbiz.bonus, 'biz/loan': civbiz.loan, 'biz/brand': civbiz.brand, 'biz/ad': civbiz.advertise, 'biz/review': civbiz.review };
     if (BIZ2[sub]) return ok(BIZ2[sub](c, user, j));
     if (sub === 'biz/admin') { if (!can(role, 'admin')) return json(res, { error: 'Only admins and up can do that.' }, 403); return ok(civ.bizAdmin(c, j)); }
     if (sub === 'prop') { if (!can(role, 'admin')) return json(res, { error: 'Only admins and up can manage homes.' }, 403); return ok(j.drop || j.evict ? civ.dropProp(c, j) : civ.saveProp(c, j)); }

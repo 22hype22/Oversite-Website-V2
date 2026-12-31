@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS civ_items (id INTEGER PRIMARY KEY, biz_id INTEGER NOT
 CREATE TABLE IF NOT EXISTS civ_sales (id INTEGER PRIMARY KEY, biz_id INTEGER NOT NULL REFERENCES civ_biz(id) ON DELETE CASCADE, user_id INTEGER NOT NULL,
   item TEXT NOT NULL, qty INTEGER NOT NULL, amount INTEGER NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS civ_sales_b ON civ_sales (biz_id, at);
+CREATE INDEX IF NOT EXISTS civ_sales_u ON civ_sales (user_id, at);
 CREATE TABLE IF NOT EXISTS civ_reviews (biz_id INTEGER NOT NULL REFERENCES civ_biz(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, stars INTEGER NOT NULL,
   text TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY (biz_id, user_id));`);
 db.exec(`CREATE TABLE IF NOT EXISTS civ_requests (id INTEGER PRIMARY KEY, biz_id INTEGER NOT NULL REFERENCES civ_biz(id) ON DELETE CASCADE, user_id INTEGER NOT NULL,
@@ -134,17 +135,30 @@ export const saveItem = (c, user, j) => { const z = runs(c, user, j.id); if (!z)
   const n = q('SELECT count(*) AS n FROM civ_items WHERE biz_id = ?').get(z.id).n, max = premOf(c, z) ? LIMITS.itemsPrem : LIMITS.items;
   if (n >= max) return { error: `The menu holds ${max} items.${max < LIMITS.itemsPrem ? ` Premium raises it to ${LIMITS.itemsPrem}.` : ''}` };
   q('INSERT INTO civ_items (biz_id, name, about, price, kind, live, meta, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(z.id, v.name, v.about, v.price, v.kind, v.live, v.meta, now()); return { ok: true }; };
-export const buy = (c, user, j) => { const z = biz(c.id, j.id); if (!z) return { error: 'That business is gone.' }; const no = inactive(z); if (no) return no;
-  if (z.owner_id === user.id) return { error: 'You can’t buy from your own business.' };
-  const it = q('SELECT * FROM civ_items WHERE id = ? AND biz_id = ? AND live = 1').get(+j.item || 0, z.id); if (!it) return { error: 'That isn’t on the menu any more.' };
-  if (it.kind !== 'Product') return { error: 'Send a request for that one instead.' };
-  if (z.kind === 'Gun store' && feature(c, 'guncheck')) { const g = background(c, user.id); if (g.felonies || g.warrants) return { error: `${z.name} ran a background check: ${g.felonies ? 'a felony conviction' : 'an active warrant'} means no sale.` };
-    const rid = user.roblox_id, p = feature(c, 'pd_licenses') && rid ? licenseStatus(c.id, rid, '', 'firearm') : 'Valid'; if (p !== 'Valid') return { error: `${z.name} ran a background check: your firearms permit is ${p.toLowerCase()}, so no sale.` }; }
-  const qty = Math.max(1, Math.min(20, Math.round(+j.qty || 1))), total = it.price * qty;
-  if (!openShifts(z.id).length && !(z.online && premOf(c, z))) return { error: `${z.name} is closed. Come back when someone is working.` };
-  ensure(c, user.id); const label = `${it.name}${qty > 1 ? ' ×' + qty : ''}`, m = move(c.id, user.id, -total, 'business', `${label} at ${z.name}`); if (m.error) return m;
-  bizEarn(c.id, z.id, total, `Sale: ${label}`); q('INSERT INTO civ_sales (biz_id, user_id, item, qty, amount, at) VALUES (?, ?, ?, ?, ?, ?)').run(z.id, user.id, it.name, qty, total, now());
-  return { ok: true }; };
+// why this person can't buy this right now, or nothing when they can
+const cantBuy = (c, user, z, it) => { if (!z) return 'That business is gone.'; const no = inactive(z); if (no) return no.error;
+  if (z.owner_id === user.id) return 'You can’t buy from your own business.';
+  if (!it) return 'That isn’t on the menu any more.'; if (it.kind !== 'Product') return 'Send a request for that one instead.';
+  if (z.kind === 'Gun store' && feature(c, 'guncheck')) { const g = background(c, user.id); if (g.felonies || g.warrants) return `${z.name} ran a background check: ${g.felonies ? 'a felony conviction' : 'an active warrant'} means no sale.`;
+    const rid = user.roblox_id, p = feature(c, 'pd_licenses') && rid ? licenseStatus(c.id, rid, '', 'firearm') : 'Valid'; if (p !== 'Valid') return `${z.name} ran a background check: your firearms permit is ${p.toLowerCase()}, so no sale.`; }
+  if (!openShifts(z.id).length && !(z.online && premOf(c, z))) return `${z.name} is closed. Come back when someone is working.`; };
+const onMenu = (z, id) => z && q('SELECT * FROM civ_items WHERE id = ? AND biz_id = ? AND live = 1').get(+id || 0, z.id), qtyOf = n => Math.max(1, Math.min(20, Math.round(+n || 1)));
+const sell = (c, user, z, it, qty) => { const total = it.price * qty, label = `${it.name}${qty > 1 ? ' ×' + qty : ''}`, m = move(c.id, user.id, -total, 'business', `${label} at ${z.name}`); if (m.error) return m;
+  bizEarn(c.id, z.id, total, `Sale: ${label}`); q('INSERT INTO civ_sales (biz_id, user_id, item, qty, amount, at) VALUES (?, ?, ?, ?, ?, ?)').run(z.id, user.id, it.name, qty, total, now()); return { ok: true }; };
+export const buy = (c, user, j) => { const z = biz(c.id, j.id), it = onMenu(z, j.item), no = cantBuy(c, user, z, it); if (no) return { error: no }; ensure(c, user.id); return sell(c, user, z, it, qtyOf(j.qty)); };
+// the phone's cart: anything from any number of shops, paid together. What can't be bought right now stays behind with the reason, and
+// the total is checked before anything is sold, so nobody pays for half a cart
+export const checkout = (c, user, j) => { const seen = new Set(), good = [], failed = [];
+  for (const x of (Array.isArray(j.list) ? j.list : []).slice(0, 40)) { const k = `${+x?.id}:${+x?.item}`; if (!x || seen.has(k)) continue; seen.add(k); const z = biz(c.id, x.id), it = onMenu(z, x.item), no = cantBuy(c, user, z, it);
+    if (no) failed.push({ id: +x.id, item: +x.item, name: it?.name || '', why: no }); else good.push({ z, it, qty: qtyOf(x.qty) }); }
+  if (!good.length) return { error: failed.length ? failed[0].why : 'Your cart is empty.' };
+  const paid = good.reduce((n, g) => n + g.it.price * g.qty, 0), a = ensure(c, user.id); if (a.balance < paid) return { error: `Your cart comes to ${money(paid)}. You have ${money(a.balance)}.` };
+  for (const g of good) { const r = sell(c, user, g.z, g.it, g.qty); if (r.error) return r; }
+  return { ok: true, paid, failed, done: good.map(g => ({ id: g.z.id, item: g.it.id, name: g.it.name, shop: g.z.name, qty: g.qty })) }; };
+// the photo an item shows in the phone's Store (preview/store/<name>.webp): picked by its name there, unless whoever runs the shop chose one
+export const setPic = (c, user, j) => { const z = runs(c, user, j.id); if (!z) return { error: 'That is not your business.' }; const it = q('SELECT * FROM civ_items WHERE id = ? AND biz_id = ?').get(+j.item || 0, z.id); if (!it) return { error: 'That item is gone.' };
+  const pic = String(j.pic || ''); if (pic && !/^[a-z]{2,16}$/.test(pic)) return { error: 'Pick a photo.' }; const meta = metaOf(it); if (pic) meta.pic = pic; else delete meta.pic;
+  q('UPDATE civ_items SET meta = ? WHERE id = ?').run(JSON.stringify(meta), it.id); return { ok: true }; };
 
 // ── Premium: staff roles, commission and bonuses ──
 // title, weekly wage and hourly pay are free; making someone a manager (owner only) and commission are Premium
@@ -344,11 +358,13 @@ const metaOf = i => { try { return JSON.parse(i.meta || '{}'); } catch (e) { ret
 const itemRow = i => ({ id: i.id, name: i.name, about: i.about, price: i.price, kind: i.kind, live: !!i.live, ...metaOf(i) });
 const reviewsOf = (zid, n) => q('SELECT * FROM civ_reviews WHERE biz_id = ? ORDER BY at DESC LIMIT ?').all(zid, n).map(r => ({ who: who(r.user_id), stars: r.stars, text: r.text, at: r.at }));
 export const state = (c, user) => { const t = now(), sp = premium.isPremium(c), me = personal(user.id);
+  // how many of each item were bought in the last 30 days, for the Store's best sellers
+  const sold = {}; for (const r of q('SELECT s.biz_id, s.item, sum(s.qty) AS n FROM civ_sales s JOIN civ_biz b ON b.id = s.biz_id WHERE b.community_id = ? AND s.at >= ? GROUP BY s.biz_id, s.item').all(c.id, t - 30 * DAY)) sold[`${r.biz_id}:${r.item}`] = r.n;
   const shops = q("SELECT * FROM civ_biz WHERE community_id = ? AND status = 'Active' ORDER BY name").all(c.id).map(z => { const prem = premOf(c, z), on = openShifts(z.id).length, works = z.owner_id === user.id || !!staffRow(z.id, user.id);
     const rt = prem ? q('SELECT count(*) AS n, avg(stars) AS a FROM civ_reviews WHERE biz_id = ?').get(z.id) : null;
     return { id: z.id, name: z.name, kind: z.kind, address: z.address, about: z.about, owner: who(z.owner_id), open: on > 0, onShift: on, online: !!(prem && z.online), prem,
       color: prem ? z.color : '', tagline: prem ? z.tagline : '', places: prem ? places(z) : [], ad: prem && z.ad_until > t ? z.ad : '',
-      items: q('SELECT * FROM civ_items WHERE biz_id = ? AND live = 1 ORDER BY kind, price').all(z.id).map(itemRow), works, menu: kindOf(z).menu, ask: kindOf(z).ask || [],
+      items: q('SELECT * FROM civ_items WHERE biz_id = ? AND live = 1 ORDER BY kind, price').all(z.id).map(i => ({ ...itemRow(i), sold: sold[`${z.id}:${i.name}`] || 0 })), works, own: z.owner_id === user.id, runs: !!runs(c, user, z.id), menu: kindOf(z).menu, ask: kindOf(z).ask || [],
       rating: rt && rt.n ? { n: rt.n, avg: Math.round(rt.a * 10) / 10 } : null, reviews: prem ? reviewsOf(z.id, 3) : [],
       canReview: prem && !works && bought(z.id, user.id), mine: prem ? (q('SELECT stars, text FROM civ_reviews WHERE biz_id = ? AND user_id = ?').get(z.id, user.id) || null) : null }; });
   const s = myShift(c.id, user.id), shift = s && { biz: s.biz_id, name: s.name, start: s.start, hourly: staffRow(s.biz_id, user.id)?.hourly || 0 };
@@ -366,9 +382,10 @@ export const state = (c, user) => { const t = now(), sp = premium.isPremium(c), 
     workx[w.biz_id] = { hourly: w.hourly || 0, manager: !!w.manager, commission: w.commission || 0 };
   // requests: the ones they sent, and the queue at every business they work for
   const mine = q('SELECT r.*, b.name AS bname FROM civ_requests r JOIN civ_biz b ON b.id = r.biz_id WHERE b.community_id = ? AND r.user_id = ? ORDER BY r.at DESC LIMIT 10').all(c.id, user.id).map(r => ({ ...reqRow(r), bname: r.bname }));
+  const orders = q('SELECT s.*, b.name AS bname FROM civ_sales s JOIN civ_biz b ON b.id = s.biz_id WHERE b.community_id = ? AND s.user_id = ? ORDER BY s.at DESC, s.id DESC LIMIT 20').all(c.id, user.id).map(s => ({ n: s.id, id: s.biz_id, bname: s.bname, item: s.item, qty: s.qty, amount: s.amount, at: s.at }));
   const queue = {}; for (const z of q('SELECT * FROM civ_biz WHERE community_id = ?').all(c.id).filter(z => worksAt(z, user.id))) {
     queue[z.id] = { name: z.name, kind: z.kind, office: spotOf(z.office), pending: q("SELECT * FROM civ_requests WHERE biz_id = ? AND status = 'Pending' ORDER BY at").all(z.id).map(reqRow),
       done: q("SELECT * FROM civ_requests WHERE biz_id = ? AND status <> 'Pending' ORDER BY decided DESC LIMIT 5").all(z.id).map(reqRow),
       listings: z.kind === 'Real estate' ? q("SELECT * FROM civ_items WHERE biz_id = ? AND kind = 'Listing' ORDER BY price").all(z.id).map(itemRow) : [] }; }
   const pay = conf(c).showpay || 0, boards = {}; for (const z of q('SELECT * FROM civ_biz WHERE community_id = ?').all(c.id).filter(z => worksAt(z, user.id))) boards[z.id] = boardOf(z, user.id).map(e => taskView(z, e, pay));
-  return { shops, shift, bizx, workx, requests: mine, queue, boards, job: jobRow(myJob(c.id, user.id)), done: doneJobs(c.id, user.id), gigs: GIGS, btypes: KINDS, ptypes: PTYPES, showpay: conf(c).showpay || 0, prem: { server: sp, me }, limits: LIMITS, colors: COLORS }; };
+  return { shops, shift, bizx, workx, requests: mine, orders, queue, boards, job: jobRow(myJob(c.id, user.id)), done: doneJobs(c.id, user.id), gigs: GIGS, btypes: KINDS, ptypes: PTYPES, showpay: conf(c).showpay || 0, prem: { server: sp, me }, limits: LIMITS, colors: COLORS }; };

@@ -188,9 +188,9 @@ const ROUTES = [
   [/^pd\//, 'dept_pd'], [/^pd\/search$/, 'pd_lookup'], [/^pd\/records\/delete$/, 'pd_delete'],
   [/^staff\/records/, 'st_records'], [/^staff\/logs$/, 'st_logs'], [/^staff\/rdm/, 'st_rdm'], [/^staff\/joincheck/, 'st_joincheck'], [/^staff\/helpspam/, 'st_modcalls'], [/^staff\/arrests/, 'st_arrests'],
   [/^civ\/autopay$/, 'autopay'], [/^civ\/stolen$/, 'stolen'], [/^civ\/(home|prop|door)$/, 'housing'], [/^civ\/grant$/, 'civ_grant'], [/^civ\/character$/, 'civid'],
-  [/^civ\/biz\/(buy|cancel)$/, 'shops'], [/^civ\/biz\/(request|respond)$/, 'biz_requests'], [/^civ\/biz\/review$/, 'reviews'], [/^civ\/biz\/ad$/, 'ads'],
+  [/^civ\/biz\/(buy|cart|cancel)$/, 'shops'], [/^civ\/biz\/(request|respond)$/, 'biz_requests'], [/^civ\/biz\/review$/, 'reviews'], [/^civ\/biz\/ad$/, 'ads'],
   [/^civ\/biz\/clock$/, 'work'], [/^civ\/(job\/apply|biz\/decide)$/, 'hiring'], [/^civ\/job\/quit$/, 'biz'], [/^civ\/biz\/(task|job|game)$/, 'tasks'],
-  [/^civ\/biz\/(staffx|staff)$/, 'biz_staff'], [/^civ\/biz\/bonus$/, 'biz_bonus'], [/^civ\/biz\/loan$/, 'biz_loans'], [/^civ\/biz\/brand$/, 'biz_brand'], [/^civ\/biz\/item$/, 'biz_menu'],
+  [/^civ\/biz\/(staffx|staff)$/, 'biz_staff'], [/^civ\/biz\/bonus$/, 'biz_bonus'], [/^civ\/biz\/loan$/, 'biz_loans'], [/^civ\/biz\/brand$/, 'biz_brand'], [/^civ\/biz\/(item|pic)$/, 'biz_menu'],
   [/^civ\/biz\/invoice$/, 'invoices'], [/^civ\/biz\/(open|edit|cash|close|spot)$/, 'biz']];
 // every feature a route needs (a lookup also needs the police department)
 export const routeKeys = rest => ROUTES.filter(([re]) => re.test(rest)).map(([, k]) => k);
