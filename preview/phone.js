@@ -109,7 +109,7 @@
     J('over', d => { if (C?.id === d.id) off({ declined: 'Call declined', missed: C.in ? 'Missed call' : 'No answer', gone: 'Call ended', cancelled: 'Call ended' }[d.why] || 'Call ended'); for (const f of on.over || []) f(d); }); for (const n of ['text', 'squawk', 'orbit']) J(n, d => { for (const f of on[n] || []) f(d); }); };
 
   // ── the desktop app ──
-  let set = {}; const got = new Set(); O?.on(m => { if (m.t === 'settings') { set = m.s; document.body.classList.toggle('lite', !!set.lite); const [a, b, c] = String(set.version || '9').split('.').map(Number); document.body.classList.toggle('nosize', a === 1 && b === 4 && c < 13);   /* older apps size from the wrong corner */ } if (m.t === 'leave') leave(); for (const f of got) f(m); }); send('settings');
+  let set = {}; const got = new Set(); O?.on(m => { if (m.t === 'settings') { set = m.s; document.body.classList.toggle('lite', !!set.lite); const [a, b, c] = String(set.version || '9').split('.').map(Number); document.body.classList.toggle('nosize', a === 1 && b === 4 && c < 13);   /* older apps can only size from the bottom right */ } if (m.t === 'leave') leave(); for (const f of got) f(m); }); send('settings');
   const jump = v => { const [id, t] = String(v || '').split(' '); if (Date.now() - t < 6000 && apps.has(id)) open(id); };   // the overlay's menu says which app to open
   addEventListener('storage', e => { if (e.key === 'ovapp.phone' && !window.PARK) jump(e.newValue); });
 

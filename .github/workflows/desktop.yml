@@ -55,6 +55,20 @@ jobs:
           $p = Start-Process -FilePath $exe -PassThru; Start-Sleep 18; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$PWD\shots\screen.png"); if (!$p.WaitForExit(60000)) { Get-Content shots\app.log; $p.Kill(); throw "did not close" }
           Get-Content shots\app.json
           $j = Get-Content shots\app.json | ConvertFrom-Json; if ($j.main -notlike "https://www.oversitescad.com/*") { throw "the CAD did not open: $($j.main)" }; if (!$j.keys) { throw "hotkey not registered" }; if ($j.pane -notlike "on 1*") { throw "glass: $($j.pane)" }; if (!$j.win) { throw "talk key: $($j.why)" }; if (!$j.where -or !$j.seat) { throw "the game's window was not found" }; if ($j.clip -notlike "saved*") { throw "clips: $($j.clip)" }
+      - name: Update it the way the app updates itself
+        shell: pwsh
+        run: |
+          # the same installer offered as a newer version: the installed app has to fetch it, close, install and open again
+          New-Item -ItemType Directory -Force feed | Out-Null; Copy-Item dist\OversiteCAD-Setup.exe feed\
+          (Get-Content dist\latest.yml) -replace '^version: .*', 'version: 99.0.0' | Set-Content feed\latest.yml; Get-Content feed\latest.yml
+          $web = Start-Process python -PassThru -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', 'feed'; Start-Sleep 2
+          $exe = Join-Path $env:LOCALAPPDATA "Programs\oversite-cad\Oversite CAD.exe"; $asar = Join-Path $env:LOCALAPPDATA "Programs\oversite-cad\resources\app.asar"; $was = (Get-Item $asar).CreationTime
+          $env:OVERSITE_SMOKE = Join-Path (Get-Location) "shots\update"; $env:OVERSITE_DATA = Join-Path (Get-Location) "update-data"; $env:OVERSITE_FEED = "http://127.0.0.1:8123"
+          $p = Start-Process -FilePath $exe -PassThru; $env:OVERSITE_SMOKE = ""; $env:OVERSITE_FEED = ""
+          if (!$p.WaitForExit(90000)) { $p.Kill(); throw "it did not close to update" }; $t = Get-Date; Write-Host "closed after $([int]($t - $p.StartTime).TotalSeconds)s"
+          $back = $null; for ($i = 0; $i -lt 60 -and !$back; $i++) { Start-Sleep 1; $back = Get-Process "Oversite CAD" -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -gt $t } | Select-Object -First 1 }
+          if (!$back) { throw "it did not open again" }; Write-Host "open again after $([int]($back.StartTime - $t).TotalSeconds)s"; $now = (Get-Item $asar).CreationTime; Write-Host "files $was -> $now"
+          Get-Process "Oversite CAD" -ErrorAction SilentlyContinue | Stop-Process -Force; $web.Kill(); if ($now -le $was) { throw "nothing was installed" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
