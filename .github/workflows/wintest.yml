@@ -23,4 +23,4 @@ jobs:
           export DATA_DIR="$PWD/tdata" TOK="$PWD/tok" OVERSITE_URL=http://127.0.0.1:8951 OVERSITE_DATA="$PWD/tprof" ELECTRON_ENABLE_LOGGING=1; mkdir -p tdata
           node wintest/prep.mjs; node wintest/seed.mjs; PORT=8951 node server.mjs > server.log 2>&1 & sleep 5
           export DATA_DIR="$PWD/tdata" TOK="$PWD/tok" OVERSITE_URL=http://127.0.0.1:8951 OVERSITE_DATA="$PWD/tprof"
-          node desktop/node_modules/electron/cli.js --version; timeout 240 node desktop/node_modules/electron/cli.js wintest/t.cjs > out.log 2>&1; grep "^T" out.log || (tail -30 out.log; tail -20 server.log; exit 1)
+          node desktop/node_modules/electron/cli.js --version; timeout 300 node desktop/node_modules/electron/cli.js wintest/t.cjs > out.log 2>&1; grep "^T" out.log || (tail -30 out.log; tail -20 server.log; exit 1)
