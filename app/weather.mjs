@@ -50,6 +50,14 @@ export const now = async c => { const p = await where(c); if (!p) return { error
   const v = { place: p.name.split(',')[0], full: p.name, set: p.set, temp: Math.round(j.current?.temperature_2m), unit: f ? 'F' : 'C', code: j.current?.weather_code ?? 0, day: !!j.current?.is_day,
     hi: Math.round(j.daily?.temperature_2m_max?.[0]), lo: Math.round(j.daily?.temperature_2m_min?.[0]), text: TEXT(j.current?.weather_code ?? 0) };
   CACHE.set(key, { at: Date.now(), v }); return v; };
+// the whole forecast for the phone's Weather app: now, the next day by the hour and ten days, in the server's own time zone
+export const full = async c => { const p = await where(c); if (!p) return { error: 'No place for the weather yet.' }; const key = `f:${c.id}:${p.lat},${p.lon}`, hit = CACHE.get(key); if (hit && Date.now() - hit.at < 15 * 60000) return hit.v;
+  const f = FAHRENHEIT.has(p.cc), j = await get(`${API}?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure,precipitation&hourly=temperature_2m,weather_code,is_day,precipitation_probability,uv_index,visibility,dew_point_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max&timezone=auto&forecast_days=10${f ? '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch' : ''}`);
+  const C = j.current || {}, H = j.hourly || {}, D = j.daily || {}, r = Math.round, at = Math.max(0, (H.time || []).findIndex(t => t.slice(0, 13) === String(C.time).slice(0, 13)));
+  const v = { place: p.name.split(',')[0], full: p.name, set: p.set, unit: f ? 'F' : 'C', temp: r(C.temperature_2m), code: C.weather_code ?? 0, day: !!C.is_day, text: TEXT(C.weather_code ?? 0), feels: r(C.apparent_temperature), hum: r(C.relative_humidity_2m), wind: r(C.wind_speed_10m), dir: r(C.wind_direction_10m), gust: r(C.wind_gusts_10m), wu: f ? 'mph' : 'km/h', press: r(C.surface_pressure), rain: C.precipitation ?? 0, ru: f ? 'in' : 'mm', time: C.time,
+    uv: r(H.uv_index?.[at] ?? 0), vis: H.visibility?.[at] ?? null, dew: r(H.dew_point_2m?.[at] ?? 0), hours: (H.time || []).slice(at, at + 25).map((t, i) => ({ t, temp: r(H.temperature_2m[at + i]), code: H.weather_code[at + i], day: !!H.is_day[at + i], pop: H.precipitation_probability?.[at + i] ?? 0 })),
+    days: (D.time || []).map((t, i) => ({ t, code: D.weather_code[i], hi: r(D.temperature_2m_max[i]), lo: r(D.temperature_2m_min[i]), pop: D.precipitation_probability_max?.[i] ?? 0, rise: D.sunrise[i], down: D.sunset[i] })) };
+  CACHE.set(key, { at: Date.now(), v }); return v; };
 // the owner sets where the server is (empty: back to the guess)
 export const setPlace = async (c, q) => { const st = communities.byId(c.id).settings;
   if (!String(q || '').trim()) { delete st.weather; communities.saveSettings(c.id, st); c.settings.weather = undefined; return { ok: true }; }

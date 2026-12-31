@@ -5,7 +5,7 @@ const { mkdirSync, readdirSync, statSync, writeFileSync } = require('fs');
 const { join } = require('path');
 const win = require('./win.cjs');
 let rec = null, state = 'off', on = false, opt = {}, look = 0, note = () => {}, saving = null, err = '';
-const DIR = () => process.env.OVERSITE_CLIPS || join(app.getPath('videos'), 'Oversite Clips'), NAME = /^[\w .-]{1,80}\.mp4$/;
+const DIR = () => process.env.OVERSITE_CLIPS || join(app.getPath('videos'), 'Oversite Clips'), NAME = /^[\w .-]{1,80}\.(mp4|webm)$/;
 const set = (s, e = '') => { if (s === state && e === err) return; state = s; err = e; note(); };
 const gameSource = async () => { const L = await desktopCapturer.getSources({ types: [process.env.OVERSITE_CLIPS ? 'screen' : 'window'], thumbnailSize: { width: 0, height: 0 } }); return process.env.OVERSITE_CLIPS ? L[0] : L.find(x => /^roblox$/i.test(x.name)); };   // (the tests record a screen)
 const stop = () => { if (rec && !rec.isDestroyed()) rec.destroy(); rec = null; };

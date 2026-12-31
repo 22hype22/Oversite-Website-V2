@@ -51,6 +51,7 @@ import * as divisions from './app/divisions.mjs';
 import * as duty from './app/duty.mjs';
 import * as monitors from './app/monitors.mjs';
 import * as weather from './app/weather.mjs';
+import * as civphone from './app/civphone.mjs';
 import * as texts from './app/texts.mjs';
 import * as court from './app/court.mjs';
 import * as cmdq from './app/cmdqueue.mjs';
@@ -67,7 +68,7 @@ import * as push from './app/push.mjs';
 import { appPage, WINDOWS } from './app/phone.mjs';
 import * as deskgate from './app/deskgate.mjs';
 import { laptopPage } from './app/laptop.mjs';
-import { deskPage, downloadPage, phoneWindow, INSTALLER } from './app/desk.mjs';
+import { deskPage, downloadPage, phonePage, INSTALLER } from './app/desk.mjs';
 import * as mdtprefs from './app/mdtprefs.mjs';
 import * as supporter from './app/supporter.mjs';
 import * as staffhub from './app/staffhub.mjs';
@@ -790,12 +791,22 @@ const communityApi = async (req, res, slug, rest) => {
     if (rest === 'texts/unread' && M === 'GET') return json(res, { unread: texts.unread(c, user) });
     if (rest === 'texts/with' && M === 'GET') { const r = texts.thread(c, user, qs.get('id'), qs.get('after')); return json(res, r, r.error ? 404 : 200); }
     if (rest === 'texts/people' && M === 'GET') return json(res, { people: texts.people(c, user, qs.get('q')) });
-    if (rest === 'texts/send' && M === 'POST') { const j = await jsonBody(req), r = texts.send(c, user, j.to, j.body); if (r.ok) push.text(c, user.roblox_name || user.name || 'Someone', +j.to, j.body).catch(() => {}); return json(res, r, r.error ? 400 : 200); }
+    if (rest === 'texts/send' && M === 'POST') { const j = await jsonBody(req), r = texts.send(c, user, j.to, j.body); if (r.ok) civphone.texted(c, user.id, +j.to, j.body); if (r.ok) push.text(c, user.roblox_name || user.name || 'Someone', +j.to, j.body).catch(() => {}); return json(res, r, r.error ? 400 : 200); }
     return json(res, { error: 'Not found.' }, 404); }
   // 911 from the desktop app (preview/deskwin.js): from where you stand in game, or a place you type; it goes on the Dispatch board like any other
   if (rest === 'desk/911' && M === 'POST') { if (!deskgate.canSee(user) || !features.on(c, 'calls')) return json(res, { error: 'This server doesn’t take 911 calls here.' }, 403); if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
     const j = await jsonBody(req), here = j.here ? posOf(c, user) : null; if (j.here && !here) return json(res, { error: 'You’re not in the server right now, so type where it is.' }, 400);
     const r = civ.call911(c, user, { dept: j.dept, details: j.details, location: here ? here.label || 'Caller’s location' : j.location }, here); return json(res, r, r.error ? 400 : 200); }
+  // the overlay's phone (app/civphone.mjs): Squawk, Orbit, calls, the translator and the full forecast. Hidden with the rest of the Windows app
+  if (rest.startsWith('phone/') && rest !== 'phone/where' && rest !== 'phone/postals') { if (!deskgate.canSee(user)) return json(res, { error: 'Not found.' }, 404); if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
+    const qs = new URL(req.url, 'http://x').searchParams, sub = rest.slice(6), mod = can(role, 'mod'), out = r => json(res, r, r.error ? 400 : 200), off = mapOff(c), at = u => { const p = u && posOf(c, u); return p ? { x: p.x + off[0], z: p.z + off[1], label: p.label } : null; };
+    if (M === 'GET') { if (sub === 'live') return civphone.live(req, res, c, user); if (sub === 'recents') return json(res, { calls: civphone.recents(c, user) }); if (sub === 'contacts') return json(res, { people: civphone.contacts(c, user) }); if (sub === 'feed') return json(res, civphone.feed(c, user, mod, qs)); if (sub === 'thread') return out(civphone.thread(c, user, mod, qs.get('id')));
+      if (sub === 'friends') return json(res, civphone.friends(c, user, at)); if (sub === 'langs') return json(res, { langs: civphone.LANGS });
+      if (sub === 'img') { const b = civphone.image(c, String(qs.get('f') || '')); if (!b) return json(res, { error: 'Not found.' }, 404); res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': b.length, 'cache-control': 'private, max-age=604800', 'x-content-type-options': 'nosniff' }); return res.end(b); }
+      if (sub === 'weather') { try { return out({ ...await weather.full(c), canSet: can(role, 'co_owner') }); } catch (e) { return json(res, { error: 'The weather is unavailable right now.' }, 502); } } }
+    if (M === 'POST') { let j = {}; try { j = JSON.parse(await body(req, sub === 'post' ? 1.3e6 : 1e5) || '{}'); } catch (e) {}
+      if (sub === 'call') return out(civphone.call(c, user, j)); if (sub === 'post') return out(await civphone.post(c, user, j)); if (sub === 'like') return out(civphone.like(c, user, j)); if (sub === 'drop') return out(civphone.drop(c, user, mod, j)); if (sub === 'flag') return out(civphone.flag(c, user, j)); if (sub === 'friend') return out(civphone.friend(c, user, j)); if (sub === 'translate') return out(await civphone.translate(user, j)); }
+    return json(res, { error: 'Not found.' }, 404); }
   // the Civilian phone's Maps: where you are in game right now (on the 2D map picture, 5355 across), and the postals
   if (rest === 'phone/where' && M === 'GET') { if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
     if (!user.roblox_id) return json(res, { linked: false });
@@ -1466,7 +1477,7 @@ const route = async (req, res) => {
   if (path === '/download') return page(res, downloadPage({ logo: LOGO, user: auth.currentUser(req) }));
   if (path === '/download/windows') return deskgate.HIDDEN ? (deskgate.send(res) || msg(res, auth.currentUser(req), 'Not ready yet', 'The installer is still being fetched. Try again in a minute.', { href: '/download', label: 'Back' }, 503)) : redirect(res, INSTALLER);
   if (path === '/desk') { const user = auth.currentUser(req); if (!user) return redirect(res, '/?next=/desk'); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/desk')}`);
-    if (url.searchParams.get('w') === 'phone') { const { c, role, oversight } = await access(req, url.searchParams.get('s') || ''); if (!c || !role || c.suspended || oversight) return html(res, deskPage({ user, w: 'nophone', servers: [] })); return html(res, phoneWindow(mapPage(c, user, role, false, await discordlink.locksFor(c, user, role)))); }
+    if (url.searchParams.get('w') === 'phone') { const { c, role, oversight } = await access(req, url.searchParams.get('s') || ''); if (!c || !role || c.suspended || oversight) return html(res, deskPage({ user, w: 'nophone', servers: [] })); return html(res, phonePage({ slug: c.slug, name: c.name, me: user.roblox_name || user.name || '', avatar: user.avatar || '', uid: user.id, game: gameOf(c), units: unitsOf(c), currency: c.settings.currency || '$', license: licenseCfg(c) })); }
     if (url.searchParams.get('w') === 'laptop') return html(res, laptopPage({ user, servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name })) }));
     return html(res, deskPage({ user, g: url.searchParams.get('g') === '1', w: url.searchParams.get('w') || '', servers: communities.forUser(user.id).filter(x => !communities.byId(x.id)?.suspended).map(x => ({ slug: x.slug, name: x.name, icon: /custom|discord/.test(profile.iconSource(communities.byId(x.id))?.kind) })) })); }   // icon: it has one of its own (not its owner's face)
   if (path === '/app') { const user = auth.currentUser(req); if (!user) return redirect(res, `/?next=${encodeURIComponent(url.pathname + url.search)}`); if (!user.roblox_name) return redirect(res, `/dashboard?link=${encodeURIComponent('/app')}`);

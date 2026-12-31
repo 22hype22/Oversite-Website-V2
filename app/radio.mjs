@@ -5,7 +5,7 @@
 // join the channel as listeners (they hear it, can't talk, and don't show as on the channel).
 import { earpiece } from './earpiece.mjs';
 export const CHANNELS = { pd: 'Police', fd: 'Fire', dot: 'DOT', all: 'All units' };
-const ICE = () => { const s = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+export const ICE = () => { const s = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
   if (process.env.VOICE_TURN_URL) s.push({ urls: process.env.VOICE_TURN_URL.split(','), username: process.env.VOICE_TURN_USER || '', credential: process.env.VOICE_TURN_PASS || '' }); return s; };
 const rooms = new Map();   // `${community}:${channel}` -> { peers: Map<uid, { uid, name, unit, res }>, floor: { uid, name, at } | null }
 const send = (res, ev, data) => { try { res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`); } catch (e) {} };

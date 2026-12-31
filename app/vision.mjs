@@ -26,6 +26,9 @@ export const check = async k => { try { await new Anthropic({ apiKey: k, maxRetr
     if (e instanceof Anthropic.RateLimitError) return { ok: true };
     return { error: 'Anthropic didn’t answer. Try again in a minute.' }; } };
 export const EVERY_MS = EVERY;
+// a short answer in plain text (the phone's translator); '' when no key is set
+export const ask = async (system, text) => { const cl = api(); if (!cl) return ''; const r = await cl.messages.create({ model: MODEL, max_tokens: 900, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, system, messages: [{ role: 'user', content: text }] });
+  return r.stop_reason === 'refusal' ? '' : r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim(); };
 
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const SYSTEM = `You look at one frame of someone playing Emergency Response: Liberty County (ER:LC) on Roblox, captured from their screen, and report only what is actually visible.
