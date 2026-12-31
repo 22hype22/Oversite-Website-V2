@@ -4,6 +4,8 @@
 // (desktop/main.cjs) gives window.osd; opened in a normal browser the same bar shows at the bottom of the page and opens small windows.
 (() => { const A = window.APP, O = window.osd, B = document.body, esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+  // the ring around a button is for people using Tab. Windows also asks for one when it hands the keyboard back to this window, so it's only drawn after Tab
+  addEventListener('keydown', e => { if (e.key === 'Tab') document.body.classList.add('kb'); }, true); addEventListener('pointerdown', () => document.body.classList.remove('kb'), true);
   const send = (c, d) => O?.send(c, d), svg = (p, f) => `<svg viewBox="0 0 24 24" ${f ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${p}</svg>`;
   const X = svg('<path d="m6 6 12 12M18 6 6 18"/>');
   // moving a window by a handle: the app follows the mouse until it's let go
@@ -86,7 +88,7 @@
   // the wider bar goes when the mouse does; the open menu stays until you close it
   const leave = ms => { clearTimeout(ht); ht = setTimeout(() => { if (!over && !from && state === 1) go(0); }, ms); }, enter = v => { if (v === over) return; over = v; if (warm) return; clearTimeout(ht); if (v) { if (!state) go(1); } else if (state) { leave(240); } };
   K.addEventListener('pointerenter', e => { if (!F && e.pointerType !== 'touch') enter(true); }); K.addEventListener('pointerleave', e => { if (!F && e.pointerType !== 'touch' && !from) enter(false); });   // the app says so itself (over): it knows where the mouse is even when the game has it
-  P.addEventListener('focus', () => { if (!state && P.matches(':focus-visible')) go(1); }); P.addEventListener('blur', () => { if (state === 1 && !over) go(0); });
+  P.addEventListener('focus', () => { if (!state && B.classList.contains('kb')) go(1); }); P.addEventListener('blur', () => { if (state === 1 && !over) go(0); });
   // The first time it grows, the lettering and picture only the bigger bar uses would load, and be drawn for the first time, half way through
   // the move, and it would jump. So it goes through every size once as it starts, too faint to see, and only then shows itself
   if (warm) (async () => { const nap = ms => new Promise(r => setTimeout(r, ms)), pic = K.querySelector('.av img'); W.style.opacity = '.012';
