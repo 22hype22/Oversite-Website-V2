@@ -1,10 +1,18 @@
-// Dispatch radio: push-to-talk channels in the CAD, one per department plus one for all units. Everyone on a channel keeps
+// Dispatch radio: push-to-talk talkgroups in the CAD, laid out like a real handheld: three zones of sixteen. Everyone on a channel keeps
 // a connection to everyone else (WebRTC, browser to browser, like proximity voice); audio only flows while someone holds
 // the talk button. This side relays the connection setup, says who joined or left, and keeps the floor: one talker at a time.
 // Someone without an earpiece on their Roblox avatar has their radio out loud: people near them in game, in proximity voice,
 // join the channel as listeners (they hear it, can't talk, and don't show as on the channel).
 import { earpiece } from './earpiece.mjs';
-export const CHANNELS = { pd: 'Police', fd: 'Fire', dot: 'DOT', all: 'All units' };
+// the radio's plan: the middle knob picks the zone, the big one the position. The same name in two zones is the same talkgroup, so a
+// department can talk on every talkgroup in its own zone, and that's what lets fire and police meet on LAW MAIN or MA TAC 1
+export const PLAN = {
+  fd: ['FIRE MAIN', 'FIRE OPS 1', 'FIRE OPS 2', 'FIRE TAC 1', 'FIRE TAC 2', 'FIRE CMD', 'EMS MAIN', 'EMS TAC', 'LAW MAIN', 'LAW TAC', 'DOT MAIN', 'DOT OPS', 'EVENT 1', 'MA CALL', 'MA TAC 1', 'MA TAC 2'],
+  pd: ['LAW MAIN', 'LAW OPS 1', 'LAW OPS 2', 'LAW TAC', 'LAW TAC 2', 'LAW CMD', 'TRAFFIC', 'PURSUIT', 'FIRE MAIN', 'FIRE OPS 1', 'EMS MAIN', 'DOT MAIN', 'EVENT 1', 'MA CALL', 'MA TAC 1', 'MA TAC 2'],
+  dot: ['DOT MAIN', 'DOT OPS', 'DOT OPS 2', 'DOT TAC 1', 'DOT TAC 2', 'DOT CMD', 'TOW MAIN', 'TOW OPS', 'LAW MAIN', 'TRAFFIC', 'FIRE MAIN', 'EMS MAIN', 'EVENT 1', 'MA CALL', 'MA TAC 1', 'MA TAC 2'] };
+export const idOfName = n => n.toLowerCase().replace(/ /g, '');
+// what each talkgroup is called and which departments have it in their zone
+export const GROUPS = new Map(); for (const [z, L] of Object.entries(PLAN)) for (const name of L) { const id = idOfName(name), g = GROUPS.get(id); if (g) g.depts.push(z); else GROUPS.set(id, { name, depts: [z] }); }
 export const ICE = () => { const s = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
   if (process.env.VOICE_TURN_URL) s.push({ urls: process.env.VOICE_TURN_URL.split(','), username: process.env.VOICE_TURN_USER || '', credential: process.env.VOICE_TURN_PASS || '' }); return s; };
 const rooms = new Map();   // `${community}:${channel}` -> { peers: Map<uid, { uid, name, unit, res }>, floor: { uid, name, at } | null }
@@ -12,7 +20,7 @@ const send = (res, ev, data) => { try { res.write(`event: ${ev}\ndata: ${JSON.st
 const all = (room, ev, data, except) => { for (const p of room.peers.values()) if (p.uid !== except) send(p.res, ev, data); };
 const floorOf = room => room.floor && Date.now() - room.floor.at < 30000 ? room.floor : (room.floor = null);   // a stuck talk button lets go after 30 s
 
-const idOf = (user, listen) => (listen ? 'L' : '') + user.id;   // a listener is a separate peer, so the same person can be on the radio and overhear another channel
+const idOf = (user, listen) => (listen === 'scan' ? 'S' : listen ? 'L' : '') + user.id;   // a listener is a separate peer, so the same person can be on one channel, scan others and overhear one more
 export const join = (req, res, c, user, ch, unit, listen = false) => { const k = `${c.id}:${ch}`; let room = rooms.get(k); if (!room) rooms.set(k, room = { peers: new Map(), floor: null });
   const uid = idOf(user, listen), old = room.peers.get(uid); if (old) { send(old.res, 'replaced', {}); try { old.res.end(); } catch (e) {} }
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' }); res.write('retry: 3000\n\n');

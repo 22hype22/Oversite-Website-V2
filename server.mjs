@@ -327,20 +327,20 @@ const communityApi = async (req, res, slug, rest) => {
     if (rest === 'calls/history/one') { const r = callhist.get(c.id, String(qs.get('key') || '')); return r && r.received >= cut ? json(res, { call: r }) : json(res, { error: 'That call isn’t on file.' }, 404); }
     const L = callhist.list(c.id, { q: qs.get('q') || '', days: Math.max(0, Math.min(400, +qs.get('days') || 0)), unit: qs.get('unit') || '', cut, before: +qs.get('before') || 0 });
     return json(res, { calls: L.slice(0, 100), more: L.length > 100, freeDays: prem ? 0 : callhist.FREE_DAYS }); }
-  // dispatch radio: a channel is for players on that department's team in game (server staff can use any), All units for any department
-  if (rest.startsWith('radio/')) { const qs = new URL(req.url, 'http://x').searchParams, j = M === 'POST' ? await jsonBody(req) : {}, ch = String(qs.get('ch') || j.ch || '');
+  // dispatch radio: a talkgroup is for players whose department has it in its zone (server staff can use any)
+  if (rest.startsWith('radio/')) { const qs = new URL(req.url, 'http://x').searchParams, j = M === 'POST' ? await jsonBody(req) : {}, ch = String(qs.get('ch') || j.ch || ''), tg = radio.GROUPS.get(ch), scan = qs.get('scan') === '1' || !!j.scan;
     if (!bots.hasOversite(c, 'dispatch')) return json(res, { error: 'The radio comes with the Oversite Dispatch bot. The server’s owner links it in Settings, under Bots.', needBot: true }, 403);
-    if (!radio.CHANNELS[ch]) return json(res, { error: 'There is no such channel.' }, 400);
+    if (!tg) return json(res, { error: 'There is no such channel.' }, 400);
     // overhearing someone's radio in proximity voice: listen only, and only while one is out loud nearby
     if (qs.get('listen') === '1' || j.listen) { if (!voice.canOverhear(c.id, user, ch)) return json(res, { error: 'No radio near you.' }, 403);
       if (rest === 'radio/join' && M === 'GET') return radio.join(req, res, c, user, ch, '', true);
       if (rest === 'radio/signal' && M === 'POST') { const r = radio.signal(c, user, ch, j.to, j.data, true); return json(res, r, r.error ? 400 : 200); }
-      return json(res, { error: 'Listeners can’t talk.' }, 403); } if (ch !== 'all' && !features.on(c, 'dept_' + ch)) return off('dept_' + ch);
+      return json(res, { error: 'Listeners can’t talk.' }, 403); }
     if (!can(role, 'mod')) { const side = liveSide(c, user); if (side === 'civ') return json(res, { error: 'Radio is for department players. You’re on the civilian team in game.' }, 403);
-      if (ch !== 'all' && side !== undefined && side !== ch) return json(res, { error: `The ${radio.CHANNELS[ch]} channel is for players on that team in game.` }, 403);
-      const no = ch !== 'all' && await lockedOut(c, user, role, ch); if (no) return json(res, { error: no, locked: ch }, 403); }
-    if (rest === 'radio/join' && M === 'GET') return radio.join(req, res, c, user, ch, qs.get('unit'));
-    if (rest === 'radio/signal' && M === 'POST') { const r = radio.signal(c, user, ch, j.to, j.data); return json(res, r, r.error ? 400 : 200); }
+      if (side !== undefined && !tg.depts.includes(side)) return json(res, { error: `${tg.name} isn’t in your department’s zone.` }, 403);
+      const dep = side || tg.depts[0]; if (!features.on(c, 'dept_' + dep)) return off('dept_' + dep); const no = await lockedOut(c, user, role, dep); if (no) return json(res, { error: no, locked: dep }, 403); }
+    if (rest === 'radio/join' && M === 'GET') return radio.join(req, res, c, user, ch, qs.get('unit'), scan && 'scan');
+    if (rest === 'radio/signal' && M === 'POST') { const r = radio.signal(c, user, ch, j.to, j.data, scan && 'scan'); return json(res, r, r.error ? 400 : 200); }
     if (rest === 'radio/talk' && M === 'POST') { const r = radio.talk(c, user, ch, !!j.on); return json(res, r, r.error ? 400 : 200); }
     return json(res, { error: 'Not found.' }, 404); }
   // Settings → Insights: activity, departments, records, the economy and moderation over 7 or 30 days
