@@ -84,7 +84,7 @@ import * as squash from './app/squash.mjs';
 import * as indexes from './app/indexes.mjs';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import * as automations from './app/automations.mjs';
-import * as radio from './app/radio.mjs';
+import * as radio from './app/radio.mjs'; import * as airvoice from './app/airvoice.mjs';
 import * as insights from './app/insights.mjs';
 import * as discordbot from './app/discordbot.mjs';
 import * as activity from './app/activity.mjs';
@@ -330,6 +330,9 @@ const communityApi = async (req, res, slug, rest) => {
   // dispatch radio: a talkgroup is for players whose department has it in its zone (server staff can use any)
   if (rest.startsWith('radio/')) { const qs = new URL(req.url, 'http://x').searchParams, j = M === 'POST' ? await jsonBody(req) : {}, ch = String(qs.get('ch') || j.ch || ''), tg = radio.GROUPS.get(ch), scan = qs.get('scan') === '1' || !!j.scan;
     if (!bots.hasOversite(c, 'dispatch')) return json(res, { error: 'The radio comes with the Oversite Dispatch bot. The server’s owner links it in Settings, under Bots.', needBot: true }, 403);
+    // dispatch reading a call out, in the voice of the server's Dispatch bot
+    if (rest === 'radio/say' && M === 'GET') { if (!can(role, 'mod') && ['civ', undefined].includes(liveSide(c, user))) return json(res, { error: 'Radio is for department players.' }, 403); if (civphone.often('say' + user.id, 30, 60000)) return json(res, { error: 'Too many at once.' }, 429);
+      const b = await airvoice.line(c, { kind: qs.get('k'), dept: qs.get('d'), key: qs.get('key'), unit: qs.get('unit') }); if (!b) { res.writeHead(204); return res.end(); } res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': b.length, 'cache-control': 'private, max-age=3600' }); return res.end(b); }
     if (!tg) return json(res, { error: 'There is no such channel.' }, 400);
     // overhearing someone's radio in proximity voice: listen only, and only while one is out loud nearby
     if (qs.get('listen') === '1' || j.listen) { if (!voice.canOverhear(c.id, user, ch)) return json(res, { error: 'No radio near you.' }, 403);

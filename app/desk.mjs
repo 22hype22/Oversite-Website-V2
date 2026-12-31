@@ -58,7 +58,7 @@ body{--bg:rgba(17,17,20,.84);--pn:rgba(14,14,17,.55);--cd:rgba(43,44,50,.94);--c
 const WINS = ['clips', 'radio', 'notes', 'hud', 'sos', 'nophone'];
 
 export const deskPage = ({ user, servers, w, g, app, pf = null }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Oversite overlay</title><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><style>${CSS}</style></head><body${g ? ' class="g"' : ''}>
-<script>window.APP=${JSON.stringify({ app: app || '', me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' || WINS.includes(w) ? w : '', pf, ...(w === 'radio' && { plan: PLAN }) }).replace(/</g, '\\u003c')}</script><script src="/phone-time.js?v=${PV}"></script><script src="/mdt-setup.js?v=4"></script><script src="/${WINS.includes(w) ? 'deskwin.js?v=9' : 'desk.js?v=36'}"></script>${w ? '' : `<script src="/phone-lang.js?v=${PV}"></script>`}</body></html>`;
+<script>window.APP=${JSON.stringify({ app: app || '', me: user.roblox_name || '', rid: String(user.roblox_id || ''), servers, w: w === 'settings' || WINS.includes(w) ? w : '', pf, ...(w === 'radio' && { plan: PLAN }) }).replace(/</g, '\\u003c')}</script><script src="/phone-time.js?v=${PV}"></script><script src="/mdt-setup.js?v=4"></script><script src="/${WINS.includes(w) ? 'deskwin.js?v=10' : 'desk.js?v=36'}"></script>${w ? '' : `<script src="/phone-lang.js?v=${PV}"></script>`}</body></html>`;
 
 // The phone in the overlay (preview/phone.js draws it; phone-apps.js, phone-maps.js and phone-life.js are its apps). A page of its own, without
 // the CAD around it, so it costs next to nothing beside the game.
