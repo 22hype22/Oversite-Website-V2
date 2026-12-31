@@ -409,3 +409,5 @@ button,input,textarea,select{font:inherit;letter-spacing:inherit;color:inherit}b
 #setup :disabled{opacity:1}
 .su-n.w{margin-top:9px;background:#fff;color:#000;box-shadow:inset 0 0 0 .7px rgba(0,0,0,.14),0 2px 10px rgba(0,0,0,.03)}.su-z{left:auto;right:14px;padding:0}.su-z svg{width:19px;height:19px}.whl>div{cursor:grab;touch-action:pan-y}
 .st-i{display:block;margin:20px auto 0;padding:8px 14px;font-size:13px;color:#6A6A72;transition:color .2s}.st-i:active{color:#fff}@media(hover:hover){.st-i:hover{color:#B4B4BC}}
+#in *{scrollbar-width:none!important}#in ::-webkit-scrollbar{display:none!important}
+.sbr{position:absolute;top:0;width:13px;z-index:95;opacity:0;pointer-events:none;touch-action:none;transition:opacity .35s}.sbr.on{opacity:1;pointer-events:auto;transition-duration:.12s}.sbr i{position:absolute;right:3px;top:0;bottom:0;width:3px;border-radius:4px;background:rgba(255,255,255,.42);transition:width .15s,background-color .15s}.sbr.dk i{background:rgba(0,0,0,.34)}.sbr.hd i,.sbr:hover i{width:6px;background:rgba(255,255,255,.62)}.sbr.dk.hd i,.sbr.dk:hover i{background:rgba(0,0,0,.5)}
