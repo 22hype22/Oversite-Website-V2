@@ -49,6 +49,8 @@ export const DAY = 864e5, WEEK = 7 * DAY;
 export const GDAY = DAY, GWEEK = WEEK;
 try { db.exec('ALTER TABLE civ_biz ADD COLUMN paid_rw INTEGER'); } catch (e) {}
 try { db.exec('ALTER TABLE civ_biz ADD COLUMN fee INTEGER NOT NULL DEFAULT 0'); } catch (e) {}   // what registering cost, handed back if staff turn it down
+// the job ad: what the work is called, the weekly pay on offer (0 and 0 = not said), and when hiring was switched on
+for (const x of ["role TEXT NOT NULL DEFAULT ''", 'pay_lo INTEGER NOT NULL DEFAULT 0', 'pay_hi INTEGER NOT NULL DEFAULT 0', 'posted INTEGER NOT NULL DEFAULT 0']) try { db.exec('ALTER TABLE civ_biz ADD COLUMN ' + x); } catch (e) {}
 // a car is billed only once its owner registers it (own). The first time this runs, the car bills from the old rule
 // (every car driven) are dropped and every car's papers are set good again.
 try { db.exec('ALTER TABLE pd_vehicles ADD COLUMN own INTEGER NOT NULL DEFAULT 0'); db.exec('ALTER TABLE pd_vehicles ADD COLUMN own_at INTEGER NOT NULL DEFAULT 0');
@@ -308,7 +310,13 @@ export const openBiz = (c, user, j) => { const cf = conf(c), name = T(j.name, 50
 export const editBiz = (c, user, j) => { const z = mine(c, user, j.id); if (!z) return { error: 'That is not your business.' };
   const r = { felony: !!j.felony, clean: Math.max(0, Math.min(365, Math.round(+j.clean || 0))), warrants: !!j.warrants, license: !!j.license, debt: !!j.debt };
   q('UPDATE civ_biz SET kind = ?, address = ?, about = ?, hiring = ?, reqs = ? WHERE id = ?').run(BIZ_KINDS.includes(j.kind) ? j.kind : z.kind, T(j.address, 80), T(j.about, 300), j.hiring ? 1 : 0, JSON.stringify(r), z.id);
-  return { ok: true }; };
+  jobAd(z, { ...j, on: j.hiring }); return { ok: true }; };
+const pays = v => Math.max(0, Math.min(1e6, Math.round(+v || 0)));
+// what isn't sent stays as it is
+const jobAd = (z, j) => { let lo = j.lo === undefined ? z.pay_lo : pays(j.lo), hi = j.hi === undefined ? z.pay_hi : pays(j.hi); if (hi && lo > hi) [lo, hi] = [hi, lo];
+  q('UPDATE civ_biz SET role = ?, pay_lo = ?, pay_hi = ?, posted = ? WHERE id = ?').run(j.role === undefined ? z.role : T(j.role, 40), lo, hi, j.on && !z.hiring ? now() : z.posted, z.id); };
+// the same ad from the phone's Jobs app
+export const setAd = (c, user, j) => { const z = mine(c, user, j.id); if (!z) return { error: 'That is not your business.' }; q('UPDATE civ_biz SET hiring = ?, about = ? WHERE id = ?').run(j.on ? 1 : 0, j.about === undefined ? z.about : T(j.about, 300), z.id); jobAd(z, j); return { ok: true }; };
 // money between the owner's own account and the business's: positive puts money in, negative takes it out
 export const bizCash = (c, user, j) => { const z = mine(c, user, j.id); if (!z) return { error: 'That is not your business.' }; const a = Math.round(+j.amount);
   if (!Number.isFinite(a) || !a) return { error: 'Enter an amount.' };
@@ -395,13 +403,13 @@ export const state = (c, user, isAdmin, live = null) => { const cf = conf(c); if
   const props = isAdmin ? q('SELECT p.*, coalesce(u.roblox_name, u.name) AS who FROM civ_props p LEFT JOIN users u ON u.id = p.owner_id WHERE p.community_id = ? ORDER BY p.name').all(c.id).map(p => ({ ...propRow(p), who: p.who || '' })) : undefined;
   const me = background(c, user.id);
   const jobs = q('SELECT * FROM civ_biz WHERE community_id = ? AND hiring = 1 AND status = ? ORDER BY name').all(c.id, 'Active').map(z => { const r = reqsOf(z);
-    return { id: z.id, name: z.name, kind: z.kind, address: z.address, about: z.about, reqs: reqText(r), blocked: failing(r, me), own: z.owner_id === user.id }; });
+    return { id: z.id, name: z.name, kind: z.kind, address: z.address, about: z.about, role: z.role, lo: z.pay_lo, hi: z.pay_hi, posted: z.posted, staff: q('SELECT count(*) AS n FROM civ_staff WHERE biz_id = ?').get(z.id).n, reqs: reqText(r), blocked: failing(r, me), own: z.owner_id === user.id }; });
   const work = q('SELECT s.*, b.name, b.kind FROM civ_staff s JOIN civ_biz b ON b.id = s.biz_id WHERE b.community_id = ? AND s.user_id = ?').all(c.id, user.id).map(w => ({ id: w.biz_id, name: w.name, kind: w.kind, title: w.title, wage: w.wage, hired: w.hired }));
-  const apps = q('SELECT a.id, a.status, a.at, b.name FROM civ_apps a JOIN civ_biz b ON b.id = a.biz_id WHERE b.community_id = ? AND a.user_id = ? ORDER BY a.at DESC LIMIT 10').all(c.id, user.id);
+  const apps = q('SELECT a.id, a.status, a.at, a.decided, a.biz_id AS biz, b.name, b.role, b.kind FROM civ_apps a JOIN civ_biz b ON b.id = a.biz_id WHERE b.community_id = ? AND a.user_id = ? ORDER BY a.at DESC LIMIT 10').all(c.id, user.id);
   // the businesses they run: their own, and any they manage (Premium)
   const managed = new Set(hooks.managed(c, user));
   const owned = q('SELECT * FROM civ_biz WHERE community_id = ? ORDER BY created').all(c.id).filter(z => z.owner_id === user.id || managed.has(z.id)).map(z => ({ id: z.id, role: z.owner_id === user.id ? 'owner' : 'manager', owner: who(z.owner_id), name: z.name, kind: z.kind, address: z.address, about: z.about,
-    balance: z.balance, status: z.status, hiring: !!z.hiring, reqs: reqsOf(z),
+    balance: z.balance, status: z.status, hiring: !!z.hiring, jobTitle: z.role, lo: z.pay_lo, hi: z.pay_hi, reqs: reqsOf(z),
     staff: q('SELECT * FROM civ_staff WHERE biz_id = ? ORDER BY hired').all(z.id).map(w => ({ user: w.user_id, who: who(w.user_id), name: fullName(c.id, w.user_id), title: w.title, wage: w.wage, hourly: w.hourly || 0, manager: !!w.manager, commission: w.commission || 0, hired: w.hired })),
     apps: q("SELECT * FROM civ_apps WHERE biz_id = ? AND status = 'Pending' ORDER BY at").all(z.id).map(x => ({ id: x.id, who: who(x.user_id), name: fullName(c.id, x.user_id), note: x.note, at: x.at, bg: JSON.parse(x.bg || '{}') })),
     ledger: q('SELECT amount, balance, memo, at FROM civ_btx WHERE biz_id = ? ORDER BY at DESC LIMIT 15').all(z.id) }));
