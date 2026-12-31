@@ -120,6 +120,12 @@ export const courtBill = (c, b, caseId) => { ensure(c, b.payer); ensure(c, b.pay
 export const pay = (c, user, id) => { const b = q('SELECT * FROM civ_bills WHERE community_id = ? AND id = ? AND user_id = ?').get(c.id, +id || 0, user.id);
   if (!b) return { error: 'That bill is gone.' }; if (b.status === 'Paid' || b.status === 'Void') return { error: 'That bill is already settled.' };
   ensure(c, user.id); const m = move(c.id, user.id, -b.amount, 'bill', b.label); if (m.error) return m; settle(c.id, b); return { ok: true }; };
+// one civilian pays another. Both sides move together or not at all
+const DAILY = 100000;   // or ten times the server's starting money, whichever is more: the most one person can send in a day, so a pile of spare accounts can't be emptied into one
+export const send = (c, user, to, amount) => { const cf = conf(c), n = Math.round(+amount); if (!cf.on) return { error: 'This server has its economy switched off.' }; if (!Number.isFinite(n) || n < 1) return { error: 'Enter an amount.' };
+  const a = ensure(c, user.id); ensure(c, to); if (now() - a.created < GDAY) return { error: 'A new account can send money after its first day.' };
+  const out = -(q("SELECT COALESCE(SUM(amount), 0) n FROM civ_tx WHERE community_id = ? AND user_id = ? AND kind = 'send' AND amount < 0 AND at > ?").get(c.id, user.id, now() - GDAY).n); const cap = Math.max(DAILY, cf.start * 10); if (out + n > cap) return { error: `You can send ${money(Math.max(0, cap - out))} more today.` };
+  db.exec('BEGIN'); try { const m = move(c.id, user.id, -n, 'send', `To ${who(to)}`); if (m.error) { db.exec('ROLLBACK'); return m; } move(c.id, to, n, 'send', `From ${who(user.id)}`); db.exec('COMMIT'); return { ok: true, balance: m.balance }; } catch (e) { db.exec('ROLLBACK'); throw e; } };
 // register a car as yours (it is billed registration and insurance each week from then on) or take it off again
 // (no new bills; what is already owed on it stays owed)
 export const setCar = (c, plate, on) => { q('UPDATE pd_vehicles SET own = ?, own_at = ? WHERE community_id = ? AND plate = ?').run(on ? 1 : 0, on ? now() : 0, c.id, plate); return { ok: true }; };

@@ -10,6 +10,7 @@ import { rude } from './clean.mjs';
 import { checkImage } from './imagecheck.mjs';
 import { ask } from './vision.mjs';
 import { ICE } from './radio.mjs';
+import * as civ from './civ.mjs';
 
 db.exec(`CREATE TABLE IF NOT EXISTS sq_posts (id INTEGER PRIMARY KEY, community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   parent INTEGER, body TEXT NOT NULL DEFAULT '', img TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
@@ -93,3 +94,19 @@ export const translate = async (user, j) => { const text = clean(j.text, 500), f
   let out = ''; try { out = await ask(RULES, `${from ? `From ${LANGS[from]} to` : 'To'} ${LANGS[to]}:\n\n${text}`); } catch (e) { console.log('translate:', e.message); }
   if (!out && from) try { const r = await fetch(`https://api.mymemory.translated.net/get?mt=1&onlyprivate=1&q=${encodeURIComponent(text)}&langpair=${from}|${to === 'zh' ? 'zh-CN' : to}`, { signal: AbortSignal.timeout(8000) }), b = await r.json(); if (b.responseStatus === 200) out = String(b.responseData?.translatedText || ''); } catch (e) {}
   if (!out) return { error: 'The translator can’t be reached right now.' }; if (SAID.size > 3000) SAID.clear(); SAID.set(k, out); return { ok: true, text: out }; };
+
+// ── money between two people (Wallet): sending it, asking for it, and answering an ask ──
+db.exec(`CREATE TABLE IF NOT EXISTS civ_asks (id INTEGER PRIMARY KEY, community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE, from_uid INTEGER NOT NULL, to_uid INTEGER NOT NULL, amount INTEGER NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS civ_asks_to ON civ_asks (community_id, to_uid)`);
+const DONE = new Map();   // a send that was already made, by the key its phone gave it: pressing twice, or trying again after a lost answer, never pays twice
+export const purse = (c, user) => { const row = (r, u) => ({ id: r.id, amount: r.amount, at: r.at, who: who(u) }); return { in: q('SELECT * FROM civ_asks WHERE community_id = ? AND to_uid = ? ORDER BY id DESC LIMIT 30').all(c.id, user.id).map(r => row(r, r.from_uid)), out: q('SELECT * FROM civ_asks WHERE community_id = ? AND from_uid = ? ORDER BY id DESC LIMIT 30').all(c.id, user.id).map(r => row(r, r.to_uid)) }; };
+export const purseDo = (c, user, j) => { const cf = civ.conf(c), n = Math.round(+j.amount), to = +j.to; if (!cf.on) return { error: 'This server has its economy switched off.' };
+  if (j.do === 'send' || j.do === 'ask') { if (to === user.id || !members.role(c.id, to)) return { error: 'They are not in this server.' }; if (!Number.isFinite(n) || n < 1 || n > 1e7) return { error: 'Enter an amount.' }; }
+  if (j.do === 'send') { const key = `${c.id}:${user.id}:${String(j.key || '').slice(0, 60)}`; if (j.key && DONE.has(key)) return DONE.get(key); if (often('send' + user.id, 12, 60000)) return { error: 'Too many at once. Wait a minute.' }; const r = civ.send(c, user, to, n); if (r.ok) { if (j.key) { if (DONE.size > 4000) DONE.clear(); DONE.set(key, r); } tellAll(c.id, to, 'money', { t: 'got', who: who(user.id), amount: n }); } return r; }
+  if (j.do === 'ask') { if (often('ask' + user.id, 8, 60000)) return { error: 'Too many at once. Wait a minute.' }; if (q('SELECT COUNT(*) n FROM civ_asks WHERE community_id = ? AND from_uid = ? AND to_uid = ?').get(c.id, user.id, to).n >= 3) return { error: 'They already have three requests from you.' };
+    q('INSERT INTO civ_asks (community_id, from_uid, to_uid, amount, at) VALUES (?, ?, ?, ?, ?)').run(c.id, user.id, to, n, now()); tellAll(c.id, to, 'money', { t: 'ask', who: who(user.id), amount: n }); return { ok: true }; }
+  const a = q('SELECT * FROM civ_asks WHERE community_id = ? AND id = ?').get(c.id, +j.id || 0), drop = () => q('DELETE FROM civ_asks WHERE id = ?').run(a.id);
+  if (!a || (j.do === 'cancel' ? a.from_uid : a.to_uid) !== user.id) return { error: 'That request is gone.' };
+  if (j.do === 'pay') { if (!members.role(c.id, a.from_uid)) { drop(); return { error: 'They left this server.' }; } const r = civ.send(c, user, a.from_uid, a.amount); if (r.ok) { drop(); tellAll(c.id, a.from_uid, 'money', { t: 'got', who: who(user.id), amount: a.amount }); } return r; }
+  if (j.do === 'no' || j.do === 'cancel') { drop(); if (j.do === 'no') tellAll(c.id, a.from_uid, 'money', { t: 'no', who: who(user.id), amount: a.amount }); return { ok: true }; }
+  return { error: 'Bad request.' }; };
