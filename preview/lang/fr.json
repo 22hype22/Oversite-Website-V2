@@ -2298,7 +2298,6 @@
 "Pick the day you were born. It goes on your ID, and you have to be 16 or older.": "Choisis ton jour de naissance. Il figure sur ta carte et tu dois avoir 16 ans ou plus.",
 "years old": "ans",
 "Appearance": "Apparence",
-"Choose how you look in game. It goes on your ID.": "Choisis ton apparence en jeu. Elle figure sur ta carte.",
 "Race": "Origine",
 "Weight": "Poids",
 "Asian": "Asiatique",
@@ -2310,7 +2309,6 @@
 "Not listed": "Pas dans la liste",
 "Your Story": "Ton histoire",
 "Your story": "Ton histoire",
-"Where you came from, what you did before, and what brought you here.": "D’où tu viens, ce que tu faisais avant et ce qui t’a amené ici.",
 "Where you came from and what brought you here": "D’où tu viens et ce qui t’a amené ici",
 "I grew up in…": "J’ai grandi à…",
 "Where did you grow up?": "Où as-tu grandi ?",
@@ -2326,7 +2324,12 @@
 "Connect your Roblox account first.": "Connecte d’abord ton compte Roblox.",
 "Connect your Discord account first.": "Connecte d’abord ton compte Discord.",
 "Pick a date of birth. Your character has to be 16 or older.": "Choisis une date de naissance. Ton personnage doit avoir 16 ans ou plus.",
-"Pick your sex, race, hair and eyes.": "Choisis ton sexe, ton origine, tes cheveux et tes yeux.",
-"Pick your height and weight.": "Choisis ta taille et ton poids.",
-"Write a little more of your story.": "Écris un peu plus de ton histoire."
+"Set Up Later": "Configurer plus tard",
+"Choose how you look in game for your ID. You can leave this for later.": "Choisis ton apparence en jeu pour ta carte. Tu peux le faire plus tard.",
+"Where you came from and what brought you here. You can leave this for later.": "D’où tu viens et ce qui t’a amené ici. Tu peux le faire plus tard.",
+"Hometown": "Origines",
+"Moving here": "Arrivée",
+"Family": "Famille",
+"Secrets": "Secrets",
+"Back to the intro": "Revoir l’introduction"
 }

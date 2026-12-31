@@ -26,11 +26,10 @@ export const save = async (c, user, j, prem) => {
   if (robloxOAuthReady() && !user.roblox_id) return { error: 'Connect your Roblox account first.' }; if (discordReady() && !user.discord_id) return { error: 'Connect your Discord account first.' };
   const a = age(j.dob), ft = +j.ft, inch = +j.in, w = +j.wgt, story = String(j.story || '').trim();
   if (!(a >= 16 && a <= 99)) return { error: 'Pick a date of birth. Your character has to be 16 or older.' };
-  if (!SEX.includes(j.gndr) || !RACES.includes(j.race) || !HAIR.includes(j.hair) || !EYES.includes(j.eyes)) return { error: 'Pick your sex, race, hair and eyes.' };
-  if (!(ft >= 3 && ft <= 8 && inch >= 0 && inch <= 11) || !(w >= 50 && w <= 600)) return { error: 'Pick your height and weight.' };
-  if (story.length < 20) return { error: 'Write a little more of your story.' };
-  const was = chars.active(c.id, user.id) || {}, r = chars.save(c, user, { address: was.address, occupation: was.occupation, phone: was.phone || number(c), id: was.id || 0, first: j.first, middle: j.middle, last: j.last, dob: j.dob, race: j.race, story });
+  // how you look and your story can wait: what's left out stays as it was
+  const pick = (v, L) => L.includes(v) ? v : '', tall = j.ft && ft >= 3 && ft <= 8 && inch >= 0 && inch <= 11, race = pick(j.race, RACES);
+  const was = chars.active(c.id, user.id) || {}, r = chars.save(c, user, { address: was.address, occupation: was.occupation, phone: was.phone || number(c), id: was.id || 0, first: j.first, middle: j.middle, last: j.last, dob: j.dob, race: race || undefined, story: story || undefined });
   if (r.error) return r;
-  const l = await licenseOf(user, prem); if (user.roblox_id) await saveLicense(user, { ...l, age: String(a), gndr: j.gndr, hair: j.hair, eyes: j.eyes, ft, in: inch, wgt: w }, prem);
+  const l = await licenseOf(user, prem), old = /^(\d)' (\d+)"$/.exec(l.hgt || ''); if (user.roblox_id) await saveLicense(user, { ...l, age: String(a), gndr: pick(j.gndr, SEX) || l.gndr, hair: pick(j.hair, HAIR) || l.hair, eyes: pick(j.eyes, EYES) || l.eyes, ft: tall ? ft : old?.[1], in: tall ? inch : old?.[2], wgt: w >= 50 && w <= 600 ? w : parseInt(l.wgt) }, prem);
   q('INSERT OR REPLACE INTO phone_setup (community_id, user_id, at) VALUES (?, ?, ?)').run(c.id, user.id, now());
   return { ok: true, ...await view(c, user, prem) }; };

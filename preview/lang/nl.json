@@ -2298,7 +2298,6 @@
 "Pick the day you were born. It goes on your ID, and you have to be 16 or older.": "Kies je geboortedag. Die komt op je ID en je moet 16 of ouder zijn.",
 "years old": "jaar oud",
 "Appearance": "Uiterlijk",
-"Choose how you look in game. It goes on your ID.": "Kies hoe je eruitziet in het spel. Het komt op je ID.",
 "Race": "Afkomst",
 "Weight": "Gewicht",
 "Asian": "Aziatisch",
@@ -2310,7 +2309,6 @@
 "Not listed": "Staat er niet bij",
 "Your Story": "Je verhaal",
 "Your story": "Je verhaal",
-"Where you came from, what you did before, and what brought you here.": "Waar je vandaan komt, wat je eerst deed en wat je hier bracht.",
 "Where you came from and what brought you here": "Waar je vandaan komt en wat je hier bracht",
 "I grew up in…": "Ik ben opgegroeid in…",
 "Where did you grow up?": "Waar ben je opgegroeid?",
@@ -2326,7 +2324,12 @@
 "Connect your Roblox account first.": "Verbind eerst je Roblox-account.",
 "Connect your Discord account first.": "Verbind eerst je Discord-account.",
 "Pick a date of birth. Your character has to be 16 or older.": "Kies een geboortedatum. Je personage moet 16 of ouder zijn.",
-"Pick your sex, race, hair and eyes.": "Kies geslacht, afkomst, haar en ogen.",
-"Pick your height and weight.": "Kies je lengte en gewicht.",
-"Write a little more of your story.": "Schrijf nog iets meer van je verhaal."
+"Set Up Later": "Later instellen",
+"Choose how you look in game for your ID. You can leave this for later.": "Kies hoe je eruitziet in het spel voor je ID. Dit kan ook later.",
+"Where you came from and what brought you here. You can leave this for later.": "Waar je vandaan komt en wat je hier bracht. Dit kan ook later.",
+"Hometown": "Afkomst",
+"Moving here": "Verhuizing",
+"Family": "Familie",
+"Secrets": "Geheimen",
+"Back to the intro": "Terug naar de intro"
 }
