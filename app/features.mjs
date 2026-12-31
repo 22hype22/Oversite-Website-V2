@@ -58,6 +58,7 @@ export const GROUPS = [
     F('mdtmap', 'MDT map', 'The map inside the MDT.', { hide: [tab('map', '#mdt .tside')] }),
     F('gps', 'Directions', 'Turn-by-turn directions to a call, with spoken turns.', { hide: ['[data-nav]', '#navView'] }),
     F('radio', 'Dispatch radio', 'Push-to-talk radio channels for each department and all units, in the CAD.', { hide: ['#radio', '#radioBtn'] }),
+    F('radio_ai', 'AI dispatcher on the radio', 'On each department’s main channel, a dispatcher hears units, updates the board and answers them.', { parent: 'radio' }),
     F('panic', 'Panic button', 'Units hold the panic button to alert dispatch with a siren and a priority call.', { hide: ['#tPanic', '.panicbar'] }),
     F('reports', 'Incident reports', 'Fire and DOT incident reports.', { hide: [tab('reports', '#mdt .tside'), '[data-act="report"]'] })] },
 

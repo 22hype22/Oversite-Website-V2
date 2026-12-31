@@ -66,7 +66,7 @@ ${!settings.on ? `<section class="card vc-off">Proximity voice is turned off for
 <p id="sNames" class="vc-e" style="padding:8px 0 0" hidden>Device names show once you allow the microphone (press Join voice or Test microphone).</p></section>
 <section class="card vc-near"><h2>Nearby <span id="vCount"></span></h2><div class="vc-l" id="vL"><p class="vc-e">Nobody yet. People show up here when they're in voice and close to you in game.</p></div></section>
 <section class="card"><ul class="vc-tips"><li>Wear headphones, or other players hear themselves through your speakers.</li><li>Voices get quieter with distance and stop at about ${settings.range === 'short' ? '25' : settings.range === 'long' ? '60' : '40'} m.${settings.muffle ? ' Inside a vehicle, people outside sound muffled, and so do you to them.' : ''}</li><li>Your position comes from ${GAMES[gameOf(c)].name} about once a second, so volume follows you with a short delay.</li></ul></section></div>`}
-${settings.on && keyOk ? '<script src="/prox-radio.js?v=1" defer></script>' : ''}</main>`, script: !settings.on || !keyOk ? '' : `
+${settings.on && keyOk ? '<script src="/radio-air.js?v=1" defer></script><script src="/prox-radio.js?v=2" defer></script>' : ''}</main>`, script: !settings.on || !keyOk ? '' : `
 const API=${JSON.stringify(`/c/${c.slug}/api`)};window.OV_VOICE_API=API;
 window.ovVoiceAudio=()=>({ac,master});   // for /prox-radio.js: radios overheard nearby play through the same output
 const $=id=>document.getElementById(id),vc=$('vc'),S=$('vS'),SUB=$('vSub'),L=$('vL');

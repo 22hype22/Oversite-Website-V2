@@ -227,6 +227,7 @@ const vehRow = (v, cid) => { if (!v) return v; const o = ownerOf(cid, v);
   return { plate: v.plate, model: v.model || '', color: v.color || '', hex: v.color_hex || '', owner: o.name, owner_rid: o.key, player: v.owner || '', player_rid: v.owner_rid || '', reg: v.reg, ins: v.ins, stolen: !!v.stolen, first_seen: v.first_seen, last_seen: v.last_seen }; };
 const flagsFor = (cid, rid, name, plates = []) => { const open = q("SELECT * FROM pd_records WHERE community_id = ? AND status IN ('Pending', 'Active') AND kind IN ('warrant', 'bolo')").all(cid).map(row);
   const n = String(name || '').toLowerCase(); return open.filter(r => (rid && r.subject_rid === rid) || (n && r.subject.toLowerCase() === n) || (r.plate && plates.includes(r.plate))); };
+export const flagsOf = flagsFor;   // the warrants and lookouts open on someone
 export const search = (cid, text) => { const s = T(text, 40); if (!s) return { people: [], vehicles: [] }; const like = `%${s.replace(/[%_]/g, '')}%`, plate = `%${PLATE(s).replace(/[%_]/g, '')}%`;
   const people = q('SELECT * FROM pd_people WHERE community_id = ? AND (name LIKE ? OR rid = ?) ORDER BY last_seen DESC LIMIT 15').all(cid, like, s);
   // also anyone whose Oversite license address matches, and people only known from a record (typed in by an officer)

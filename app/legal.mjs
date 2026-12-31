@@ -54,13 +54,13 @@ export const DOCS = {
     ],
   },
   privacy: {
-    title: 'Privacy Policy', path: '/privacy',
+    title: 'Privacy Policy', path: '/privacy', updated: 'December 31, 2026',
     intro: 'This explains exactly what Oversite CAD stores about you, why, who else sees it, and how to get it deleted. No ads, no selling your data, no tracking cookies.',
     sections: [
       { id: 'summary', h: 'The short version', short: 'We keep only what the CAD needs to work, we never sell it, and you can ask for it to be deleted.',
         body: `<ul><li>We store your Roblox and Discord identity, the servers you are in, and what you do in them.</li>
 <li>We never sell your data, show ads, or use tracking or advertising cookies.</li>
-<li>We only share data with the services that make the CAD work (Roblox, Discord, the ER:LC API and our hosting provider).</li>
+<li>We only share data with the services that make the CAD work (Roblox, Discord, the ER:LC API, our hosting provider and, if you talk to dispatch on the radio, ElevenLabs and Anthropic).</li>
 <li>Email ${CONTACT} to get a copy of your data or have your account deleted.</li></ul>` },
       { id: 'collect', h: 'What we collect', short: 'Your linked accounts, your servers and roles, server settings, and activity inside the CAD.',
         body: `<table class="lg-t"><tr><th>What</th><th>Details</th></tr>
@@ -72,6 +72,7 @@ export const DOCS = {
 <tr><td>Staff activity</td><td>Staff records (warnings, kicks, bans, notes), every command sent through the Staff MDT with who sent it, and the server's in-game command history.</td></tr>
 <tr><td>Votes</td><td>Which servers you voted for on Explore, and when, to enforce the one vote every 12 hours rule.</td></tr>
 <tr><td>Live game data</td><td>While a CAD is open we read player names, teams, callsigns, positions, vehicles and 911 calls from the ER:LC API to draw the map. This stays in memory; a short recent route per player (about 15 minutes) is used for smooth movement and is not saved.</td></tr>
+<tr><td>Radio</td><td>What you say on the dispatch radio is passed on to the people on your channel as you say it. It is not recorded. On a department's main channel, while your server's AI dispatcher is on, it is also turned into words so dispatch can answer. Those words stay in memory for about ten minutes and are then gone, except what dispatch writes down for you, like a note on a call or a lookout.</td></tr>
 <tr><td>Technical</td><td>Your IP address is used briefly to slow down repeated sign-in attempts and is not stored by us. Our hosting provider may keep standard server logs.</td></tr></table>` },
       { id: 'use', h: 'How we use it', short: 'Only to run Oversite CAD: signing you in, showing your servers, and powering the CAD, staff tools and Explore.',
         body: `<p>We use your information to sign you in, show the servers you belong to, place you and your unit on the map, open the right department MDT, let staff manage their server and keep accountable logs, show listed servers on Explore, and keep the site secure. We do not use it for advertising and we do not build profiles of you.</p>` },
@@ -79,6 +80,7 @@ export const DOCS = {
         body: `<ul><li><b>People in your server</b> can see your Roblox name and avatar, your rank, and, for staff, the records and logs of that server.</li>
 <li><b>Anyone signed in</b> can see a listed server's profile on Explore, including the owner's Roblox name and the ER:LC join code.</li>
 <li><b>Roblox</b> handles Roblox sign-in and serves avatar pictures. <b>Discord</b> handles Discord sign-in, and our bot reads your server's roles and member count. <b>The ER:LC API</b> receives your server key to return live data and run staff commands. <b>Our hosting provider</b> stores the database.</li>
+<li><b>ElevenLabs</b> turns what is said to the AI dispatcher on a main radio channel into words, and makes dispatch's voice. <b>Anthropic</b>'s Claude reads those words, with the units and calls on the board, when dispatch needs help to understand them. A server's owner can switch the AI dispatcher off in Settings.</li>
 <li>We do not sell or rent your information. We would only share it beyond this if the law requires it.</li></ul>` },
       { id: 'cookies', h: 'Cookies and browser storage', short: 'A few cookies to keep you signed in and secure. No tracking or advertising cookies.',
         body: `<table class="lg-t"><tr><th>Name</th><th>Purpose</th><th>Lasts</th></tr>
