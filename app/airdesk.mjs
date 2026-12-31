@@ -26,7 +26,7 @@ const PER_MIN = 20, PER_DAY = 1500, METRES = .45;
 const H = {}; export const wire = h => Object.assign(H, h);
 export const stats = { calls: 0, heard: 0, quick: 0, ai: 0, aiBad: 0, aiWhy: '', said: 0, mute: 0, ms: [] };
 const last = w => w ? ` (last: ${String(w).replace(/[^\w .:%-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70)})` : '', mid = L => L.length ? [...L].sort((a, b) => a - b)[L.length >> 1] : 0;
-export const line = () => `radio ${radio.total()} on, dispatch heard ${stats.heard} (${stats.quick} right away, ${stats.ai} read, ${stats.aiBad} not${stats.aiWhy ? last(stats.aiWhy) : ''}), answered in ${mid(stats.ms)} ms, said ${stats.said}, voice ${voice.stats.ok}/${voice.stats.ok + voice.stats.bad}${last(voice.stats.why)}, ear ${ear.stats.ok}/${ear.stats.ok + ear.stats.bad}${last(ear.stats.why)}`;
+let checked = ''; export const line = () => `radio ${radio.total()} on, dispatch heard ${stats.heard} (${stats.quick} right away, ${stats.ai} read, ${stats.aiBad} not${stats.aiWhy ? last(stats.aiWhy) : ''}), answered in ${mid(stats.ms)} ms, said ${stats.said}, voice ${voice.stats.ok}/${voice.stats.ok + voice.stats.bad}${last(voice.stats.why)}, ear ${ear.stats.ok}/${ear.stats.ok + ear.stats.bad}${last(ear.stats.why)}${checked}`;
 
 const desks = new Map(), deskOf = c => { let D = desks.get(c.id); if (!D) desks.set(c.id, D = { known: new Set(), calls: [], seen: 0, out: new Map(), there: new Map(), talk: [], last: {}, asked: new Map(), day: '', n: 0, per: new Map() }); return D; };
 const T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -191,7 +191,8 @@ const plateBack = (c, u, p) => { const P = String(p || '').toUpperCase().replace
   return `${u}, plate ${x.plate} returns to a ${[x.color, x.model].filter(Boolean).join(' ') || 'vehicle'}${x.owner ? `, registered to ${x.owner}` : ''}. Registration ${yes(x.reg) ? x.reg.toLowerCase() : 'valid'}, insurance ${yes(x.ins) ? x.ins.toLowerCase() : 'active'}.${bad.length ? ` Use caution, ${bad.join(' and ')}.` : ' No wants.'}`; };
 const nameBack = (c, u, name) => { if (!name) return `${u}, say the name again?`; const L = police.search(c.id, name).people || [], n = name.toLowerCase(), hit = L.find(p => String(p.name).toLowerCase() === n) || (L.length === 1 ? L[0] : null); if (!hit) return L.length ? `${u}, I have ${L.length} people close to that name. Give me the full name.` : `${u}, no record on ${name}.`;
   const F = police.flagsOf(c.id, hit.rid, hit.name), w = F.filter(f => f.kind === 'warrant'), b = F.some(f => f.kind === 'bolo'); return `${u}, ${hit.name} is ${w.length ? `wanted. ${w.length === 1 ? 'One active warrant' : `${w.length} active warrants`}${w[0].charges?.[0]?.title ? ` for ${w[0].charges[0].title}` : ''}. Use caution.` : b ? 'subject to an active lookout. Use caution.' : 'on file with no wants or warrants.'}`; };
-const read = async (c, D, t, dept, text) => { const cl = claude(); if (!cl) return null; const S = scenery(c, D, t, dept, text); let m; try { m = await cl.messages.create({ model: MODEL, max_tokens: 500, thinking: { type: 'disabled' }, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'tool', name: TOOL.name }, messages: [{ role: 'user', content: S.text }] }); } catch (e) { stats.aiBad++; stats.aiWhy = e.status ? `${e.status} ${e.error?.error?.type || ''}` : e.name; console.log('dispatch:', e.status || '', e.message?.slice(0, 160)); return null; }
+const think = (cl, content) => cl.messages.create({ model: MODEL, max_tokens: 500, thinking: { type: 'disabled' }, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'tool', name: TOOL.name }, messages: [{ role: 'user', content }] });
+const read = async (c, D, t, dept, text) => { const cl = claude(); if (!cl) return null; const S = scenery(c, D, t, dept, text); let m; try { m = await think(cl, S.text); } catch (e) { stats.aiBad++; stats.aiWhy = e.status ? `${e.status} ${e.error?.error?.type || ''}` : e.name; console.log('dispatch:', e.status || '', e.message?.slice(0, 160)); return null; }
   const out = m.stop_reason === 'refusal' || m.stop_reason === 'max_tokens' ? null : m.content.find(b => b.type === 'tool_use')?.input; if (!out) { stats.aiBad++; stats.aiWhy = String(m.stop_reason); return null; } stats.ai++; if (!out.for_dispatch) return ''; return doing(c, D, t, dept, S, out); };
 
 const heard = async (t, dept, words, at) => { const { net, r } = t, c = H.fresh(net.c), D = deskOf(c), text = T(await words, 600); if (text === '' || !radio.netOf(c.id)) { if (text === '' && (await words) === null) radio.note(r, 'Dispatch missed that', 'Say it again'); return; } stats.heard++; const u = bare(r.unit) || r.name; D.talk.push({ at, who: u, text, ch: t.ch }); while (D.talk.length > 60 || (D.talk[0] && at - D.talk[0].at > 600000)) D.talk.shift();
@@ -205,4 +206,19 @@ export const listen = t => { const dept = DESK[t.ch]; if (!dept) return null; co
   const e = ear.open(expect(c, D)); let n = 0; return { push: b => { n++; e.push(decode(b)); }, end: why => { if (why === 'panic' || why === 'lost' || n < 8) { e.drop(); return false; } heard(t, dept, e.end(), Date.now()).catch(x => console.log('dispatch heard:', x.stack?.split('\n').slice(0, 3).join(' '))).finally(() => radio.mindDone(t.room)); return true; } }; };
 /** a radio turned to a channel: dispatch gets ready to hear it */
 export const tuned = ch => { if (DESK[ch]) ear.warm(); };
+/** once after a start: dispatch says a line to itself, listens to it at the speed it's spoken and reads one made-up transmission, all
+ *  through the real services. /health shows what came back and how long each step took, so a dead key is seen before anyone needs it */
+const SAMPLE = `Channel: LAW MAIN. Department: law enforcement. Time: 14:05.
+Talking: 2L-20, law enforcement, at Postal 204, Main Street. Status: available. On call: none.
+Other units:
+- 2L-14, law enforcement, on a traffic stop, Postal 210, Main Street, 150 m from them
+Open calls:
+A. For law enforcement: robbery in progress, at Bank, Main Street, received 1 min ago. Nobody on it.
+Said on this channel lately: nothing
+
+The transmission from 2L-20: I'm heading over to that robbery at the bank, be there in two minutes.`;
+export const check = async () => { const L = [], t0 = Date.now(), ok = w => String(w).replace(/[^\w .,:'-]/g, ' ').slice(0, 90); let first = 0; const n = await voice.speak('', 'pd', 'Two Lima twenty to dispatch, show me responding to that call.', b => { first ||= Date.now() - t0; L.push(b); }, 9000); if (!n) { checked = `, self-check: no voice${last(voice.stats.why)}`; return; }
+  const e = ear.open(EXPECT); for (const b of L) { e.push(decode(b)); await new Promise(r => setTimeout(r, 40)); } const t1 = Date.now(), text = await e.end(), t2 = Date.now(); let did = 'no AI key'; const cl = claude();
+  if (cl) try { const m = await think(cl, SAMPLE), o = m.content.find(b => b.type === 'tool_use')?.input; did = `read in ${Date.now() - t2} ms as ${(Array.isArray(o?.do) ? o.do : []).map(a => `${a.act} ${a.call || ''}`.trim()).join(' and ') || m.stop_reason}, answers "${ok(o?.say)}"`; } catch (x) { did = `not read, ${ok(`${x.status || ''} ${x.error?.error?.type || x.name}`)}`; }
+  checked = `, self-check: voice in ${first} ms, ${text ? `heard "${ok(text)}" in ${t2 - t1} ms` : `not heard${last(ear.stats.why)}`}, ${did}`; };
 export const testing = { plain, quick, meant, deskOf, RX };

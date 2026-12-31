@@ -547,7 +547,7 @@ const communityApi = async (req, res, slug, rest) => {
     if (!['pd', 'fd', 'dot'].includes(j.dept)) return json(res, { error: 'Open your department\'s MDT first.' }, 400);
     const mine = f.activePanics().find(p => p.uid === user.id); if (mine) return json(res, { ok: true, panic: mine });   // already pressed: one at a time per person
     const p = raisePanic(c, user, { dept: j.dept, unit: T(j.unit, 40), crew: (Array.isArray(j.crew) ? j.crew : []).map(x => T(x, 40)).filter(Boolean).slice(0, 6), x: num(j.x), y: num(j.y), where: T(j.where, 80) }, j.mic === true); return json(res, { ok: true, panic: p }); }
-  if (rest === 'panic/clear' && M === 'POST') { const j = await jsonBody(req), p = f.activePanics().find(x => x.id === String(j.id || '')), by = user.roblox_name || user.name, ok = f.panicClear(String(j.id || ''), by); if (ok) airdesk.panicClear(c, p, by); return json(res, { ok }); }
+  if (rest === 'panic/clear' && M === 'POST') { const j = await jsonBody(req), p = f.activePanics().find(x => x.id === String(j.id || '')), by = user.roblox_name || user.name, ok = f.panicClear(String(j.id || ''), by); if (ok && p) airdesk.panicClear(c, p, by); return json(res, { ok }); }
   // unit status: the 10-code a unit picks shows on every MDT and on dispatch
   if (rest === 'status' && M === 'POST') { const j = await jsonBody(req), r = setUnitStatus(c, j.unit, String(j.st || ''), user.roblox_name || user.name); return json(res, r, r.error ? 400 : 200); }
   // the law enforcement MDT: lookups, warrants, BOLOs, citations, warnings, arrests and traffic stops, shared by the whole server
@@ -1660,6 +1660,8 @@ airdesk.wire({ fresh: c => communities.byId(c.id) || c, on: c => features.on(c, 
   send: (c, dept, where, text, pri, pos, unit) => { const key = civ.cityCall(c, dept, where, text, `Dispatch: for ${unit}`, pri, pos || [null, null]); bots.emit(c, 'call.created', { key, priority: pri, location: where, details: text, by: unit }); return key; },
   bolo: (c, by, b) => { if (!features.on(c, 'pd_bolos')) return { error: 'off' }; const r = police.create(c.id, { uid: 0, name: by, supervisor: false }, b, police.penalOf(c)); if (r.ok) { feedFor(c).bcast('pdrec', JSON.stringify(r.record)); recordEvent(c, r.record); } return r; },
   panic: (c, r) => { const f = feedFor(c); if (!features.on(c, 'panic') || !r.dept || f.activePanics().some(p => p.uid === r.user.id)) return; const at = r.net.at.get(r.rid), o = gameOf(c) === 'era' ? [0, 0] : mapOff(c), A = 2000 / 5355; raisePanic(c, r.user, { dept: r.dept, unit: r.unit, crew: [r.name], x: at && Number.isFinite(at.x) ? Math.round((at.x + o[0]) * A * 10) / 10 : null, y: at && Number.isFinite(at.z) ? Math.round((at.z + o[1]) * A * 10) / 10 : null, where: at ? [at.postal && 'Postal ' + at.postal, at.street].filter(Boolean).join(', ') : '' }, false); } });
+// the radio's own check of the services it needs, once after a start (RADIO_CHECK: how many ms after, 0 for never)
+if (process.env.CAD_LINK_SECRET && +(process.env.RADIO_CHECK ?? 20000)) setTimeout(() => airdesk.check().then(() => console.log(airdesk.line()), e => console.log('radio check:', e.message)), +(process.env.RADIO_CHECK ?? 20000));
 bots.gate(c => features.on(c, 'bots')); bots.limit((c, i) => i < bots.max(premium.isPremium(c)));
 career.hooks.shift = (cid, kind, d) => { const c = communities.byId(cid); if (c) bots.emit(c, kind, d); };
 discordbot.app().catch(() => null);   // whether the CAD can open inside Discord, known before the first /cad
