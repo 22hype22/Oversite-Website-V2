@@ -126,7 +126,8 @@
   const lap = (to, big) => { if (!slug || (O && !set.laptop)) return O ? send('cad') : window.open('/' + slug); if (big && set.open.includes('laptop')) return open('laptop'); LS.set('ovapp.go', to + ' ' + Date.now()); if (!set.open.includes('laptop')) open('laptop'); };
   // an app on the phone: the phone reads which one when it opens, or right away when it's open; the card for the phone itself also puts it away
   const pho = (app, more = '') => { const up = set.open.includes('phone'); if (up && app === 'home' && !more) return open('phone'); if (slug) LS.set('ovapp.phone', app + ' ' + Date.now() + more); if (!up) open('phone'); };
-  const open = w => { if (w !== 'settings' && !slug) return send('cad'); if (O && !set.keys && ['phone', 'clips', 'sos'].includes(w)) return !F ? (word('Update the app to use this'), setTimeout(team, 6000)) : alert('old', { t: 'Update the app to use this', s: 'Your version of Oversite CAD is too old', quiet: true });
+  const open = w => { if (w === 'settings' && O && slug && set.keys) return pho('settings', ' over');   /* they're in the phone's Settings. An older app, or no server yet, still has the window */
+    if (w !== 'settings' && !slug) return send('cad'); if (O && !set.keys && ['phone', 'clips', 'sos'].includes(w)) return !F ? (word('Update the app to use this'), setTimeout(team, 6000)) : alert('old', { t: 'Update the app to use this', s: 'Your version of Oversite CAD is too old', quiet: true });
     if (w === 'bank') { LS.set('ovapp.phone', 'home ' + Date.now()); if (set.open.includes('phone')) return; w = 'phone'; }   // the bank is the phone's Wallet: the phone reads this when it opens, or right away when it's open
     if (O) return send('toggle', { w, slug }); window.open(w === 'settings' ? '/desk?w=settings' : `/${['home', 'calls', 'map', 'lookup'].includes(w) ? 'app' : 'desk'}?w=${w}&s=${slug}`, 'ov' + w, 'width=380,height=520'); };
   lay('');
