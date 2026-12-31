@@ -2453,5 +2453,10 @@
 "Time is up": "Tempo scaduto",
 "Update ready": "Aggiornamento pronto",
 "Update and reopen": "Aggiorna e riapri",
-"Your app is out of date": "La tua app non è aggiornata"
+"Your app is out of date": "La tua app non è aggiornata",
+"Swap MDT and radio": "Alterna MDT e radio",
+"MDT in a vehicle, radio on foot": "MDT in veicolo, radio a piedi",
+"MDT or radio": "MDT o radio",
+"You’re on foot": "Sei a piedi",
+"Radio": "Radio"
 }
