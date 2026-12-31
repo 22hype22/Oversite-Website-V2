@@ -4,5 +4,5 @@
 export const HIDDEN = true;
 const TESTERS = new Set(['787136885054111784']);
 export const canSee = u => !HIDDEN || (!!u?.discord_id && TESTERS.has(String(u.discord_id)));
-export const PATHS = /^\/(download(\/.*)?|desk|desk\.js|deskwin\.js|desklap\.js|phone(-pull|-home|-keys|-apps|-maps|-wallet|-life|-squawk|-weather|-notes|-lang)?\.js|phone\.css|lang\/[a-z]+\.json|phone-frame\.svg|desk-[a-z]+\.webp|desktop-app\.webp|demo|auth\/demo)$/;
+export const PATHS = /^\/(download(\/.*)?|desk|desk\.js|deskwin\.js|desklap\.js|phone(-pull|-home|-keys|-apps|-maps|-wallet|-life|-squawk|-weather|-clock|-notes|-lang)?\.js|phone\.css|lang\/[a-z]+\.json|phone-frame\.svg|desk-[a-z]+\.webp|desktop-app\.webp|demo|auth\/demo)$/;
 // while it's hidden the release on GitHub is a draft, so the site hands out its own copy of the newest build (app/deskfiles.mjs)
