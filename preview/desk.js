@@ -185,9 +185,10 @@
   const respond = async key => { const c = calls().find(c => c.key === key), u = myUnit(), d = myDept(); if (!c) throw new Error('That call was cleared.'); if (!u) throw new Error('Join a department team in game first.');
     const st = { unit: c.st.unit || u, dept: c.st.unit ? c.st.dept || '' : d, stage: Math.max(c.st.stage || 0, 1), more: [...(c.st.more || [])] }; if (c.st.unit && !on(c, u)) st.more.push({ name: u, dept: d }); mine.add(key); await req(api + '/calls/state', { key, ...st }); STT[key] = st; if (S.can.unitstatus) req(api + '/status', { unit: u, st: '10-76' }).catch(() => {}); };
   const check = () => { team(); if (!live || !S) return; const L = calls(), u = myUnit(), d = myDept(), first = !seen; seen ||= new Set();
+    const air = !!set.peek && !!job && set.open.includes('radio');   // the radio brings your own team's calls up itself
     for (const c of L) { const fresh = !seen.has(c.key), sent = on(c, u); seen.add(c.key);
-      if (sent && !mine.has(c.key)) { mine.add(c.key); $('c' + hash(c.key))?.remove(); if (!first) alert('s' + hash(c.key), { t: `You’re on ${c.type}`, s: c.where || 'No place given', b: 'Open', go: async () => { if (!set.open.includes('calls')) open('calls'); }, pri: c.pri }); }
-      else if (fresh && !first && !sent && set.alerts !== 'off' && (set.alerts === 'all' || c.d === d)) alert('c' + hash(c.key), { t: c.type, s: c.where || 'No place given', b: u && S.can.assign !== false ? 'Respond' : '', go: () => respond(c.key), pri: c.pri }); }
+      if (sent && !mine.has(c.key)) { mine.add(c.key); $('c' + hash(c.key))?.remove(); if (!first && !air) alert('s' + hash(c.key), { t: `You’re on ${c.type}`, s: c.where || 'No place given', b: 'Open', go: async () => { if (!set.open.includes('calls')) open('calls'); }, pri: c.pri }); }
+      else if (fresh && !first && !sent && set.alerts !== 'off' && (set.alerts === 'all' || c.d === d) && !(air && c.d === d)) alert('c' + hash(c.key), { t: c.type, s: c.where || 'No place given', b: u && S.can.assign !== false ? 'Respond' : '', go: () => respond(c.key), pri: c.pri }); }
     for (const k of [...mine]) if (!L.some(c => c.key === k && on(c, u))) mine.delete(k); };
   const hash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
 
