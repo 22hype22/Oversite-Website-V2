@@ -1,7 +1,7 @@
 {
   "name": "oversite-cad",
   "productName": "Oversite CAD",
-  "version": "1.4.25",
+  "version": "1.4.27",
   "private": true,
   "description": "Oversite CAD for Windows, with an overlay over the game",
   "author": "Oversite",

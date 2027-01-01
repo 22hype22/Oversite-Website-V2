@@ -12,7 +12,7 @@ A. For law enforcement: robbery in progress, at Bank, Main Street, received 4 mi
 B. For law enforcement: vehicle collision, at River Road, Postal 117, received 1 min ago. Nobody on it.
 Said on this channel lately:
 14:03 2L-20: 2L-20 on scene.
-14:03 Dispatch: 2L-20, copy, on scene. 14:03.
+14:03 Dispatch: 2L-20, copy, on scene.
 
 The transmission from 2L-20: `;
 // the same board as the scene above, for the rules dispatch's answers are held to

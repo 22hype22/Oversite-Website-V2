@@ -145,7 +145,7 @@
   M.addEventListener('click', e => { const j = e.target.closest('[data-j]'), b = j || e.target.closest('[data-w],[data-l],[data-p]'); if (!b || b.disabled) return; if (j) join(j); else b.dataset.p ? pho(b.dataset.p) : b.dataset.w ? open(b.dataset.w) : lap(b.dataset.l, b.home); go(0); });
   O?.on(m => { if (m.t === 'room') { room = m; W.classList.toggle('up', !!m.up); B.classList.toggle('up', !!m.up); shift(); return watch(40); } if (m.t === 'over') return enter(m.v); if (m.t === 'hid') return unask(); if (m.t === 'pop') return alert('pop' + Date.now(), { t: m.s, s: m.sub, quiet: true }); if (m.t === 'gear') return carry(); if (m.t === 'settings') { set = m.s; if (set.stowed) set.open = set.open.filter(x => x !== 'radio'); CALM = STILL || !!set.lite; B.classList.toggle('lite', CALM); if (!size) W.style.zoom = set.scale; marks(); shift(); watch(40); newer(); } }); send('settings');
   // a newer app is out: the bar says so and the button at the bottom lights up. From 1.4.15 on it installs and opens again by itself; before that it installs once the app is closed
-  const num = v => String(v).split('.').reduce((n, x) => n * 1000 + +x, 0), newer = () => { if (!set.version || set.store || nag) return; if (set.fresh) say('Update ready', 'Update and reopen', 'update'); else if (num(set.version) < num('1.4.15') && num(A.app || '0') > num(set.version)) say('Your app is out of date', 'Quit app', 'quit'); },
+  const num = v => String(v).split('.').reduce((n, x) => n * 1000 + +x, 0), newer = () => { if (!set.version || set.store || nag) return; if (num(set.version) < num('1.4.15') && num(A.app || '0') > num(set.version)) say('Your app is out of date', 'Quit app', 'quit'); },
     say = (t, b, cmd) => { nag = { t, b, cmd }; unask(); $('quit').classList.add('hot'); word(t); }; watch(400);
   if (!slug) { word('No server yet'); return; }
 
@@ -181,8 +181,11 @@
   const team = () => { const p = S && me(), T = p?.Team || ''; if (T && last && T !== last && picked() === 'dispatch') LS.set('ovapp.team', ''); if (T) last = T;
     const c = picked(), lk = out(p, c), k = lk ? '' : c === 'dispatch' ? c : (S && myDept()) || (p ? 'civ' : c), m = MENUS[k] ? k : ''; lay(m, lk); post(lk ? '' : k);
     const t = m ? MENUS[m][0] : !S ? 'Connecting' : live ? 'Not in game' : S.connected && !told ? 'Connecting' : S.connected ? 'Game offline' : 'Server not linked'; word(t); };
-  addEventListener('storage', e => { if (e.key === 'ovapp.team') team(); if (e.key === 'ovapp.map' && !set.open.includes('map')) open('map'); }); let belt = 0; const wearIt = () => { if (!job || !set.belt || !me() || set.open.includes('radio') || Date.now() - belt < 20000) return; belt = Date.now(); send('belt', { slug }); };   // on a team, the radio is on you even if you never opened it
-  team(); setInterval(() => { if (S) { team(); wearIt(); } }, 2000);   // leaving the game is often the last thing the server hears, so the lock can't wait for more news
+  addEventListener('storage', e => { if (e.key === 'ovapp.team') team(); if (e.key === 'ovapp.map' && !set.open.includes('map')) open('map'); }); let belt = 0; const wearIt = () => { if (!job || !set.belt || !me() || set.open.includes('radio') || Date.now() - belt < 20000) return; belt = Date.now(); send('belt', { slug }); };
+  // (on a team, the radio is on you even if you never opened it)
+  // and its MDT is loaded out of sight, so it's there the moment you press it
+  let early = 0; const readyLap = () => { if (!job || !set.warm || !set.laptop || CALM || set.open.includes('laptop') || Date.now() - early < 15000) return; early = Date.now(); if (LS.get('ovapp.dept') !== job) LS.set('ovapp.dept', job); send('warm', { slug }); };
+  team(); setInterval(() => { if (S) { team(); wearIt(); readyLap(); } }, 2000);   // leaving the game is often the last thing the server hears, so the lock can't wait for more news
 
   // ── pop-ups over the game ──
   const alert = (id, o) => { if ($(id)) return; o.t = o.t.replace(/ \(dispatch [^)]*\)$/, ''); while ($('als').children.length > 2) $('als').firstChild.remove(); const d = document.createElement('div'); d.className = 'al' + (o.panic ? ' panic' : ''); d.id = id; d.setAttribute('role', 'alert'); d.innerHTML = `<div><b${o.who ? ' data-raw' : ''}>${esc(o.t)}</b><small${o.raw ? ' data-raw' : ''}>${esc(o.s)}</small></div>${o.b ? `<button class="pri" type="button">${esc(o.b)}</button>` : '<span></span>'}<button class="x" type="button" aria-label="Dismiss">${X}</button>`;

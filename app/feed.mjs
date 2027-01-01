@@ -42,7 +42,7 @@ export class Feed {
   takeRL(headers, seq) { const b = headers['x-ratelimit-bucket'] || '', left = +headers['x-ratelimit-remaining'], reset = +headers['x-ratelimit-reset'];
     if (b === 'global' && Number.isFinite(left)) { GL.left = left; GL.reset = reset; GL.at = Date.now(); }
     if (seq < this.rlSeq) return; this.rlSeq = seq; this.rl = { left, reset, bucket: b }; }
-  setKey(k) { this.key = k; this.snap = null; this.failSnap = null; this.joins = null; this.hist.clear(); this.nextAt = 0; this.holdUntil = 0; if (this.clients.size) this.wake(); }
+  setKey(k) { this.key = k; this.snap = null; this.lastCalls = null; this.failSnap = null; this.joins = null; this.hist.clear(); this.nextAt = 0; this.holdUntil = 0; if (this.clients.size) this.wake(); }
   // the holder keeps the slot while it's in use; a site admin's server can take it from anyone else's, never from another of theirs
   soloOk() { const h = SOLO.feed; if (h && h !== this && holderLive(h) && !(this.prio() && !h.prio())) return false;
     if (h !== this) { console.log(`feed ${this.id}: has the one ER:LC slot${h ? ` (was feed ${h.id})` : ''} until Oversite's application key is added`); SOLO.feed = this; } this.lastUse = Date.now(); return true; }
@@ -69,7 +69,7 @@ export class Feed {
       if (up.status === 429) { this.holdUntil = Date.now() + Math.max(1, +headers['retry-after'] || 30) * 1000; this.penaltyUntil = Date.now() + 180000; this.n429++; this.bcast('err', JSON.stringify({ status: 429, retry_after: +headers['retry-after'] || 30 })); }
       else if (up.ok) { if (seq > this.shown) { this.shown = seq; let out = body;
           if (full) { try { this.joins = JSON.parse(body).JoinLogs || []; } catch (e) {} } else if (this.joins) out = body.replace(/}\s*$/, `,"JoinLogs":${JSON.stringify(this.joins)}}`);
-          out = this.steady(out, taken); if (out) out = this.withDuty(out, taken); if (out && this.withExtra) { try { out = this.withExtra(out) || out; } catch (e) {} }
+          out = this.steady(out, taken); if (out) out = this.holdCalls(this.withDuty(out, taken)); if (out && this.withExtra) { try { out = this.withExtra(out) || out; } catch (e) {} }
           if (out) { this.snap = { t: Date.now(), taken, status: up.status, body: out, headers }; this.bcast('server', out, taken); try { this.onSnap?.(out); } catch (e) {} if (this.lastEv) this.gapEv = ema(this.gapEv, taken - this.lastEv); this.lastEv = taken;
             if (this.moved) { if (this.lastMove && taken - this.lastMove < 10000) this.moveEv = ema(this.moveEv, taken - this.lastMove); this.lastMove = taken; } } } }
       else { let j = {}; try { j = JSON.parse(body); } catch (e) {} this.bcast('err', JSON.stringify({ status: up.status, ...j })); this.noteErr(up.status, j); this.holdUntil = Date.now() + (up.status === 403 || up.status === 401 ? 15000 : 3000); }
@@ -90,6 +90,13 @@ export class Feed {
       out[p.Player] = r.since; }
     if (dirty.length) { try { dutySince.save(this.id, dirty); } catch (e) {} if (flush) this.dutySaved = taken; }
     return body.replace(/}\s*$/, `,"OversiteDuty":${JSON.stringify(out)}}`); }
+  // ER:LC can stop listing a call while it's still going, sometimes moments after it came in, and some answers leave one out that the next has again.
+  // So a call stays until it's cleared here, or the game hasn't listed it for five minutes (half an hour while a unit is on it: stays(call) from server.mjs says)
+  holdCalls(body) { let j; try { j = JSON.parse(body); } catch (e) { return body; } const L = Array.isArray(j.EmergencyCalls) ? j.EmergencyCalls : null; if (!L) return body;
+    const t = Date.now(), M = this.lastCalls ||= new Map(), id = c => `${c.CallNumber ?? c.Description ?? ''}@${c.StartedAt ?? ''}`; if (!(j.Players || []).length) { M.clear(); return body; }   // nobody in the game: nothing is still going
+    const here = new Set(); for (const c of L) { here.add(id(c)); M.set(id(c), { c, at: t }); }
+    const more = []; for (const [k, h] of M) { if (here.has(k)) continue; const s = this.stays ? this.stays(h.c) : 'open'; if (!s || t - h.at > (s === 'taken' ? 1800000 : 300000)) M.delete(k); else more.push(h.c); }
+    if (!more.length) return body; j.EmergencyCalls = [...L, ...more].sort((a, b) => (+a.StartedAt || 0) - (+b.StartedAt || 0)).slice(-60); return JSON.stringify(j); }
   // drop answers from an old API cache: a player back at a spot they already left, or (for updates under 2 s apart) suddenly behind a moving car
   steady(body, taken) { this.moved = false; let j; try { j = JSON.parse(body); } catch (e) { return body; } let stale = false; const adds = [];
     for (const p of j.Players || []) { const L = p.Location; if (!L || !Number.isFinite(L.LocationX)) continue; const h = this.hist.get(p.Player) || [], cur = [L.LocationX, L.LocationZ];
@@ -109,7 +116,7 @@ export class Feed {
     const res = squash.stream(req, raw, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' }); res.uid = uid;
     res.write('retry: 2000\n\n'); res.write(`event: cal\ndata: ${JSON.stringify(cal)}\n\n`); res.write(`event: callclears\ndata: ${JSON.stringify(cleared)}\n\n`); if (panics.length) res.write(`event: panics\ndata: ${JSON.stringify(panics)}\n\n`); try { this.onStream?.(res); } catch (e) {}   // anyone opening the CAD sees panics still going   // calls someone already cleared stay off this board
     if (this.snap && Date.now() - this.snap.t < 10000) res.write(`event: server\nid: ${this.snap.taken}\ndata: ${this.snap.body}\n\n`); else if (!this.key) res.write(`event: err\ndata: ${NOKEY}\n\n`);
-    if (uid != null) { const mine = [...this.clients].filter(r => r.uid === uid); for (const r of mine.slice(0, Math.max(0, mine.length - 3))) { this.clients.delete(r); clearInterval(r.ka); r.end(); } }   // 4 open CADs per person at most: the oldest closes
+    if (uid != null) { const mine = [...this.clients].filter(r => r.uid === uid); for (const r of mine.slice(0, Math.max(0, mine.length - 11))) { this.clients.delete(r); clearInterval(r.ka); r.end(); } }   // 12 live lines per person at most, the oldest closes: the overlay alone has one each for its bar, radio, phone, MDT, the CAD in the MDT and every small window
     this.clients.add(res); this.lastClient = Date.now();
     const ka = res.ka = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 15000);
     req.on('close', () => { clearInterval(ka); this.clients.delete(res); this.lastClient = Date.now(); });
@@ -131,7 +138,7 @@ export class Feed {
   snapshot() { if (this.snap && Date.now() - this.snap.t < 5000) return Promise.resolve(this.snap); if (this.failSnap && Date.now() - this.failSnap.t < 4000) return Promise.resolve(this.failSnap);
     return this.snapP || (this.snapP = this.snapshotNow().then(s => { if (s.status !== 200) this.failSnap = { ...s, t: Date.now() }; return s; }).finally(() => { this.snapP = null; })); }   // snapP, not inflight: that one counts the live feed's own requests
   // a picture built without ER:LC (the AI view): goes out like an ER:LC answer, through the same duty, extras and observers
-  pushSynth(body) { const t = Date.now(); let out = body; try { out = this.withDuty(out, t) || out; } catch (e) {} if (this.withExtra) { try { out = this.withExtra(out) || out; } catch (e) {} }
+  pushSynth(body) { const t = Date.now(); let out = body; try { out = this.holdCalls(this.withDuty(out, t) || out); } catch (e) {} if (this.withExtra) { try { out = this.withExtra(out) || out; } catch (e) {} }
     this.snap = { t, taken: t, status: 200, body: out, headers: {}, synth: true }; this.bcast('server', out, t); try { this.onSnap?.(out); } catch (e) {} return this.snap; }
   async snapshotNow() { if (!this.key && this.synth) { const sb = this.synth(); if (sb) return this.pushSynth(sb); }
     if (!this.key) return { status: 401, body: NOKEY, headers: {} };
