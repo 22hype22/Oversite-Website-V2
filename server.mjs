@@ -58,6 +58,7 @@ import * as texts from './app/texts.mjs';
 import * as court from './app/court.mjs';
 import * as cmdq from './app/cmdqueue.mjs';
 import * as premises from './app/premises.mjs';
+import * as fireops from './app/fireops.mjs';
 import { POSTALS } from './app/postals.mjs';
 import * as replay from './app/replay.mjs';
 import * as city from './app/city.mjs';
@@ -142,6 +143,8 @@ const clearedCalls = (c, s = c.settings) => (s.cleared && typeof s.cleared === '
 // who is on each open call and how far they've got (0 assigned, 1 en route, 2 on scene), shared by every dispatcher and MDT; kept 12 hours
 // the arrest log is part of Server Staff (Premium)
 const logsArrests = c => premium.isPremium(c) && features.on(c, 'staff') && features.on(c, 'st_arrests');
+// the unit someone is on the board, from the last reading of the game: the same name every screen gives it
+const boardName = (c, rid) => { const s = feeds.get(c.id)?.snap; if (!s || !rid) return ''; let j; try { j = JSON.parse(s.body); } catch (e) { return ''; } const p = (j.Players || []).find(x => String(x.Player || '').split(':')[1] === String(rid)), L = p && replay.look(c), d = p && L.teams[p.Team]; return d ? `${L.short?.[p.Team] || L.depts[d].short} ${String(p.Callsign || '').trim() || String(p.Player).split(':')[0]}`.slice(0, 40) : ''; };
 const callStates = (c, s = c.settings) => (s.callstate && typeof s.callstate === 'object' ? s.callstate : {});
 // a call's units and stage (assigned, en route, on scene), kept 12 hours, shown to everyone with the CAD open and sent to bots
 const saveCallState = (c, k, st, by, who = {}) => { const s = communities.byId(c.id).settings, now = Date.now(), was = callStates(c, s)[k]; s.callstate = Object.fromEntries(Object.entries(callStates(c, s)).filter(([, v]) => now - (v.at || 0) < 12 * 3600000).slice(-300)); s.callstate[k] = st; try { callhist.state(c.id, k, st); } catch (e) {}
@@ -743,6 +746,17 @@ const communityApi = async (req, res, slug, rest) => {
     else if (sub === 'act') { r = hospital.act(c, user, j); if (r.ok) push(String(j.action), r.row.id); }
     else return json(res, { error: 'Not found.' }, 404);
     return json(res, r.error ? r : { ok: true, id: r.id, ...view() }, r.error ? 400 : 200); }
+  // the fire department's own computer (app/fireops.mjs): its incidents, messages and records are for the fire team in game and staff
+  if (rest === 'fire' || rest.startsWith('fire/')) { if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403); const staff = can(role, 'mod'), side = liveSide(c, user), name = user.roblox_name || user.name || '';
+    if (rest === 'fire/desk') { if (side === 'civ' && !staff) return json(res, { error: 'Dispatch is for players on a department team.' }, 403); const no = await lockedOut(c, user, role, 'dispatch'); if (no) return json(res, { error: no }, 403);
+      if (M === 'POST') { const j = await jsonBody(req), by = { id: user.id, name, unit: 'Dispatch' }, r = j.ack ? fireops.ackMsg(c.id, j.ack, by, true) : fireops.send(c.id, j, by); if (r.error) return json(res, r, 400); fireNews(c, 'msg'); } return json(res, { msgs: fireops.desk(c.id) }); }
+    if (!features.on(c, 'dept_fd')) return json(res, { error: 'This server has switched off the fire department.' }, 403);
+    if (side !== 'fd' && !staff) return json(res, { error: 'Join the fire team in game first.' }, 403); const no = await lockedOut(c, user, role, 'fd'); if (no) return json(res, { error: no }, 403);
+    const lead = rideWith.all(c.id)[String(user.roblox_id || '')], by = { id: user.id, name, unit: (lead && boardName(c, lead)) || boardName(c, user.roblox_id) };
+    if (rest === 'fire' && M === 'GET') return json(res, { ...fireops.view(c.id, by, staff), ...fireops.words, plan: radio.PLAN.fd }); if (M !== 'POST') return json(res, { error: 'Not found.' }, 404);
+    const j = await jsonBody(req), a = rest.slice(5), note = (key, text) => { const r = callhist.addNote(c.id, key, name, text, 'unit'); if (r.ok) feedFor(c).bcast('callnote', JSON.stringify({ key: r.key, notes: r.notes })); };
+    const r = a === 'msg' ? fireops.send(c.id, j, by) : a === 'msgack' ? fireops.ackMsg(c.id, j.id, by, staff) : a === 'rec' ? fireops.saveRec(c.id, j, by) : a === 'recdel' ? fireops.dropRec(c.id, j.id, by, staff) : fireops.act(c.id, a, j, by); if (r.error) return json(res, r, 400);
+    if (r.note) note(j.key, r.note); if (a === 'msg' && r.to.startsWith('inc:')) note(r.to.slice(4), r.text); if (a !== 'open' || !r.inc.log.length) fireNews(c, a.startsWith('msg') ? 'msg' : a.startsWith('rec') ? 'rec' : 'inc'); return json(res, r); }
   // location notes (app/premises.mjs): fire pre-incident plans and police premise notes, for each department as its team allows
   if (rest === 'premises' || rest.startsWith('premises/')) { if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
     if (!features.on(c, 'premises')) return json(res, { error: 'This server has switched off location notes.' }, 403);
@@ -1639,7 +1653,9 @@ const boardUnit = async (c, unit, name) => { const u = String(unit || '').trim()
   const P = v?.players || [], want = N(u), byCs = want && P.find(p => p.Callsign && N(p.Callsign) === want); if (byCs) return byCs.Callsign;
   const nm = N(name), byName = nm && P.find(p => N(String(p.Player || '').split(':')[0]) === nm); if (byName) return byName.Callsign || String(byName.Player).split(':')[0];
   return u; };
-const setUnitStatus = (c, unit, st, by, quiet) => { const r = police.setStatus(c.id, unit, st, by); if (r.ok) { feedFor(c).bcast('unitstatus', JSON.stringify({ unit: r.unit, st: r.st })); bots.emit(c, 'unit.status', { unit: r.unit, status: r.st, label: r.label, by }); if (!quiet) airdesk.status(c, r.unit, r.st); } return r; };
+const setUnitStatus = (c, unit, st, by, quiet) => { const r = police.setStatus(c.id, unit, st, by); if (r.ok) { feedFor(c).bcast('unitstatus', JSON.stringify({ unit: r.unit, st: r.st })); bots.emit(c, 'unit.status', { unit: r.unit, status: r.st, label: r.label, by }); if (!quiet) airdesk.status(c, r.unit, r.st); if (fireops.status(c.id, r.unit, r.label || r.st, callStates(communities.byId(c.id) || c))) fireNews(c, 'inc'); } return r; };
+// the fire CAD's data changed: open screens fetch it again. What changed is never in here, since everyone on the CAD hears it
+const fireNews = (c, k) => feedFor(c).bcast('fire', JSON.stringify({ k }));
 // a panic button: every open CAD, every radio, automations and bots, until someone clears it
 const raisePanic = (c, user, x, mic) => { const f = feedFor(c), p = { id: token(8), uid: user.id, by: user.roblox_name || user.name, rid: user.roblox_id || '', crew: [], x: null, y: null, where: '', ...x, at: Date.now() };
   f.panic(p); airdesk.panic(c, p, mic); if (features.on(c, 'automations')) automations.fire(c, 'panic', { unit: p.unit, player: p.by, dept: p.dept, where: p.where }); bots.emit(c, 'panic', { unit: p.unit, player: p.by, roblox_id: p.rid ? String(p.rid) : null, department: p.dept, crew: p.crew, where: p.where }); console.log(`panic: ${c.slug} ${p.unit || p.by} (${p.dept}) at ${p.where || 'unknown'}`); return p; };
