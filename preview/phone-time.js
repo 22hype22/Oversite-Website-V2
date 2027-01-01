@@ -21,4 +21,6 @@
   const save = () => { if (A.slug) fetch(`/c/${A.slug}/api/phone/look`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-oversite': '1' }, body: JSON.stringify(v) }).catch(() => {}); };
   if (A.slug && v.at > (acc?.at || 0)) save();
   addEventListener('storage', e => { if (e.key !== KEY) return; const n = read(); if (n && n.at !== v.at) { use(n); tell(); } });
-  window.LOOK = { get v() { return v; }, get zone() { return Z || pc(); }, pc, on: g => fns.add(g), set: p => { use({ ...v, ...p, at: D.now() }); store(); save(); tell(); }, mirror: p => { if ((p.lang || 'en') !== (v.lang || 'en') || !!p.h24 !== !!v.h24) LOOK.set({ lang: p.lang || 'en', h24: !!p.h24 }); } }; })();
+  // one clock for everything on screen: the time without AM or PM, and g() right as each minute starts, so the phone and the radio turn over together
+  const clock = (d = new D(), h24 = v.h24) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: !h24 }).replace(/\s?[AP]M$/i, ''), minute = g => { const again = () => setTimeout(() => { g(); again(); }, 60020 - D.now() % 60000); again(); };
+  window.LOOK = { clock, minute, get v() { return v; }, get zone() { return Z || pc(); }, pc, on: g => fns.add(g), set: p => { use({ ...v, ...p, at: D.now() }); store(); save(); tell(); }, mirror: p => { if ((p.lang || 'en') !== (v.lang || 'en') || !!p.h24 !== !!v.h24) LOOK.set({ lang: p.lang || 'en', h24: !!p.h24 }); } }; })();

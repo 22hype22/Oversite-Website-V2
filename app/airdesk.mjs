@@ -42,7 +42,7 @@ const short = t => T(String(t || '').replace(/\s*\((caller|dispatch) [^)]*\)\s*$
 // x is where it goes (see radio.say); words() gives { say, show }: how it's spoken, and how it's written on the screen if there's no voice
 const put = async (c, dept, x, words, at = 0) => { const to = { dept, ch: x.ch || radio.MAIN[dept], ...x }; if (!radio.anyone(c.id, to)) return false; const s = radio.say(c.id, to); if (!s) return false; let n = 0;
   try { const w = await words(); if (w?.say) { s.line.words = w.show || ''; deskOf(c).last[to.ch] = w; n = await voice.speak(c.slug, dept, w.say, b => { if (at) { stats.ms.push(Date.now() - at); if (stats.ms.length > 200) stats.ms.shift(); at = 0; } s.push(b); }, x.reply ? 3000 : 5000); } } catch (e) { console.log('dispatch:', e.message); } s.end(); n ? stats.said++ : stats.mute++; return n > 0; };
-const tzOf = (c, r) => H.tz(c, r?.tz || [...(radio.netOf(c.id)?.radios || [])].find(x => x.tz)?.tz || ''), day = D => { const d = new Date().toISOString().slice(0, 10); if (D.day !== d) { D.day = d; D.n = 0; } return ++D.n <= PER_DAY; };
+const tzOf = (c, r) => r?.tz || H.tz(c, [...(radio.netOf(c.id)?.radios || [])].find(x => x.tz)?.tz || ''), day = D => { const d = new Date().toISOString().slice(0, 10); if (D.day !== d) { D.day = d; D.n = 0; } return ++D.n <= PER_DAY; };
 
 // ── calls going out ──
 const callOf = (c, D, key) => { const k = D.calls.find(x => x.key === key); if (k) return k; const r = callhist.get(c.id, key); return r && !r.cleared && Date.now() - r.received < 3 * 3600000 ? { key, dept: kindOf(r.team), type: r.type, where: r.where, x: r.x, y: r.y, at: r.received } : null; };
