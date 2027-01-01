@@ -538,7 +538,7 @@ const communityApi = async (req, res, slug, rest) => {
   if (rest === 'viewas' && M === 'GET') { if (!can(role, 'admin')) return json(res, { error: 'Only admins can view the CAD as a role.' }, 403);
     const gid = c.settings.discord?.guild_id, list = gid ? await discordlink.roles(gid).catch(() => null) : null;
     return json(res, { linked: !!gid, roles: (list || []).map(r => ({ id: r.id, name: r.name, color: r.color })), teams: Object.keys(c.settings.teams || {}) }); }
-  if (rest === 'units' && M === 'GET') return json(res, { of: unitMembers.all(c.id), ride: rideWith.all(c.id), units: Object.fromEntries(['pd', 'fd', 'dot'].map(d => [d, c.settings.depts?.[d]?.units || []])), divs: divisions.list(c).map(d => ({ id: d.id, units: d.units })) });
+  if (rest === 'units' && M === 'GET') return json(res, { of: unitMembers.all(c.id), ride: rideWith.all(c.id), units: Object.fromEntries(['pd', 'fd', 'dot'].map(d => [d, c.settings.depts?.[d]?.units || []])), divs: divisions.list(c).map(d => ({ id: d.id, kind: d.kind, units: d.units })) });
   if (rest === 'units/me' && M === 'POST') { if (!user.roblox_id) return json(res, { error: 'Link your Roblox account first.' }, 403);
     const unit = String((await jsonBody(req)).unit || '').trim(), all = [...['pd', 'fd', 'dot'].flatMap(d => c.settings.depts?.[d]?.units || []), ...divisions.list(c).flatMap(d => d.units)];
     if (unit && !all.includes(unit)) return json(res, { error: 'That unit no longer exists. Pick another one.' }, 400);
