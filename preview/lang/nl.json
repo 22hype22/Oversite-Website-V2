@@ -2454,10 +2454,8 @@
 "Update ready": "Update klaar",
 "Update and reopen": "Bijwerken en heropenen",
 "Your app is out of date": "Je app is verouderd",
-"Swap MDT and radio": "MDT en radio wisselen",
 "Dispatch reads calls out": "Meldkamer leest meldingen voor",
 "Over your radio, when a call comes in": "Via je portofoon, als er een melding binnenkomt",
-"MDT in a vehicle, radio on foot": "MDT in voertuig, radio te voet",
 "MDT or radio": "MDT of radio",
 "You’re on foot": "Je bent te voet",
 "Radio": "Radio",
@@ -2473,5 +2471,7 @@
 "The game only takes whole hours, so at {} it’s set to {}. Its clock can run faster than a real one. A longer Length of Day in ER:LC’s server settings keeps it closer.": "Het spel neemt alleen hele uren aan, dus om {} wordt het op {} gezet. De klok kan sneller lopen dan een echte. Een langere Length of Day in de serverinstellingen van ER:LC houdt hem dichterbij.",
 "Only the owner and co-owners can change this.": "Alleen de eigenaar en mede-eigenaren kunnen dit wijzigen.",
 "This server has no ER:LC key yet.": "Deze server heeft nog geen ER:LC-sleutel.",
-"Pick a time zone first.": "Kies eerst een tijdzone."
+"Pick a time zone first.": "Kies eerst een tijdzone.",
+"Open the MDT in a vehicle": "MDT openen in een voertuig",
+"When you stop. It closes when you get out": "Als je stopt. Hij sluit als je uitstapt"
 }

@@ -2454,10 +2454,8 @@
 "Update ready": "Actualización lista",
 "Update and reopen": "Actualizar y reabrir",
 "Your app is out of date": "Tu app está desactualizada",
-"Swap MDT and radio": "Cambiar entre MDT y radio",
 "Dispatch reads calls out": "Central lee las llamadas en voz alta",
 "Over your radio, when a call comes in": "Por tu radio, cuando entra una llamada",
-"MDT in a vehicle, radio on foot": "MDT en vehículo, radio a pie",
 "MDT or radio": "MDT o radio",
 "You’re on foot": "Vas a pie",
 "Radio": "Radio",
@@ -2473,5 +2471,7 @@
 "The game only takes whole hours, so at {} it’s set to {}. Its clock can run faster than a real one. A longer Length of Day in ER:LC’s server settings keeps it closer.": "El juego solo acepta horas completas, así que a las {} se pone a las {}. Su reloj puede ir más rápido que uno real. Un Length of Day más largo en los ajustes del servidor de ER:LC lo mantiene más cerca.",
 "Only the owner and co-owners can change this.": "Solo el dueño y los copropietarios pueden cambiar esto.",
 "This server has no ER:LC key yet.": "Este servidor aún no tiene una clave de ER:LC.",
-"Pick a time zone first.": "Elige primero una zona horaria."
+"Pick a time zone first.": "Elige primero una zona horaria.",
+"Open the MDT in a vehicle": "Abrir el MDT en un vehículo",
+"When you stop. It closes when you get out": "Cuando te detienes. Se cierra al bajar"
 }
