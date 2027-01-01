@@ -2460,5 +2460,18 @@
 "MDT in a vehicle, radio on foot": "MDT w pojeździe, radio pieszo",
 "MDT or radio": "MDT lub radio",
 "You’re on foot": "Jesteś pieszo",
-"Radio": "Radio"
+"Radio": "Radio",
+"Match game time": "Dopasuj czas w grze",
+"For everyone in the server": "Dla wszystkich na serwerze",
+"Set to {} at {}.": "Ustawiono na {} o {}.",
+"Nobody is in the server. It’s set when someone joins.": "Nikogo nie ma na serwerze. Czas ustawi się, gdy ktoś dołączy.",
+"Set it again": "Ustaw ponownie",
+"Every minute": "Co minutę",
+"Every 5 minutes": "Co 5 minut",
+"Every 15 minutes": "Co 15 minut",
+"Every hour": "Co godzinę",
+"The game only takes whole hours, so at {} it’s set to {}. Its clock can run faster than a real one. A longer Length of Day in ER:LC’s server settings keeps it closer.": "Gra przyjmuje tylko pełne godziny, więc o {} ustawia się na {}. Jej zegar może chodzić szybciej niż prawdziwy. Dłuższy Length of Day w ustawieniach serwera ER:LC utrzyma go bliżej.",
+"Only the owner and co-owners can change this.": "Tylko właściciel i współwłaściciele mogą to zmienić.",
+"This server has no ER:LC key yet.": "Ten serwer nie ma jeszcze klucza ER:LC.",
+"Pick a time zone first.": "Najpierw wybierz strefę czasową."
 }
