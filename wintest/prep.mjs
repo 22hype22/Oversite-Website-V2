@@ -1,2 +1,2 @@
 import { readFileSync as r, writeFileSync as w } from 'node:fs'; const s = (f, a, b) => { const t = r(f, 'utf8'), n = t.replace(a, b); if (n === t) throw new Error('nothing changed in ' + f); w(f, n); };
-s('app/deskgate.mjs', 'HIDDEN = true', 'HIDDEN = false'); s('app/demo.mjs', "'Civilian', '', 'Falcon Advance 2020'", "'Police', '2L-20', 'Falcon Advance 2020'"); s('app/demo.mjs', 'Math.floor(s / 120)', `Math.floor(s / ${process.env.EVERY || 25})`);
+s('app/deskgate.mjs', 'HIDDEN = true', 'HIDDEN = false'); s('app/demo.mjs', "'Civilian', '', 'Falcon Advance 2020'", "'Fire', 'E-12', 'Falcon Advance 2020'"); s('app/demo.mjs', 'Math.floor(s / 120)', `Math.floor(s / ${process.env.EVERY || 25})`);
