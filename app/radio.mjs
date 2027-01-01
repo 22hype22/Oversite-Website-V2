@@ -65,7 +65,7 @@ const roll = (net, ch) => { net.roll ||= new Map(); if (net.roll.has(ch)) return
 
 // ── who hears what ──
 const hears = (r, t) => { if (r === t.r) return false; if (r.hear) return r.hears.has(t.ch); if (t.only) return t.only === r; if (t.emg || r.ch === t.ch || r.scan.has(t.ch)) return true; const l = t.line; return !!l && (l.every || (l.all && !!r.dept && r.dept === l.dept) || !!l.units?.includes(r.unit)); };
-const start = (r, t, late) => { t.to.add(r); const l = t.line; tell(r, { t: 'on', n: t.n, ch: t.ch, chn: t.room.name, kind: l ? 'desk' : 'unit', name: t.name, ...(t.emg && { emg: 1 }), ...(l && { tones: late ? [] : l.tones, call: l.call || '', dept: l.dept }) }); if (!l) return;
+const start = (r, t, late) => { t.to.add(r); const l = t.line; tell(r, { t: 'on', n: t.n, ch: t.ch, chn: t.room.name, kind: l ? 'desk' : 'unit', name: t.name, ...(t.emg && { emg: 1 }), ...(l && { tones: late ? [] : l.tones, call: l.call || '', ...(l.what && { what: l.what }), dept: l.dept }) }); if (!l) return;
   // dispatch's words are sent as fast as they are made, and each radio plays them in its own time: one that is talking hears them after
   const skip = late ? Math.max(0, Math.floor((Date.now() - plays(t)) / MS)) : 0; for (const b of l.packets.slice(skip)) r.w.raw(packed(b, t.n)); if (l.done) tell(r, { t: 'off', n: t.n, ...(!l.packets.length && { words: l.words }) });
   if (!r.hear && r.dept === l.dept && l.answer) r.back = t; };
