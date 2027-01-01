@@ -18,6 +18,7 @@ import { voicePage } from './app/voicepage.mjs';
 import { staffHub, applyPage, coursePage } from './app/staffpage.mjs';
 import * as courses from './app/courses.mjs';
 import * as fireaop from './app/fireaop.mjs';
+import * as gametime from './app/gametime.mjs';
 import { Feed, testKey, appSide, NOKEY, appKey, appId, appKeyChanged, authLink, erlcHeaders } from './app/feed.mjs';
 import { GAMES, gameOf, keyGame, upstreamOf, ERA_CAL, auText, gameDepts, unitsOf } from './app/game.mjs';
 import * as eramap from './app/eramap.mjs';
@@ -57,6 +58,7 @@ import * as texts from './app/texts.mjs';
 import * as court from './app/court.mjs';
 import * as cmdq from './app/cmdqueue.mjs';
 import * as premises from './app/premises.mjs';
+import * as fireops from './app/fireops.mjs';
 import { POSTALS } from './app/postals.mjs';
 import * as replay from './app/replay.mjs';
 import * as city from './app/city.mjs';
@@ -84,7 +86,7 @@ import * as squash from './app/squash.mjs';
 import * as indexes from './app/indexes.mjs';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import * as automations from './app/automations.mjs';
-import * as radio from './app/radio.mjs'; import * as airvoice from './app/airvoice.mjs';
+import * as radio from './app/radio.mjs'; import * as airdesk from './app/airdesk.mjs'; import { take as wsTake } from './app/ws.mjs';
 import * as insights from './app/insights.mjs';
 import * as discordbot from './app/discordbot.mjs';
 import * as activity from './app/activity.mjs';
@@ -141,11 +143,13 @@ const clearedCalls = (c, s = c.settings) => (s.cleared && typeof s.cleared === '
 // who is on each open call and how far they've got (0 assigned, 1 en route, 2 on scene), shared by every dispatcher and MDT; kept 12 hours
 // the arrest log is part of Server Staff (Premium)
 const logsArrests = c => premium.isPremium(c) && features.on(c, 'staff') && features.on(c, 'st_arrests');
+// the unit someone is on the board, from the last reading of the game: the same name every screen gives it
+const boardName = (c, rid) => { const s = feeds.get(c.id)?.snap; if (!s || !rid) return ''; let j; try { j = JSON.parse(s.body); } catch (e) { return ''; } const p = (j.Players || []).find(x => String(x.Player || '').split(':')[1] === String(rid)), L = p && replay.look(c), d = p && L.teams[p.Team]; return d ? `${L.short?.[p.Team] || L.depts[d].short} ${String(p.Callsign || '').trim() || String(p.Player).split(':')[0]}`.slice(0, 40) : ''; };
 const callStates = (c, s = c.settings) => (s.callstate && typeof s.callstate === 'object' ? s.callstate : {});
 // a call's units and stage (assigned, en route, on scene), kept 12 hours, shown to everyone with the CAD open and sent to bots
-const saveCallState = (c, k, st, by) => { const s = communities.byId(c.id).settings, now = Date.now(); s.callstate = Object.fromEntries(Object.entries(callStates(c, s)).filter(([, v]) => now - (v.at || 0) < 12 * 3600000).slice(-300)); s.callstate[k] = st; try { callhist.state(c.id, k, st); } catch (e) {}
+const saveCallState = (c, k, st, by, who = {}) => { const s = communities.byId(c.id).settings, now = Date.now(), was = callStates(c, s)[k]; s.callstate = Object.fromEntries(Object.entries(callStates(c, s)).filter(([, v]) => now - (v.at || 0) < 12 * 3600000).slice(-300)); s.callstate[k] = st; try { callhist.state(c.id, k, st); } catch (e) {}
   communities.saveSettings(c.id, s); c.settings.callstate = s.callstate; feedFor(c).bcast('callstate', JSON.stringify({ key: k, ...st }));
-  bots.emit(c, 'call.updated', { key: k, unit: st.unit, department: st.dept, stage: ['assigned', 'en route', 'on scene'][st.stage], more: st.more, by }); };
+  bots.emit(c, 'call.updated', { key: k, unit: st.unit, department: st.dept, stage: ['assigned', 'en route', 'on scene'][st.stage], more: st.more, by }); try { airdesk.callState(c, k, was, st, who); } catch (e) { console.log('dispatch call state:', e.message); } };
 // how the board handles calls: link ones that are the same incident, and how long a call nobody was sent to stays
 // (60 minutes is the board as it always was: the game and the Civilian tab drop their own calls)
 const callOpts = (c, s = c.settings) => { const o = s.callopts && typeof s.callopts === 'object' ? s.callopts : {};
@@ -170,6 +174,7 @@ const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () 
     // With plate cameras placed, only cars passing a camera count (checked on every reading), not cars anywhere on the map
     const hits = cameras.active(cc) ? cameras.check(cc, body, mapOff(cc)) : read;
     if (features.on(cc, 'alpr')) for (const h of hits) { f.bcast('alpr', JSON.stringify(h)); if (features.on(cc, 'automations')) automations.fire(cc, 'alpr', h); bots.emit(cc, 'alpr', h); }
+    if (radio.netOf(c.id)) try { airdesk.observe(cc, f.withExtra(body)); } catch (e) { console.log('dispatch radio:', e.message); }   // calls read out on the radio, and where everyone is
     try { bots.observe(cc, f.withExtra(body), callKey); } catch (e) {}
     try { callhist.observe(c.id, f.withExtra(body)); } catch (e) { console.log('callhist observe:', e.message); }   // every call, kept for Call history
     try { autoClear(cc, f.withExtra(body)); } catch (e) { console.log('auto clear:', e.message); }
@@ -203,6 +208,14 @@ const liveSide = (c, user) => { const sn = feeds.get(c.id)?.snap; if (!sn || Dat
   // the AI view's picture only has the players someone's screen has caught: anyone else is unknown there, not out of the game
   const p = (j.Players || []).find(x => String(x.Player || '').split(':')[1] === String(user.roblox_id)); if (!p) return sn.synth ? undefined : null;
   return (c.settings.teams || {})[p.Team] || 'civ'; };
+// what dispatch (app/airdesk.mjs) needs to know as it reads a call out: which free units with a callsign are closest, and how many
+// other calls that department is working
+const sayLive = (c, key) => { const cc = communities.byId(c.id) || c, st = callStates(cc), cl = clearedCalls(cc), on = Object.entries(st).filter(([k, v]) => v.unit && k !== key && !cl[k] && Date.now() - (v.at || 0) < 3600000).map(([, v]) => v), off = gameOf(c) === 'era' ? [0, 0] : mapOff(c);
+  const busy = new Set(on.flatMap(v => [v.unit, ...(v.more || []).map(m => m.name)]).map(n => String(n).replace(/^[A-Z]{2,4} (?=\S*\d)/, '')));
+  return { off, busy: d => on.filter(v => v.dept === d || (v.more || []).some(m => m.dept === d)).length,
+    near: (call, dept) => { const sn = feeds.get(c.id)?.snap; if (!sn || Date.now() - sn.t > 60000 || !Number.isFinite(call.x)) return []; let j; try { j = JSON.parse(sn.body); } catch (e) { return []; }
+      const S = police.statuses(c.id), out = new Set(Object.entries(S).filter(([, v]) => v !== '10-8' && v !== '10-19').map(([u]) => u.replace(/^[A-Z]{2,4} (?=\S*\d)/, '')));
+      return (j.Players || []).filter(p => (c.settings.teams || {})[p.Team] === dept && /\d/.test(p.Callsign || '') && !busy.has(p.Callsign) && !out.has(p.Callsign) && Number.isFinite(+p.Location?.LocationX)).map(p => [Math.hypot(p.Location.LocationX - call.x, p.Location.LocationZ - call.y), String(p.Callsign).trim()]).sort((a, b) => a[0] - b[0]).slice(0, { fd: 3, pd: 2, dot: 1 }[dept]).map(x => x[1]); } }; };
 // where someone is standing in game right now ({ x, z, label }), from the latest snapshot; null when unknown
 const posOf = (c, user) => { const sn = feeds.get(c.id)?.snap; if (!sn || Date.now() - sn.t > 60000 || !user.roblox_id) return null;
   let j; try { j = JSON.parse(sn.body); } catch (e) { return null; } const p = (j.Players || []).find(x => String(x.Player || '').split(':')[1] === String(user.roblox_id)), L = p?.Location;
@@ -320,32 +333,13 @@ const communityApi = async (req, res, slug, rest) => {
   if (rest === 'vision/stop' && M === 'POST') { vision.stop(c.id, user.roblox_name); if (aiView(c) && !communities.key(c.id)) feedFor(c).pushSynth(vision.snapshotBody(c)); return json(res, { ok: true }); }
   // notes on a call (app/callhist.mjs), from dispatch or a unit's MDT, live for everyone; and Call history: every call the CAD has seen
   if (rest === 'calls/note' && M === 'POST') { const j = await jsonBody(req), r = callhist.addNote(c.id, j.key, user.roblox_name || user.name || '', j.text, j.as); if (r.error) return json(res, r, 400);
-    feedFor(c).bcast('callnote', JSON.stringify({ key: r.key, notes: r.notes })); return json(res, r); }
+    feedFor(c).bcast('callnote', JSON.stringify({ key: r.key, notes: r.notes })); if (r.notes.at(-1)?.as === 'dispatch') airdesk.noted(c, r.key, r.notes.at(-1).text); return json(res, r); }
   if ((rest === 'calls/history' || rest === 'calls/history/one') && M === 'GET') { if (!can(role, 'mod') && liveSide(c, user) === 'civ') return json(res, { error: 'Call history is for players on a department team.' }, 403);
     const no = await lockedOut(c, user, role, 'dispatch'); if (no) return json(res, { error: no }, 403);
     const qs = new URL(req.url, 'http://x').searchParams, prem = premium.isPremium(c), cut = prem ? 0 : Date.now() - callhist.FREE_DAYS * 864e5;
     if (rest === 'calls/history/one') { const r = callhist.get(c.id, String(qs.get('key') || '')); return r && r.received >= cut ? json(res, { call: r }) : json(res, { error: 'That call isn’t on file.' }, 404); }
     const L = callhist.list(c.id, { q: qs.get('q') || '', days: Math.max(0, Math.min(400, +qs.get('days') || 0)), unit: qs.get('unit') || '', cut, before: +qs.get('before') || 0 });
     return json(res, { calls: L.slice(0, 100), more: L.length > 100, freeDays: prem ? 0 : callhist.FREE_DAYS }); }
-  // dispatch radio: a talkgroup is for players whose department has it in its zone (server staff can use any)
-  if (rest.startsWith('radio/')) { const qs = new URL(req.url, 'http://x').searchParams, j = M === 'POST' ? await jsonBody(req) : {}, ch = String(qs.get('ch') || j.ch || ''), tg = radio.GROUPS.get(ch), scan = qs.get('scan') === '1' || !!j.scan;
-    if (!bots.hasOversite(c, 'dispatch')) return json(res, { error: 'The radio comes with the Oversite Dispatch bot. The server’s owner links it in Settings, under Bots.', needBot: true }, 403);
-    // dispatch reading a call out, in the voice of the server's Dispatch bot
-    if (rest === 'radio/say' && M === 'GET') { if (!can(role, 'mod') && ['civ', undefined].includes(liveSide(c, user))) return json(res, { error: 'Radio is for department players.' }, 403); if (civphone.often('say' + user.id, 30, 60000)) return json(res, { error: 'Too many at once.' }, 429);
-      const b = await airvoice.line(c, { kind: qs.get('k'), dept: qs.get('d'), key: qs.get('key'), unit: qs.get('unit') }); if (!b) { res.writeHead(204); return res.end(); } res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': b.length, 'cache-control': 'private, max-age=3600' }); return res.end(b); }
-    if (!tg) return json(res, { error: 'There is no such channel.' }, 400);
-    // overhearing someone's radio in proximity voice: listen only, and only while one is out loud nearby
-    if (qs.get('listen') === '1' || j.listen) { if (!voice.canOverhear(c.id, user, ch)) return json(res, { error: 'No radio near you.' }, 403);
-      if (rest === 'radio/join' && M === 'GET') return radio.join(req, res, c, user, ch, '', true);
-      if (rest === 'radio/signal' && M === 'POST') { const r = radio.signal(c, user, ch, j.to, j.data, true); return json(res, r, r.error ? 400 : 200); }
-      return json(res, { error: 'Listeners can’t talk.' }, 403); }
-    if (!can(role, 'mod')) { const side = liveSide(c, user); if (side === 'civ') return json(res, { error: 'Radio is for department players. You’re on the civilian team in game.' }, 403);
-      if (side !== undefined && !tg.depts.includes(side)) return json(res, { error: `${tg.name} isn’t in your department’s zone.` }, 403);
-      const dep = side || tg.depts[0]; if (!features.on(c, 'dept_' + dep)) return off('dept_' + dep); const no = await lockedOut(c, user, role, dep); if (no) return json(res, { error: no, locked: dep }, 403); }
-    if (rest === 'radio/join' && M === 'GET') return radio.join(req, res, c, user, ch, qs.get('unit'), scan && 'scan');
-    if (rest === 'radio/signal' && M === 'POST') { const r = radio.signal(c, user, ch, j.to, j.data, scan && 'scan'); return json(res, r, r.error ? 400 : 200); }
-    if (rest === 'radio/talk' && M === 'POST') { const r = radio.talk(c, user, ch, !!j.on); return json(res, r, r.error ? 400 : 200); }
-    return json(res, { error: 'Not found.' }, 404); }
   // Settings → Insights: activity, departments, records, the economy and moderation over 7 or 30 days
   if (rest === 'callactivity' && M === 'GET') return json(res, insights.callActivity(c.id));
   if (rest === 'board' && M === 'GET') return json(res, insights.board(c.id, feeds.get(c.id)?.snap));
@@ -389,7 +383,7 @@ const communityApi = async (req, res, slug, rest) => {
   if (rest === 'calls/state' && M === 'POST') { const j = await jsonBody(req), k = String(j.key || ''); if (!/^[\w .:@#-]{1,120}$/.test(k)) return json(res, { error: 'Bad call.' }, 400);
     const T = v => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40), D = v => ['pd', 'fd', 'dot'].includes(v) ? v : '';
     const st = { unit: T(j.unit), dept: D(j.dept), stage: Math.max(0, Math.min(2, Math.round(+j.stage || 0))), more: (Array.isArray(j.more) ? j.more : []).slice(0, 8).map(m => ({ name: T(m?.name), dept: D(m?.dept) })).filter(m => m.name), at: Date.now() };
-    saveCallState(c, k, st, user.roblox_name || user.name || ''); return json(res, { ok: true }); }
+    saveCallState(c, k, st, user.roblox_name || user.name || '', { rid: user.roblox_id }); return json(res, { ok: true }); }
   // Investigations (app/cases.mjs): the case board, and the owner's settings
   if (rest === 'case' || rest.startsWith('case/')) { const sub = rest.slice(5), prem = premium.isPremium(c);
     if (sub) { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change this.' }, 403); if (M !== 'POST') return json(res, { error: 'Not found' }, 404); const j = await jsonBody(req);
@@ -547,7 +541,7 @@ const communityApi = async (req, res, slug, rest) => {
   if (rest === 'viewas' && M === 'GET') { if (!can(role, 'admin')) return json(res, { error: 'Only admins can view the CAD as a role.' }, 403);
     const gid = c.settings.discord?.guild_id, list = gid ? await discordlink.roles(gid).catch(() => null) : null;
     return json(res, { linked: !!gid, roles: (list || []).map(r => ({ id: r.id, name: r.name, color: r.color })), teams: Object.keys(c.settings.teams || {}) }); }
-  if (rest === 'units' && M === 'GET') return json(res, { of: unitMembers.all(c.id), ride: rideWith.all(c.id), units: Object.fromEntries(['pd', 'fd', 'dot'].map(d => [d, c.settings.depts?.[d]?.units || []])), divs: divisions.list(c).map(d => ({ id: d.id, units: d.units })) });
+  if (rest === 'units' && M === 'GET') return json(res, { of: unitMembers.all(c.id), ride: rideWith.all(c.id), units: Object.fromEntries(['pd', 'fd', 'dot'].map(d => [d, c.settings.depts?.[d]?.units || []])), divs: divisions.list(c).map(d => ({ id: d.id, kind: d.kind, units: d.units })) });
   if (rest === 'units/me' && M === 'POST') { if (!user.roblox_id) return json(res, { error: 'Link your Roblox account first.' }, 403);
     const unit = String((await jsonBody(req)).unit || '').trim(), all = [...['pd', 'fd', 'dot'].flatMap(d => c.settings.depts?.[d]?.units || []), ...divisions.list(c).flatMap(d => d.units)];
     if (unit && !all.includes(unit)) return json(res, { error: 'That unit no longer exists. Pick another one.' }, 400);
@@ -556,10 +550,8 @@ const communityApi = async (req, res, slug, rest) => {
   if (rest === 'panic' && M === 'POST') { const j = await jsonBody(req), num = v => Number.isFinite(+v) ? Math.round(+v * 10) / 10 : null, T = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
     if (!['pd', 'fd', 'dot'].includes(j.dept)) return json(res, { error: 'Open your department\'s MDT first.' }, 400);
     const mine = f.activePanics().find(p => p.uid === user.id); if (mine) return json(res, { ok: true, panic: mine });   // already pressed: one at a time per person
-    const p = { id: token(8), uid: user.id, by: user.roblox_name || user.name, rid: user.roblox_id || '', dept: j.dept, unit: T(j.unit, 40), crew: (Array.isArray(j.crew) ? j.crew : []).map(x => T(x, 40)).filter(Boolean).slice(0, 6),
-      x: num(j.x), y: num(j.y), where: T(j.where, 80), at: Date.now() };
-    f.panic(p); if (features.on(c, 'automations')) automations.fire(c, 'panic', { unit: p.unit, player: p.by, dept: p.dept, where: p.where }); bots.emit(c, 'panic', { unit: p.unit, player: p.by, roblox_id: p.rid ? String(p.rid) : null, department: p.dept, crew: p.crew, where: p.where }); console.log(`panic: ${c.slug} ${p.unit || p.by} (${p.dept}) at ${p.where || 'unknown'}`); return json(res, { ok: true, panic: p }); }
-  if (rest === 'panic/clear' && M === 'POST') { const j = await jsonBody(req); const ok = f.panicClear(String(j.id || ''), user.roblox_name || user.name); return json(res, { ok }); }
+    const p = raisePanic(c, user, { dept: j.dept, unit: T(j.unit, 40), crew: (Array.isArray(j.crew) ? j.crew : []).map(x => T(x, 40)).filter(Boolean).slice(0, 6), x: num(j.x), y: num(j.y), where: T(j.where, 80) }, j.mic === true); return json(res, { ok: true, panic: p }); }
+  if (rest === 'panic/clear' && M === 'POST') { const j = await jsonBody(req), p = f.activePanics().find(x => x.id === String(j.id || '')), by = user.roblox_name || user.name, ok = f.panicClear(String(j.id || ''), by); if (ok && p) airdesk.panicClear(c, p, by); return json(res, { ok }); }
   // unit status: the 10-code a unit picks shows on every MDT and on dispatch
   if (rest === 'status' && M === 'POST') { const j = await jsonBody(req), r = setUnitStatus(c, j.unit, String(j.st || ''), user.roblox_name || user.name); return json(res, r, r.error ? 400 : 200); }
   // the law enforcement MDT: lookups, warrants, BOLOs, citations, warnings, arrests and traffic stops, shared by the whole server
@@ -754,6 +746,17 @@ const communityApi = async (req, res, slug, rest) => {
     else if (sub === 'act') { r = hospital.act(c, user, j); if (r.ok) push(String(j.action), r.row.id); }
     else return json(res, { error: 'Not found.' }, 404);
     return json(res, r.error ? r : { ok: true, id: r.id, ...view() }, r.error ? 400 : 200); }
+  // the fire department's own computer (app/fireops.mjs): its incidents, messages and records are for the fire team in game and staff
+  if (rest === 'fire' || rest.startsWith('fire/')) { if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403); const staff = can(role, 'mod'), side = liveSide(c, user), name = user.roblox_name || user.name || '';
+    if (rest === 'fire/desk') { if (side === 'civ' && !staff) return json(res, { error: 'Dispatch is for players on a department team.' }, 403); const no = await lockedOut(c, user, role, 'dispatch'); if (no) return json(res, { error: no }, 403);
+      if (M === 'POST') { const j = await jsonBody(req), by = { id: user.id, name, unit: 'Dispatch' }, r = j.ack ? fireops.ackMsg(c.id, j.ack, by, true) : fireops.send(c.id, j, by); if (r.error) return json(res, r, 400); fireNews(c, 'msg'); } return json(res, { msgs: fireops.desk(c.id) }); }
+    if (!features.on(c, 'dept_fd')) return json(res, { error: 'This server has switched off the fire department.' }, 403);
+    if (side !== 'fd' && !staff) return json(res, { error: 'Join the fire team in game first.' }, 403); const no = await lockedOut(c, user, role, 'fd'); if (no) return json(res, { error: no }, 403);
+    const lead = rideWith.all(c.id)[String(user.roblox_id || '')], by = { id: user.id, name, unit: (lead && boardName(c, lead)) || boardName(c, user.roblox_id) };
+    if (rest === 'fire' && M === 'GET') return json(res, { ...fireops.view(c.id, by, staff), ...fireops.words, plan: radio.PLAN.fd }); if (M !== 'POST') return json(res, { error: 'Not found.' }, 404);
+    const j = await jsonBody(req), a = rest.slice(5), note = (key, text) => { const r = callhist.addNote(c.id, key, name, text, 'unit'); if (r.ok) feedFor(c).bcast('callnote', JSON.stringify({ key: r.key, notes: r.notes })); };
+    const r = a === 'msg' ? fireops.send(c.id, j, by) : a === 'msgack' ? fireops.ackMsg(c.id, j.id, by, staff) : a === 'rec' ? fireops.saveRec(c.id, j, by) : a === 'recdel' ? fireops.dropRec(c.id, j.id, by, staff) : fireops.act(c.id, a, j, by); if (r.error) return json(res, r, 400);
+    if (r.note) note(j.key, r.note); if (a === 'msg' && r.to.startsWith('inc:')) note(r.to.slice(4), r.text); if (a !== 'open' || !r.inc.log.length) fireNews(c, a.startsWith('msg') ? 'msg' : a.startsWith('rec') ? 'rec' : 'inc'); return json(res, r); }
   // location notes (app/premises.mjs): fire pre-incident plans and police premise notes, for each department as its team allows
   if (rest === 'premises' || rest.startsWith('premises/')) { if (!members.role(c.id, user.id)) return json(res, { error: 'Join this server first.' }, 403);
     if (!features.on(c, 'premises')) return json(res, { error: 'This server has switched off location notes.' }, 403);
@@ -809,8 +812,10 @@ const communityApi = async (req, res, slug, rest) => {
     if (M === 'GET') { if (sub === 'live') return civphone.live(req, res, c, user); if (sub === 'recents') return json(res, { calls: civphone.recents(c, user) }); if (sub === 'contacts') return json(res, { people: civphone.contacts(c, user) }); if (Object.hasOwn(squawk.GET, sub)) return out(squawk.GET[sub](c, user, mod, qs));
       if (sub === 'friends') return json(res, civphone.friends(c, user, at)); if (sub === 'langs') return json(res, { langs: civphone.LANGS }); if (sub === 'money') return json(res, civphone.purse(c, user)); if (sub === 'find') return out(await civphone.find(c, user, qs.get('q'))); if (sub === 'papers') return json(res, papers.view(c, user)); if (sub === 'setup') return json(res, await phonesetup.view(c, user, premium.userInfo(user).on));
       if (sub === 'img') { const b = squawk.image(c, user, mod, String(qs.get('f') || '')); if (!b) return json(res, { error: 'Not found.' }, 404); res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': b.length, 'cache-control': 'private, max-age=604800', 'x-content-type-options': 'nosniff' }); return res.end(b); }
+      if (sub === 'gametime') return json(res, can(role, 'co_owner') ? { canSet: true, ...gametime.view(c) } : { canSet: false });
       if (sub === 'weather') { try { return out({ ...await weather.full(c), canSet: can(role, 'co_owner') }); } catch (e) { return json(res, { error: 'The weather is unavailable right now.' }, 502); } } }
     if (M === 'POST') { let j = {}; try { j = JSON.parse(await body(req, sub === 'post' ? 1.3e6 : 1e5) || '{}'); } catch (e) {}
+      if (sub === 'gametime') { if (!can(role, 'co_owner')) return json(res, { error: 'Only the owner and co-owners can change this.' }, 403); const r = await gametime.save(c, user, j); if (r.ok) console.log(`game time: ${c.slug} ${r.on ? 'on' : 'off'} by ${user.name}`); return out(r); }
       if (sub === 'money') return out(await civphone.purseDo(c, user, j)); if (sub === 'papers') return out(papers.act(c, user, j)); if (sub === 'look') return json(res, phonesetup.saveLook(user, j)); if (sub === 'setup') return out(await phonesetup.save(c, user, j, premium.userInfo(user).on)); if (sub === 'call') return out(civphone.call(c, user, j)); if (Object.hasOwn(squawk.POST, sub)) return out(await squawk.POST[sub](c, user, mod, j)); if (sub === 'friend') return out(civphone.friend(c, user, j)); if (sub === 'translate') return out(await civphone.translate(user, j)); if (sub === 'hear') return out(await civphone.hear(user)); }
     return json(res, { error: 'Not found.' }, 404); }
   // the Civilian phone's Maps: where you are in game right now (on the 2D map picture, 5355 across), and the postals
@@ -1003,7 +1008,7 @@ const botApi = async (req, res, rest) => { const M = req.method, key = String(re
     const stage = Math.max(0, Math.min(2, Math.round(+J.stage || 0))), dept = ['pd', 'fd', 'dot'].includes(J.department) ? J.department : '', was = callStates(c)[k] || {}, N = x => String(x || '').toLowerCase();
     let st; if (!was.unit || N(was.unit) === N(unit)) st = { unit, dept: dept || was.dept || '', stage, more: (was.more || []).filter(m => N(m.name) !== N(unit)), at: Date.now() };
     else st = { ...was, more: [...(was.more || []).filter(m => N(m.name) !== N(unit)), { name: unit, dept }].slice(0, 8), at: Date.now() };
-    saveCallState(c, k, st, by); return ok({ ok: true, key: k, unit, stage: ['assigned', 'en route', 'on scene'][stage] }); }
+    saveCallState(c, k, st, by, { self: true }); return ok({ ok: true, key: k, unit, stage: ['assigned', 'en route', 'on scene'][stage] }); }
   // a unit that tells dispatch it is on duty (or off) starts (or ends) its MDT duty shift: the person by Discord or Roblox, the
   // department the one sent, or the one their team in game is on
   if ((rest === 'duty/start' || rest === 'duty/end') && M === 'POST') { if (need('units')) return; const u = person({ discord_id: J.discord_id }) || person({ roblox_id: J.roblox_id, roblox_name: J.roblox_name }), role = u && members.role(c.id, u.id);
@@ -1285,9 +1290,10 @@ const route = async (req, res) => {
   if (path === '/demo') return page(res, pages.demoPage({ logo: LOGO, on: demo.on() }));
   if (path === '/auth/demo' && req.method === 'POST') { if (!sameOrigin(req)) return msg(res, null, 'Request blocked', 'Please sign in from the Oversite page.', { href: '/demo', label: 'Back' }, 400);
     const f = await formBody(req), r = demo.signIn(req, f.get('user'), f.get('pass')); return r.error ? page(res, pages.demoPage({ logo: LOGO, on: demo.on(), error: r.error }), 401) : redirect(res, `/${demo.SLUG}`, { 'set-cookie': auth.signIn(req, r.user.id) }); }
+  if (path === '/health' && url.searchParams.has('radio')) { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }); return res.end(airdesk.checks()); }   // how dispatch read the made-up transmissions after the last start
   if (path === '/health') { const lag = Math.round(LAG.percentile(99) / 1e6), worst = Math.round(LAG.max / 1e6); let w = 0, perMin = 0; const live = [], errs = {}; for (const f of feeds.values()) { w += f.clients.size; perMin += f.sent.length; if (f.clients.size && f.rtt) live.push(f.stats()); const er = f.stats().err; if (er != null) errs[er] = (errs[er] || 0) + 1; }
     const avg = k => live.length ? Math.round(live.reduce((a, s) => a + s[k], 0) / live.length) : 0;   // how fresh the live feeds are: ER:LC round trip, time between updates, time between real moves
-    res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + `, Discord commands ${discordbot.state}` + `, phone ${PV}` + (deskfiles.newest() ? `, app ${deskfiles.newest().v}` : '') + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)${holdup.worst() ? `, last hour: ${holdup.worst()}` : ''}`); }
+    res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + `, Discord commands ${discordbot.state}` + `, phone ${PV}, AI ${vision.key() ? 'on' : 'off'}, ${airdesk.line()}` + (deskfiles.newest() ? `, app ${deskfiles.newest().v}` : '') + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)${holdup.worst() ? `, last hour: ${holdup.worst()}` : ''}`); }
   // an account that only ever came from a server code (no Discord, no Roblox) is nothing once its last server is gone: sign it out and start over
   const stranded = user => user && !user.discord_id && !user.roblox_id && !communities.forUser(user.id).length;
   if (path === '/' || path === '/dashboard') { const user = auth.currentUser(req); if (stranded(user)) return redirect(res, '/', { 'set-cookie': auth.signOut(req) }); }
@@ -1584,7 +1590,8 @@ const answer = (req, res) => {
     if ((req.url || '').startsWith('/api/') || /json/.test(req.headers.accept || '') && !/html/.test(req.headers.accept || '')) return json(res, { error: 'Server error.' }, 500);
     let u = null; try { u = auth.currentUser(req); } catch {}   // the database may be what broke
     msg(res, u, 'Something went wrong', 'Oversite hit an error loading this page. Try again in a moment. If it keeps happening, let us know.', { href: '/', label: 'Home' }, 500); }); };
-site.on('upgrade', activity.upgrade(PORT));   // live updates inside Discord
+{ const inDiscord = activity.upgrade(PORT);   // live updates inside Discord, and the radio everywhere
+  site.on('upgrade', (req, sock, head) => { let m = null, u; try { u = new URL(req.url, 'http://x'); m = /^\/c\/([a-z0-9-]{3,32})\/api\/radio\/live$/i.exec(u.pathname); } catch (e) {} if (!m) return inDiscord(req, sock, head); sock.on('error', () => sock.destroy()); radioLive(req, sock, head, m[1], u.searchParams).catch(e => { console.log('radio connect:', e.stack?.split('\n').slice(0, 2).join(' ')); sock.destroy(); }); }); }
 site.listen(PORT, () => console.log(`Oversite on http://localhost:${PORT} (${communities.all().length} communities; ${CODE ? 'preview lock on' : 'site open'}; Discord sign-in ${auth.discordReady() ? 'on' : 'off'})`));
 // Status & Updates: what each part of a server looks like right now (see app/status.mjs for what the states mean)
 const probeStatus = c => { const f = feeds.get(c.id), t = Date.now(), watching = !!f && f.clients.size > 0, E = c.settings.profile?.erlc, P = { cad: { s: 'ok' } };
@@ -1611,6 +1618,8 @@ const cityHands = { call: civ.cityCall, clear: (c, key, by) => clearCall(c, key,
 lives.wire({ ...cityHands, command: (c, cmd) => staff.commandAs(c, communities.key(c.id), cmd, 'Oversite Secret Lives'), alert: (c, uids, title, body, url) => push.notify(c, uids, 'life', { title, body, url: url || `/app?s=${c.slug}`, tag: 'life:' + c.id }).catch(() => {}) });
 // a story keeps its server being read with no CAD open, and so do people waiting for one to start
 setInterval(() => { for (const [id, gap] of lives.awake()) try { const c = communities.byId(id); if (!c || c.suspended || !communities.key(id) || !features.on(c, 'lives') || feeds.get(id)?.clients.size || Date.now() - lives.seenAt(id) < gap) continue; if (gap && !lives.cfg(c).every) continue; feedFor(c).snapshot().catch(() => {}); } catch (e) { console.log('lives awake:', e.message); } }, 10000);
+gametime.wire({ look: id => id ? phonesetup.look(users.byId(id)) : null, can: c => !!communities.key(c.id), send: (c, cmd) => staff.commandAs(c, communities.key(c.id), cmd, 'Oversite Game Time') });
+setInterval(() => { try { gametime.sweep(); } catch (e) { console.log('game time:', e.message); } }, 30000);
 setInterval(() => { try { city.prune(); } catch (e) { console.log('city prune:', e.message); } }, 6 * 3600000);
 const pruneReplay = () => replay.prune(premium.isPremium).catch(e => console.log('replay prune:', e.message)); setTimeout(pruneReplay, 60000); setInterval(pruneReplay, 1800000);
 process.once('SIGTERM', () => { try { replay.flush(); } catch (e) {} process.exit(0); });
@@ -1644,7 +1653,37 @@ const boardUnit = async (c, unit, name) => { const u = String(unit || '').trim()
   const P = v?.players || [], want = N(u), byCs = want && P.find(p => p.Callsign && N(p.Callsign) === want); if (byCs) return byCs.Callsign;
   const nm = N(name), byName = nm && P.find(p => N(String(p.Player || '').split(':')[0]) === nm); if (byName) return byName.Callsign || String(byName.Player).split(':')[0];
   return u; };
-const setUnitStatus = (c, unit, st, by) => { const r = police.setStatus(c.id, unit, st, by); if (r.ok) { feedFor(c).bcast('unitstatus', JSON.stringify({ unit: r.unit, st: r.st })); bots.emit(c, 'unit.status', { unit: r.unit, status: r.st, label: r.label, by }); } return r; };
+const setUnitStatus = (c, unit, st, by, quiet) => { const r = police.setStatus(c.id, unit, st, by); if (r.ok) { feedFor(c).bcast('unitstatus', JSON.stringify({ unit: r.unit, st: r.st })); bots.emit(c, 'unit.status', { unit: r.unit, status: r.st, label: r.label, by }); if (!quiet) airdesk.status(c, r.unit, r.st); if (fireops.status(c.id, r.unit, r.label || r.st, callStates(communities.byId(c.id) || c))) fireNews(c, 'inc'); } return r; };
+// the fire CAD's data changed: open screens fetch it again. What changed is never in here, since everyone on the CAD hears it
+const fireNews = (c, k) => feedFor(c).bcast('fire', JSON.stringify({ k }));
+// a panic button: every open CAD, every radio, automations and bots, until someone clears it
+const raisePanic = (c, user, x, mic) => { const f = feedFor(c), p = { id: token(8), uid: user.id, by: user.roblox_name || user.name, rid: user.roblox_id || '', crew: [], x: null, y: null, where: '', ...x, at: Date.now() };
+  f.panic(p); airdesk.panic(c, p, mic); if (features.on(c, 'automations')) automations.fire(c, 'panic', { unit: p.unit, player: p.by, dept: p.dept, where: p.where }); bots.emit(c, 'panic', { unit: p.unit, player: p.by, roblox_id: p.rid ? String(p.rid) : null, department: p.dept, crew: p.crew, where: p.where }); console.log(`panic: ${c.slug} ${p.unit || p.by} (${p.dept}) at ${p.where || 'unknown'}`); return p; };
+// ── the dispatch radio (app/radio.mjs) ──
+// why someone may not use a talkgroup, or null: it's for players whose department has it in its zone (server staff can use any)
+const radioNo = async (c, user, role, ch) => { const tg = radio.GROUPS.get(ch); if (!features.on(c, 'radio')) return { error: `This server has switched this off: ${features.nameOf('radio')}.` };
+  if (!bots.hasOversite(c, 'dispatch')) return { error: 'The radio comes with the Oversite Dispatch bot. The server’s owner links it in Settings, under Bots.', needBot: true }; if (!ch) return null; if (!tg) return { error: 'There is no such channel.' }; if (can(role, 'mod')) return null;
+  const side = liveSide(c, user); if (side === 'civ') return { error: 'Radio is for department players. You’re on the civilian team in game.' }; if (side && !tg.depts.includes(side)) return { error: `${tg.name} isn’t in your department’s zone.` };
+  const dep = side || tg.depts[0]; if (!features.on(c, 'dept_' + dep)) return { error: `This server has switched this off: ${features.nameOf('dept_' + dep)}.` }; const no = await lockedOut(c, user, role, dep); return no ? { error: no, locked: dep } : null; };
+// a radio counts as someone watching: where people are, their callsigns and the calls keep being read with no CAD open
+const radioRead = c => { const f = feedFor(c); f.lastClient = Date.now(); f.wake(); }; setInterval(() => { for (const c of radio.servers()) radioRead(c); }, 5000).unref();
+// who someone is on this server right now, for a radio that has been on for a while
+const radioWho = async (req, slug) => { const a = await access(req, slug), { c, user, role, oversight } = a, no = !c ? 'No such community.' : !user ? 'Sign in first.' : oversight ? 'You’re viewing this server as Oversite moderation, so nothing can be changed.' : c.suspended && !isSiteAdmin(user) ? 'This server is suspended.' : !role ? 'You are not a member of this community.' : !user.roblox_name ? 'Link your Roblox account first. Open the dashboard to link it.' : ''; return { ...a, no }; };
+const radioLive = async (req, sock, first, slug, qs) => { let o = ''; try { o = new URL(req.headers.origin).host; } catch (e) {} if (!o || (o !== req.headers.host && !activity.ours(o))) return sock.end('HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n'); const hear = qs.get('hear') === '1';
+  // a browser can't read why a connection was turned down, so it is let in, told, and closed
+  const no = x => { const w = wsTake(req, sock, first, { msg() {}, gone() {} }); if (w) { w.send(JSON.stringify({ t: 'no', ...x })); setTimeout(() => w.close(4003), 300); } }; if (!hasAccess(req)) return no({ error: 'Open the site with its access code first.' });
+  const { c, user, no: why } = await radioWho(req, slug); if (why) return no({ error: why }); const x = await radioNo(c, user, 'owner', ''); if (x) return no(x); radioRead(c); radio.connect(req, sock, first, { c, user, hear, tz: '' }); };
+Object.assign(radio.hooks, { listen: t => airdesk.listen(t), tuned: ch => airdesk.tuned(ch), overhear: (r, ch) => voice.canOverhear(r.net.c.id, r.user, ch), panics: c => feeds.get(c.id)?.activePanics() || [], snap: c => { const s = feeds.get(c.id)?.snap; return s && Date.now() - s.t < 60000 ? s.body : null; },
+  look: c => replay.look(communities.byId(c.id) || c), off: c => gameOf(c) === 'era' ? null : mapOff(communities.byId(c.id) || c), may: async (r, ch) => { const { c, user, role, no } = await radioWho(r.req, r.net.c.slug); return no ? { error: no } : radioNo(c, user, role, ch); } });
+// what dispatch can see and do on the board
+airdesk.wire({ fresh: c => communities.byId(c.id) || c, on: c => features.on(c, 'radio') && features.on(c, 'radio_ai') && bots.hasOversite(c, 'dispatch'), callsOn: c => features.on(c, 'calls'), lookups: c => features.on(c, 'pd_lookup'), live: (c, key) => sayLive(c, key), tz: (c, tz) => phonesetup.look(users.byId(c.owner_id))?.tz || tz,
+  states: c => callStates(communities.byId(c.id) || c), cleared: c => clearedCalls(communities.byId(c.id) || c), save: (c, key, st, by) => saveCallState(c, key, st, by, { quiet: true }), status: (c, unit, st, by) => setUnitStatus(c, unit, st, by, true), clear: (c, key, by) => clearCall(c, key, by),
+  note: (c, key, by, text) => { const r = callhist.addNote(c.id, key, by, text, 'unit'); if (r.ok) feedFor(c).bcast('callnote', JSON.stringify({ key: r.key, notes: r.notes })); return r; },
+  send: (c, dept, where, text, pri, pos, unit) => { const key = civ.cityCall(c, dept, where, text, `Dispatch: for ${unit}`, pri, pos || [null, null]); bots.emit(c, 'call.created', { key, priority: pri, location: where, details: text, by: unit }); return key; },
+  bolo: (c, by, b) => { if (!features.on(c, 'pd_bolos')) return { error: 'off' }; const r = police.create(c.id, { uid: 0, name: by, supervisor: false }, b, police.penalOf(c)); if (r.ok) { feedFor(c).bcast('pdrec', JSON.stringify(r.record)); recordEvent(c, r.record); } return r; },
+  panic: (c, r) => { const f = feedFor(c); if (!features.on(c, 'panic') || !r.dept || f.activePanics().some(p => p.uid === r.user.id)) return; const at = r.net.at.get(r.rid), o = gameOf(c) === 'era' ? [0, 0] : mapOff(c), A = 2000 / 5355; raisePanic(c, r.user, { dept: r.dept, unit: r.unit, crew: [r.name], x: at && Number.isFinite(at.x) ? Math.round((at.x + o[0]) * A * 10) / 10 : null, y: at && Number.isFinite(at.z) ? Math.round((at.z + o[1]) * A * 10) / 10 : null, where: at ? [at.postal && 'Postal ' + at.postal, at.street].filter(Boolean).join(', ') : '' }, false); } });
+// the radio's own check of the services it needs, once after a start (RADIO_CHECK: how many ms after, 0 for never)
+if (process.env.CAD_LINK_SECRET && +(process.env.RADIO_CHECK ?? 20000)) setTimeout(() => airdesk.check().then(() => console.log(airdesk.line()), e => console.log('radio check:', e.message)), +(process.env.RADIO_CHECK ?? 20000));
 bots.gate(c => features.on(c, 'bots')); bots.limit((c, i) => i < bots.max(premium.isPremium(c)));
 career.hooks.shift = (cid, kind, d) => { const c = communities.byId(cid); if (c) bots.emit(c, kind, d); };
 discordbot.app().catch(() => null);   // whether the CAD can open inside Discord, known before the first /cad

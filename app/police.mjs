@@ -227,6 +227,7 @@ const vehRow = (v, cid) => { if (!v) return v; const o = ownerOf(cid, v);
   return { plate: v.plate, model: v.model || '', color: v.color || '', hex: v.color_hex || '', owner: o.name, owner_rid: o.key, player: v.owner || '', player_rid: v.owner_rid || '', reg: v.reg, ins: v.ins, stolen: !!v.stolen, first_seen: v.first_seen, last_seen: v.last_seen }; };
 const flagsFor = (cid, rid, name, plates = []) => { const open = q("SELECT * FROM pd_records WHERE community_id = ? AND status IN ('Pending', 'Active') AND kind IN ('warrant', 'bolo')").all(cid).map(row);
   const n = String(name || '').toLowerCase(); return open.filter(r => (rid && r.subject_rid === rid) || (n && r.subject.toLowerCase() === n) || (r.plate && plates.includes(r.plate))); };
+export const flagsOf = flagsFor;   // the warrants and lookouts open on someone
 export const search = (cid, text) => { const s = T(text, 40); if (!s) return { people: [], vehicles: [] }; const like = `%${s.replace(/[%_]/g, '')}%`, plate = `%${PLATE(s).replace(/[%_]/g, '')}%`;
   const people = q('SELECT * FROM pd_people WHERE community_id = ? AND (name LIKE ? OR rid = ?) ORDER BY last_seen DESC LIMIT 15').all(cid, like, s);
   // also anyone whose Oversite license address matches, and people only known from a record (typed in by an officer)
@@ -286,9 +287,9 @@ export const setVehicle = (cid, plate, b) => { const v = q('SELECT * FROM pd_veh
 
 // unit status (10-codes), shared so dispatch and every MDT show the same; kept in memory, gone after 12 hours
 const STATUS = new Map();
-export const STATUS_CODES = ['10-8', '10-6', '10-7', '10-11', '10-80', '10-23', '10-76', '10-15', '10-19', '10-97', '10-99'];
+export const STATUS_CODES = ['10-8', '10-6', '10-7', '10-11', '10-80', '10-23', '10-76', '10-15', '10-19', '10-97', '10-99', 'DSP', 'STG', 'TRN', 'DST'];   // the last four are the fire computer's own: no ten-code says them
 // what each code means here, the same words the MDT shows, so a bot can say back the CAD's meaning rather than its own
-export const STATUS_LABELS = { '10-8': 'Available', '10-6': 'Busy', '10-7': 'Out of service', '10-11': 'Traffic stop', '10-80': 'Pursuit', '10-23': 'On scene', '10-76': 'En route', '10-15': 'Prisoner in custody', '10-19': 'Returning', '10-97': 'On scene', '10-99': 'Panic' };
+export const STATUS_LABELS = { '10-8': 'Available', '10-6': 'Busy', '10-7': 'Out of service', '10-11': 'Traffic stop', '10-80': 'Pursuit', '10-23': 'On scene', '10-76': 'En route', '10-15': 'Prisoner in custody', '10-19': 'Returning', '10-97': 'On scene', '10-99': 'Panic', DSP: 'Dispatched', STG: 'Staging', TRN: 'Transporting', DST: 'At destination' };
 // a code however it was written: "10 8", "10-08", "108", "ten-eight", "Ten 8"
 const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, eleven: 11, fifteen: 15, nineteen: 19, 'twenty-three': 23, 'twenty three': 23, eighty: 80, 'seventy-six': 76, 'seventy six': 76, 'ninety-seven': 97, 'ninety seven': 97, 'ninety-nine': 99, 'ninety nine': 99 };
 export const statusCode = v => { let s = String(v ?? '').trim().toLowerCase().replace(/[.,!]+$/, ''); s = s.replace(/^ten[\s-]*/, '10-');

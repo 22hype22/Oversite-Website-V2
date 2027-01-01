@@ -24,8 +24,7 @@ jobs:
           EVERY=12 node wintest/prep.mjs; node wintest/seed.mjs; PORT=8951 node server.mjs > server.log 2>&1 & sleep 5
           export DATA_DIR="$PWD/tdata" TOK="$PWD/tok" OVERSITE_URL=http://127.0.0.1:8951 OVERSITE_DATA="$PWD/tprof"
           node desktop/node_modules/electron/cli.js --version; mkdir -p shots; export SHOTS="$PWD/shots"
-          timeout 330 node desktop/node_modules/electron/cli.js wintest/t2.cjs > out2.log 2>&1 || true; grep "^T" out2.log || tail -30 out2.log
-          export OVERSITE_DATA="$PWD/tprof1"; timeout 240 node desktop/node_modules/electron/cli.js wintest/t.cjs > out.log 2>&1 || true; grep "^T" out.log || tail -30 out.log
+          timeout 150 node desktop/node_modules/electron/cli.js wintest/t3.cjs > out2.log 2>&1 || true; grep "^T" out2.log || tail -30 out2.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
