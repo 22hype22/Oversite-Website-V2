@@ -12,7 +12,7 @@ const DEPTS = { fd: 'FD', dot: 'DOT' };
 // the form's fields, each kept to a sensible length
 const FIELDS = { num: 30, call: 120, type: 60, pri: 4, addr: 120, units: 200, oic: 60, t_disp: 8, t_scene: 8, t_clear: 8, narr: 6000, status: 12, saved: 40, submitted: 40,
   // the rest of the paper form (the laptop's fire report)
-  inc: 40, date: 20, station: 24, shift: 12, alarms: 6, loc_t: 20, postal: 12, t_ctrl: 8, aid: 24, act1: 160, act2: 160, act3: 160, g_sa: 80, g_sp: 8, g_ea: 80, g_ep: 8, g_oa: 80, g_op: 8,
+  type_o: 60, aid_w: 100, use_o: 40, inc: 40, date: 20, station: 24, shift: 12, alarms: 6, loc_t: 20, postal: 12, t_ctrl: 8, aid: 24, act1: 160, act2: 160, act3: 160, g_sa: 80, g_sp: 8, g_ea: 80, g_ep: 8, g_oa: 80, g_op: 8,
   h_fd: 6, h_fi: 6, h_cd: 6, h_ci: 6, use: 20, k_n: 80, k_p: 30, k_a: 120, o_same: 2, o_n: 80, o_p: 30, sig_o: 60, rank_o: 40, date_o: 20, mem: 60, sig_m: 60, rank_m: 40, date_m: 20 };
 const clean = r => Object.fromEntries(Object.entries(FIELDS).map(([k, n]) => [k, String(r?.[k] ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, n)]));
 const row = x => x && { ...JSON.parse(x.data), num: x.num, status: x.status, author: x.author, mine: false, at: x.updated };
