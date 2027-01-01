@@ -189,6 +189,7 @@ const feedFor = c => { let f = feeds.get(c.id); if (!f) { f = new Feed(c.id, () 
     if (features.on(cc, 'hospital')) try { hospital.observe(cc, body); } catch (e) {}
     if (logsArrests(cc)) try { arrests.observe(cc, body); } catch (e) { console.log('arrests observe:', e.message); }
     if (features.on(cc, 'automations')) automations.observe(cc, body); career.observe(c.id, body); staffhub.observe(c.id, body); try { civbiz.observe(communities.byId(c.id) || c, body); } catch (e) { console.log('civbiz observe:', e.message); } };
+  f.stays = k => { const cc = communities.byId(c.id) || c, key = callKey(k); return clearedCalls(cc)[key] ? '' : callStates(cc)[key]?.unit ? 'taken' : 'open'; };   // a call the game no longer lists: cleared here, or still open
   f.wantKills = () => { const cc = communities.byId(c.id) || c; return safezones.wantsKills(cc) || rdm.wantsKills(cc) || lives.running(c.id); };   // safe zones and RDM watch need the kill log
   f.wantHelpLogs = () => helpspam.wantsLogs(communities.byId(c.id) || c);
   f.synth = () => { const cc = communities.byId(c.id) || c; if (demo.isServer(cc)) return demo.on() ? demo.body(cc) : null; return aiView(cc) && !communities.key(c.id) ? vision.snapshotBody(cc) : null; };   // a public server: the picture from players' screens (app/vision.mjs)   // help spam limits need the mod calls and command log

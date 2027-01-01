@@ -3,7 +3,7 @@
 // Who it is said to, and when, is app/airdesk.mjs.
 //
 // A new call goes out the way a real dispatch does: the units, what it is, where, what the caller reports, hazards on file for that
-// place, the talkgroup, and the time. Only what is on the call is said. What nobody has said yet is called unknown, never made up.
+// place, and the talkgroup. Only what is on the call is said. What nobody has said yet is called unknown, never made up.
 import { rude } from './clean.mjs';
 import * as premises from './premises.mjs';
 import { encoder, SAMPLES } from './aircodec.mjs';
@@ -23,9 +23,8 @@ const and = L => L.length < 2 ? L[0] || '' : `${L.slice(0, -1).join(', ')} and $
 const ROAD = { st: 'Street', rd: 'Road', ave: 'Avenue', av: 'Avenue', dr: 'Drive', ln: 'Lane', blvd: 'Boulevard', hwy: 'Highway', pkwy: 'Parkway', ct: 'Court', pl: 'Place', rt: 'Route', rte: 'Route' };
 const place = w => { const s = tidy(w).replace(/(?<=\w )(st|rd|ave?|dr|ln|blvd|hwy|pkwy|ct|pl|rte?)\b\.?(?=,|$| and | near )/gi, m => ROAD[m.replace('.', '').toLowerCase()]).replace(/\b(postal|unit|route|highway|channel) (\d+)/gi, (m, p, d) => `${p} ${num(d)}`).replace(/\b(\d{1,2})(\d\d)\b/g, (m, a, b) => b === '00' ? `${num(a)} hundred` : `${num(a)} ${+b < 10 ? 'oh ' + num(String(+b)) : num(b)}`); return s; };
 const said = (h, m) => { const H = h[0] === '0' ? 'zero ' + num(h[1]) : num(h); return m === '00' ? `${H} hundred` : `${H} ${m[0] === '0' ? 'zero ' + num(m[1]) : num(m)}`; };
-/** the time where the server is, written 14:05 and said fourteen zero five */
+/** the time where the server is, 14:05 */
 export const hhmm = (tz, t = Date.now()) => { const f = z => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: z }).format(t); try { return f(tz || 'America/New_York'); } catch (e) { return f('America/New_York'); } };
-export const clock = (tz, t) => said(...hhmm(tz, t).split(':'));
 const TEAM = { fd: 'Fire and EMS units', pd: 'All available law units', dot: 'DOT units' }, COMING = { fd: 'Fire and EMS', pd: 'Law enforcement', dot: 'DOT' };
 // with no AI to read the caller's words, they are sorted by these
 const MED = /\b(medical|unconscious|unresponsive|breathing|heart|chest pain|stroke|seizure|bleeding|injur|hurt|overdose|sick|ill|allergic|choking|fever|fainted|collapsed|pregnan|labou?r|burn(ed|t)?|sting|stung|fall|fell|broken (arm|leg|bone))/i;
@@ -33,12 +32,12 @@ const plain = (type, dept) => { const t = tidy(type).replace(/[.!]+$/, ''), long
   const what = !long && t ? t.toLowerCase() : crash ? 'vehicle collision' : fire ? 'reported fire' : med ? 'medical emergency' : { fd: 'fire and EMS call', pd: 'police call', dot: 'roadway call' }[dept];
   return { type: what, report: long ? `Caller reports, ${t}.` : 'Caller gave no further details.', unknown: crash ? 'Injuries unknown.' : fire ? 'Occupancy unknown.' : med ? 'Patient condition unknown.' : dept === 'pd' ? 'Suspect information unknown.' : dept === 'dot' ? 'Lane blockage unknown.' : '', medical: med }; };
 const dot = t => t && (/[.?]$/.test(t) ? t : t + '.'), art = t => /^(a|an|the|multiple|several|two|three|possible) /i.test(t) || /s$/.test(t) && !/(ss|us|is)$/.test(t) ? t : `${/^[aeiou]/i.test(t) ? 'an' : 'a'} ${t}`;
-/** the call as dispatch reads it out: b is what the caller's words came to, x is { units, hazards, group, also, time } */
+/** the call as dispatch reads it out: b is what the caller's words came to, x is { units, hazards, group, also } */
 export const words = (kind, dept, call, x = {}, b = plain(call.type, dept)) => { const units = and((x.units || []).map(u => unitSaid(u, dept)).filter(Boolean)), u = units || '';
-  if (kind === 'copy') return u ? `${u}, copy, en route. ${x.time}.` : ''; if (kind === 'scene') return u ? `Copy, ${u} on scene, ${x.time}.` : '';
+  if (kind === 'copy') return u ? `${u}, copy, en route.` : ''; if (kind === 'scene') return u ? `Copy, ${u} on scene.` : '';
   if (kind === 'note') return x.note ? `All responding units, additional information. ${dot(place(x.note))}` : ''; if (kind === 'also') return x.also ? `All responding units, be advised, ${COMING[x.also].replace(/^[LF]/, m => m.toLowerCase())} is en route to your location.` : '';
   const at = place(call.where);
-  return [`${u || TEAM[dept]}, respond to ${art(b.type)}${at ? ` at ${at}` : ''}.`, dot(b.report), dot(b.unknown), x.hazards ? `Be advised, information on file for this location. ${dot(x.hazards)}` : '', x.also ? `${COMING[x.also]} is also responding.` : '', `Respond on ${x.group}.`, `Time out, ${x.time}.`].filter(Boolean).join(' '); };
+  return [`${u || TEAM[dept]}, respond to ${art(b.type)}${at ? ` at ${at}` : ''}.`, dot(b.report), dot(b.unknown), x.hazards ? `Be advised, information on file for this location. ${dot(x.hazards)}` : '', x.also ? `${COMING[x.also]} is also responding.` : '', `Respond on ${x.group}.`].filter(Boolean).join(' '); };
 
 const URL_ = process.env.OVERSITE_LISTEN_URL || 'https://kqhyjxtylvigrezlxzpl.supabase.co/functions/v1/cad-listen', KEPT = new Map(), READ = new Map();
 export const ask = async (body, ms) => { const secret = process.env.CAD_LINK_SECRET || ''; if (!secret) return null; try { const r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout(ms), headers: { 'content-type': 'application/json', 'x-cad-link-secret': secret }, body: JSON.stringify(body) }), d = await r.json().catch(() => ({})); if (!r.ok) { console.log(`radio voice: ${r.status} ${d.error || ''}`); return null; } return d; } catch (e) { console.log('radio voice:', e.message); return null; } };
@@ -49,12 +48,12 @@ const inside = (n, x, z) => { if (!n.area) return Math.hypot(n.x - x, n.z - z) <
 const hazardsAt = (c, dept, call, off) => { if (!Number.isFinite(call.x) || !Number.isFinite(call.y)) return ''; const L = premises.list(c, dept === 'fd' ? ['fd', 'all'] : dept === 'pd' ? ['pd', 'all'] : ['all']).filter(n => n.kind === 'hazard' && inside(n, call.x + off[0], call.y + off[1])); return L.slice(0, 2).map(n => dot(`${tidy(n.title)}${n.body ? ', ' + tidy(n.body.split(/\n|(?<=\.) /)[0]) : ''}`)).join(' '); };
 /** a new call, or one units were sent to, as dispatch reads it out. live is what the server knows right now: { near(call, dept),
  *  busy(dept), off }; mine are the units on it, also another department on it, again when it was read out moments ago */
-export const callWords = async (c, dept, call, live, { mine = [], also = '', time, again } = {}) => { let b = await brief(call.key + c.id, dept, call.type); const at = place(call.where), from = /\(dispatch (?:for )?(\S*\d\S*)\)\s*$/.exec(call.type)?.[1];
+export const callWords = async (c, dept, call, live, { mine = [], also = '', again } = {}) => { let b = await brief(call.key + c.id, dept, call.type); const at = place(call.where), from = /\(dispatch (?:for )?(\S*\d\S*)\)\s*$/.exec(call.type)?.[1];
   // a unit asked for this over the radio, nobody called it in
   if (from) { const who = sayUnit(from); b = { ...b, unknown: '', report: /^Caller reports/i.test(b.report) ? b.report.replace(/^Caller reports,?/i, `${who} advises`) : `Requested by ${who}.` }; }
-  if (again) return `${and(mine.map(u => unitSaid(u, dept)))}, respond to that ${b.type.replace(/^reported /, '')}${at ? ` at ${at}` : ''}. ${time}.`;
+  if (again) return `${and(mine.map(u => unitSaid(u, dept)))}, respond to that ${b.type.replace(/^reported /, '')}${at ? ` at ${at}` : ''}.`;
   const ops = Math.min(2, 1 + live.busy(dept)), group = dept === 'pd' ? 'Law Main' : dept === 'dot' ? 'DOT Operations' : b.medical ? 'EMS Main' : `Fire Operations ${num(String(ops))}`;
-  return words('new', dept, call, { units: mine.length ? mine : live.near(call, dept), hazards: hazardsAt(c, dept, call, live.off), also, group, time }, b); };
+  return words('new', dept, call, { units: mine.length ? mine : live.near(call, dept), hazards: hazardsAt(c, dept, call, live.off), also, group }, b); };
 
 // what is written the way it's read (2L-20, 14:05, 10-8, ABC123, Postal 205) said the way it's spoken. units are the callsigns in play
 const spell = w => [...w].map(ch => /\d/.test(ch) ? ONES[+ch] : NATO[ch.toLowerCase()] || ch).join(' '), esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -62,12 +61,18 @@ export const aloud = (text, units = []) => { let t = String(text || '').replace(
   t = t.replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, (m, h, n) => said(h.padStart(2, '0'), n)).replace(/\b10-(\d{1,2})\b/g, (m, n) => `ten ${num(String(+n))}`).replace(/\b(?:\d{1,2}[A-Z]{1,3}|[A-Z]{1,3})-?\d{1,4}\b(?![\w-])/g, m => /-|^\d/.test(m) ? sayUnit(m) : m).replace(/\b(?=[A-Z]*\d)(?=\d*[A-Z])[A-Z\d]{4,8}\b/g, spell);
   return t.split(/(?<=[.?!])\s+/).map(x => { const end = /[?]$/.test(x) ? '?' : '.', y = place(x.replace(/[.?!]+$/, '')); return y ? y + end : ''; }).filter(Boolean).join(' '); };
 
+/** the voice stops too long at its full stops and commas: a pause keeps its first 0.1 s and a third of the rest, 0.3 s at the most, and
+ *  the quiet before the first word goes. Takes the sound as it comes (Int16, 10 ms at a time), gives back what stays */
+export const quicker = () => { const N = 160, TAIL = 5, held = []; let quiet = 0, kept = 0, begun = false; return f => { let e = 0; for (let i = 0; i < N; i++) { const v = f.readInt16LE(i * 2); e += v * v; }
+  if (e / N > 180 * 180) { const out = [...held, f]; held.length = 0; quiet = kept = 0; begun = true; return out; }
+  quiet++; held.push(f); if (held.length <= TAIL) return []; const old = held.shift(); if (begun && kept < 25 && (quiet - TAIL <= 10 || quiet % 3 === 0)) { kept++; return [old]; } return []; }; };
+
 /** Say something: the words go to be made into sound, and every 40 ms of it goes to on(packet) as soon as it's there. Gives back how
  *  many packets there were: 0 when there is no voice to be had. Short lines that come back word for word are kept */
 export const stats = { ok: 0, bad: 0, why: '' };
 export const speak = async (slug, dept, text, on, first = 4000) => { const secret = process.env.CAD_LINK_SECRET || '', k = `${slug}:${dept}:${text}`, had = KEPT.get(k); if (had) { KEPT.delete(k); KEPT.set(k, had); for (const b of had) on(Buffer.from(b)); return had.length; } if (!secret || !text) return 0;
-  const enc = encoder(), L = [], stop = new AbortController(); let left = Buffer.alloc(0), t = setTimeout(() => stop.abort(), first); const put = b => { const p = enc(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))); L.push(p); on(Buffer.from(p)); };
+  const enc = encoder(), L = [], stop = new AbortController(), cut = quicker(); let raw = Buffer.alloc(0), left = Buffer.alloc(0), t = setTimeout(() => stop.abort(), first); const put = b => { const p = enc(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))); L.push(p); on(Buffer.from(p)); };
   try { const r = await fetch(URL_, { method: 'POST', signal: stop.signal, headers: { 'content-type': 'application/json', 'x-cad-link-secret': secret }, body: JSON.stringify({ do: 'air', text, slug, dept }) }); if (!r.ok) { stats.bad++; stats.why = `${r.status}`; console.log(`radio voice: ${r.status} ${(await r.text().catch(() => '')).slice(0, 120)}`); return 0; }
-    for await (const d of r.body) { clearTimeout(t); t = setTimeout(() => stop.abort(), 6000); left = left.length ? Buffer.concat([left, d]) : Buffer.from(d); while (left.length >= SAMPLES * 2) { put(left.subarray(0, SAMPLES * 2)); left = left.subarray(SAMPLES * 2); } }
+    for await (const d of r.body) { clearTimeout(t); t = setTimeout(() => stop.abort(), 6000); raw = raw.length ? Buffer.concat([raw, d]) : Buffer.from(d); const keep = [left]; let at = 0; for (; raw.length - at >= 320; at += 320) keep.push(...cut(raw.subarray(at, at + 320))); raw = Buffer.from(raw.subarray(at)); left = Buffer.concat(keep); while (left.length >= SAMPLES * 2) { put(left.subarray(0, SAMPLES * 2)); left = left.subarray(SAMPLES * 2); } }
     if (left.length > 200) put(Buffer.concat([left, Buffer.alloc(SAMPLES * 2 - left.length)])); } catch (e) { stats.why = e.name === 'AbortError' ? 'took too long' : e.message; console.log('radio voice:', stats.why); if (!L.length) stats.bad++; } finally { clearTimeout(t); }
   if (L.length) stats.ok++; if (L.length && L.length < 1200) { KEPT.set(k, L); if (KEPT.size > 120) KEPT.delete(KEPT.keys().next().value); } return L.length; };

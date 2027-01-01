@@ -73,7 +73,8 @@
     // it while you hold the button) and EMG, the panic buttons that are on
     const LINES = new Map(), EMG = new Map(); let up = false, sig = 1, who = [], hear = null, mine = null, busy = '';
     const dept = () => deptIn(me()), unit = () => { const p = me(); return p ? unitOf(p) : ''; }, STS = () => ALLST.filter(x => !x[2] || dept() === 'pd'), kind = t => /fire|ems|medic|ambul|rescue/i.test(t) ? 'fd' : /dot|transport|road|tow/i.test(t) ? 'dot' : 'pd';
-    const calls = () => G.EmergencyCalls.filter(k => !CLR.has(keyOf(k)) && !/\bPANIC\b/.test(k.Description || '') && (!dept() || kind(k.Team || '') === dept() || mineOn(k))), openNow = k => G.EmergencyCalls.find(x => keyOf(x) === k && !CLR.has(k)), mineOn = (k, u = unit()) => { const s = STT[keyOf(k)]; return !!u && !!s && (s.unit === u || (s.more || []).some(m => m.name === u)); };
+    const GIVEN = new Map(), calls = () => { const L = theirs(), had = new Set(L.map(keyOf)); for (const [k, g] of GIVEN) if (CLR.has(k) || Date.now() - g.at > 300000) GIVEN.delete(k); else if (!had.has(k)) L.unshift(g.c); return L; },   /* and the calls this radio was given lately, whether or not the game still lists them */
+      theirs = () => G.EmergencyCalls.filter(k => !CLR.has(keyOf(k)) && !/\bPANIC\b/.test(k.Description || '') && (!dept() || kind(k.Team || '') === dept() || mineOn(k))), openNow = k => G.EmergencyCalls.find(x => keyOf(x) === k && !CLR.has(k)), mineOn = (k, u = unit()) => { const s = STT[keyOf(k)]; return !!u && !!s && (s.unit === u || (s.more || []).some(m => m.name === u)); };
     const why = () => /Dispatch bot/.test(err) ? 'No voice. The owner has to link the Dispatch bot' : err;
     const say = (t, s = '', ms = 2600) => { note = [t, s]; clearTimeout(nt); nt = setTimeout(() => { note = null; draw(); }, ms); draw(); };
     const row = L => { const n = 5, from = Math.max(0, Math.min(sel - 2, L.length - n)); return `<ul>${L.slice(from, from + n).map((t, i) => `<li${from + i === sel ? ' class="on"' : ''}>${esc(t)}</li>`).join('')}</ul>`; };
@@ -113,9 +114,9 @@
     const PAGING = { fd: [[707, .55, .03], [953, .75, .15]], pd: [[1050, .09, .08], [1050, .09, .08], [1050, .09, .2]], dot: [[1050, .09, .08], [1050, .09, .2]] }, ALARM = [1, 2, 3, 4].flatMap(() => [[1480, .11, 0], [1000, .11, 0]]).concat([[1480, .11, .12]]);
     let known = null, low = 0, popped = false, shown = '', late = ''; const READ = new Set(), O = window.osd, lift = () => { if (set.stowed && set.peek) O?.send('peek', { on: true }); };
     // a menu is only left alone while it's really being used: put away, or untouched for a while, the next call takes the screen and brings the radio up
-    let used = -1e9; const menu = () => view !== 'home' && !shown && !set.stowed && performance.now() - used < 15000;
+    let used = -1e9; const menu = () => !['home', 'calls', 'call'].includes(view) && !shown && !set.stowed && performance.now() - used < 15000;
     const down = ms => { clearTimeout(low); low = setTimeout(() => { if (over || mine || hear || busy) return down(4000); if (['call', 'calls', 'emer'].includes(view) && shown) view = 'home'; shown = ''; if (pk) O?.send('peek', { on: false }); else if (popped) { popped = false; view = 'home'; O?.send('peek', { away: true }); } draw(); }, ms); };
-    const show = c => { if (menu()) return; note = null; LIST = calls(); sel = LIST.findIndex(k => keyOf(k) === keyOf(c)); if (sel < 0) { LIST = [c, ...LIST]; sel = 0; } view = 'call'; shown = keyOf(c); lift(); draw(); down(16000); };
+    const show = c => { GIVEN.set(keyOf(c), { c, at: Date.now() }); if (menu()) return; note = null; LIST = calls(); sel = LIST.findIndex(k => keyOf(k) === keyOf(c)); if (sel < 0) { LIST = [c, ...LIST]; sel = 0; } view = 'call'; shown = keyOf(c); lift(); draw(); down(16000); };
     // the server says when it's reading a call out. If it never does (no connection, or the radio is switched off for the server) the call still
     // comes up here by itself, with its tones
     const ring = (n, tones, loud) => { if (!air) return; air.on({ n, rank: 3, keep: true, tones, loud }); air.off(n); };

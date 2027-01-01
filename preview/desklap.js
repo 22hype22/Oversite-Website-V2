@@ -94,4 +94,7 @@
   let dr = null, moved = false; pc.addEventListener('pointerdown', e => { if (e.button) return; dr = { x: e.clientX, l: pc.scrollLeft }; moved = false; }); addEventListener('pointermove', e => { if (!dr) return; const d = e.clientX - dr.x; if (Math.abs(d) > 6) moved = true; if (moved) pc.scrollLeft = dr.l - d / (IN.style.zoom || 1); }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { dr = null; });
   pc.addEventListener('click', e => { const c = e.target.closest('article'); if (c && !moved) choose(c.dataset.t); moved = false; });
   $('pb').onclick = teams; addEventListener('keydown', e => { if (e.key === 'Escape' && B.classList.contains('mh')) teams(); });
-  setInterval(() => { if (B.classList.contains('pk')) fill(); }, 700); const [g0, g1] = (LS.get('ovapp.go') || '').split(' '); if (g0 && Date.now() - g1 < 15000) run(g0); else teams(); })();
+  setInterval(() => { if (B.classList.contains('pk')) fill(); }, 700); const [g0, g1] = (LS.get('ovapp.go') || '').split(' ');
+  // loaded ahead of time, out of sight, by the app once you're on a team (the bar writes which): what the MDT needs is fetched now, so pressing it has nothing to wait for
+  const early = () => { const d = LS.get('ovapp.dept'); if (!slug || job) return; if (d === 'fd') FIRE.warm(slug); else if (d && !went) { went = true; if (d === 'pd') { PD = true; mdtOn(); } F.src = '/' + slug; } };
+  if (g0 && Date.now() - g1 < 15000) run(g0); else if (new URLSearchParams(location.search).get('wait')) { early(); addEventListener('storage', e => { if (e.key === 'ovapp.dept') early(); }); } else teams(); })();

@@ -181,8 +181,11 @@
   const team = () => { const p = S && me(), T = p?.Team || ''; if (T && last && T !== last && picked() === 'dispatch') LS.set('ovapp.team', ''); if (T) last = T;
     const c = picked(), lk = out(p, c), k = lk ? '' : c === 'dispatch' ? c : (S && myDept()) || (p ? 'civ' : c), m = MENUS[k] ? k : ''; lay(m, lk); post(lk ? '' : k);
     const t = m ? MENUS[m][0] : !S ? 'Connecting' : live ? 'Not in game' : S.connected && !told ? 'Connecting' : S.connected ? 'Game offline' : 'Server not linked'; word(t); };
-  addEventListener('storage', e => { if (e.key === 'ovapp.team') team(); if (e.key === 'ovapp.map' && !set.open.includes('map')) open('map'); }); let belt = 0; const wearIt = () => { if (!job || !set.belt || !me() || set.open.includes('radio') || Date.now() - belt < 20000) return; belt = Date.now(); send('belt', { slug }); };   // on a team, the radio is on you even if you never opened it
-  team(); setInterval(() => { if (S) { team(); wearIt(); } }, 2000);   // leaving the game is often the last thing the server hears, so the lock can't wait for more news
+  addEventListener('storage', e => { if (e.key === 'ovapp.team') team(); if (e.key === 'ovapp.map' && !set.open.includes('map')) open('map'); }); let belt = 0; const wearIt = () => { if (!job || !set.belt || !me() || set.open.includes('radio') || Date.now() - belt < 20000) return; belt = Date.now(); send('belt', { slug }); };
+  // (on a team, the radio is on you even if you never opened it)
+  // and its MDT is loaded out of sight, so it's there the moment you press it
+  let early = 0; const readyLap = () => { if (!job || !set.warm || !set.laptop || CALM || set.open.includes('laptop') || Date.now() - early < 15000) return; early = Date.now(); if (LS.get('ovapp.dept') !== job) LS.set('ovapp.dept', job); send('warm', { slug }); };
+  team(); setInterval(() => { if (S) { team(); wearIt(); readyLap(); } }, 2000);   // leaving the game is often the last thing the server hears, so the lock can't wait for more news
 
   // ── pop-ups over the game ──
   const alert = (id, o) => { if ($(id)) return; o.t = o.t.replace(/ \(dispatch [^)]*\)$/, ''); while ($('als').children.length > 2) $('als').firstChild.remove(); const d = document.createElement('div'); d.className = 'al' + (o.panic ? ' panic' : ''); d.id = id; d.setAttribute('role', 'alert'); d.innerHTML = `<div><b${o.who ? ' data-raw' : ''}>${esc(o.t)}</b><small${o.raw ? ' data-raw' : ''}>${esc(o.s)}</small></div>${o.b ? `<button class="pri" type="button">${esc(o.b)}</button>` : '<span></span>'}<button class="x" type="button" aria-label="Dismiss">${X}</button>`;
