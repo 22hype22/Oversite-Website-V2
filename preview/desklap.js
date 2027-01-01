@@ -96,5 +96,5 @@
   $('pb').onclick = teams; addEventListener('keydown', e => { if (e.key === 'Escape' && B.classList.contains('mh')) teams(); });
   setInterval(() => { if (B.classList.contains('pk')) fill(); }, 700); const [g0, g1] = (LS.get('ovapp.go') || '').split(' ');
   // loaded ahead of time, out of sight, by the app once you're on a team (the bar writes which): what the MDT needs is fetched now, so pressing it has nothing to wait for
-  const early = () => { const d = LS.get('ovapp.dept'); if (!slug || job) return; if (d === 'fd') FIRE.warm(slug); else if (d && !went) { went = true; if (d === 'pd') { PD = true; mdtOn(); } F.src = '/' + slug; } };
-  if (g0 && Date.now() - g1 < 15000) run(g0); else if (new URLSearchParams(location.search).get('wait')) { early(); addEventListener('storage', e => { if (e.key === 'ovapp.dept') early(); }); } else teams(); })();
+  const early = () => { const d = LS.get('ovapp.dept'); if (!slug || job) return; if (d === 'fd') { B.classList.remove('pk'); FIRE.warm(slug); } else if (d && !went) { went = true; if (d === 'pd') { PD = true; mdtOn(); } F.src = '/' + slug; } };
+  if (g0 && Date.now() - g1 < 15000) run(g0); else if (new URLSearchParams(location.search).get('back') && LS.get('ovapp.dept')) run((d => ['civ', 'dispatch'].includes(d) ? d : 'mdt:' + d)(LS.get('ovapp.dept'))); else if (new URLSearchParams(location.search).get('wait')) { early(); addEventListener('storage', e => { if (e.key === 'ovapp.dept') early(); }); } else teams(); })();
