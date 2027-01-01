@@ -5,7 +5,7 @@ import * as holdup from './app/holdup.mjs';   // first, so it times everything a
 import { handoff } from './app/handoff.mjs';
 import { db as _hdb, DB_FILE } from './app/db.mjs';
 import http from 'node:http';
-import { createReadStream, statSync, existsSync, readFileSync, renameSync, openSync, readSync, closeSync } from 'node:fs';
+import { createReadStream, statSync, existsSync, readFileSync, writeFile, renameSync, openSync, readSync, closeSync } from 'node:fs';
 import { join, extname, normalize, sep, dirname } from 'node:path';
 import { gzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -107,7 +107,7 @@ const DATA = existsSync('/data') ? '/data' : join(ROOT, '..');
 const LEGACY_KEY = join(DATA, existsSync('/data') ? 'erlc.key' : '.erlc.key');   // the single-server key from before communities: given to the first community created
 
 // how long the server kept anyone waiting on its own work, over the last ten minutes (/health): a high number means something heavy runs on the main thread
-const GONE = [];
+const GFILE = join(process.env.DATA_DIR || DATA, 'desk-gone.json'); let GONE = []; try { GONE = JSON.parse(readFileSync(GFILE, 'utf8')).slice(-30); } catch (e) {}   // what the overlay said about windows that stopped; kept over a restart
 const LAG = monitorEventLoopDelay({ resolution: 10 }); LAG.enable(); setInterval(() => LAG.reset(), 600000).unref();
 
 // ── small helpers ──
@@ -1294,7 +1294,7 @@ const route = async (req, res) => {
     const f = await formBody(req), r = demo.signIn(req, f.get('user'), f.get('pass')); return r.error ? page(res, pages.demoPage({ logo: LOGO, on: demo.on(), error: r.error }), 401) : redirect(res, `/${demo.SLUG}`, { 'set-cookie': auth.signIn(req, r.user.id) }); }
   if (path === '/health' && url.searchParams.has('radio')) { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }); return res.end(airdesk.checks()); }   // how dispatch read the made-up transmissions after the last start
   // the overlay says why one of its windows stopped, so it can be fixed: which window, what the browser called it and the app's version, nothing about who
-  if (path === '/desk/gone' && req.method === 'POST') { const me = me0, j = await jsonBody(req), t = k => String(j[k] || '').replace(/[^\w .-]/g, '').slice(0, 30); if (deskgate.canSee(me)) { GONE.push([t('win'), t('why'), t('v'), new Date().toISOString().slice(5, 16)].join(' ')); if (GONE.length > 12) GONE.shift(); } return json(res, { ok: true }); }
+  if (path === '/desk/gone' && req.method === 'POST') { const me = me0, j = await jsonBody(req), t = k => String(j[k] || '').replace(/[^\w .,:()/-]/g, '').slice(0, k === 'why' ? 230 : 30); if (deskgate.canSee(me)) { GONE.push([t('win'), t('why'), t('v'), new Date().toISOString().slice(5, 16)].join(' ')); if (GONE.length > 30) GONE.shift(); writeFile(GFILE, JSON.stringify(GONE), () => {}); } return json(res, { ok: true }); }
   if (path === '/health') { const lag = Math.round(LAG.percentile(99) / 1e6), worst = Math.round(LAG.max / 1e6); let w = 0, perMin = 0; const live = [], errs = {}; for (const f of feeds.values()) { w += f.clients.size; perMin += f.sent.length; if (f.clients.size && f.rtt) live.push(f.stats()); const er = f.stats().err; if (er != null) errs[er] = (errs[er] || 0) + 1; }
     const avg = k => live.length ? Math.round(live.reduce((a, s) => a + s[k], 0) / live.length) : 0;   // how fresh the live feeds are: ER:LC round trip, time between updates, time between real moves
     res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok ${communities.all().length} communities, ${w} watching, ${perMin}/min` + (live.length ? `, api ${avg('rtt')}ms, update every ${avg('every')}ms, positions change every ${avg('moves')}ms` : '') + `, Discord commands ${discordbot.state}` + `, phone ${PV}, AI ${vision.key() ? 'on' : 'off'}, ${airdesk.line()}` + (deskfiles.newest() ? `, app ${deskfiles.newest().v}` : '') + (GONE.length ? `, overlay windows stopped: ${GONE.join('; ')}` : '') + (Object.keys(errs).length ? `, ER:LC refusing: ${Object.entries(errs).map(([k, n]) => `${k} x${n}`).join(', ')}` : '') + `, held up ${lag}ms (worst ${worst}ms)${holdup.worst() ? `, last hour: ${holdup.worst()}` : ''}`); }
