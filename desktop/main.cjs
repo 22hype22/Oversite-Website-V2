@@ -15,8 +15,8 @@ if (!STORE) app.setAppUserModelId('com.oversitescad.desktop');
 const FILE = join(app.getPath('userData'), 'overlay.json'), DEF = { scale: 1, opacity: 1, volume: 60, alerts: 'mine', lock: false, blur: false, only: false, lite: false, names: false, clips: false, sound: true, laptop: true, keys: {}, talk: { vk: 0, name: '' }, bar: null, at: {}, slug: '', told: false };
 let C = { ...DEF }; try { C = { ...DEF, ...JSON.parse(readFileSync(FILE, 'utf8')) }; } catch (e) {} delete C.open; C.bar = null;   // the bar always starts in the middle at the top (DEFBAR); drag it anywhere from there
 // Chromium closes the whole app once Windows' graphics side has failed three times, which a heavy game beside it can cause. Instead it keeps going, and if it goes on failing
-// the overlay opens again drawing without the graphics card, for a day
-app.commandLine.appendSwitch('disable-gpu-process-crash-limit'); const SOFT = Date.now() - (C.soft || 0) < 864e5; if (SOFT) app.disableHardwareAcceleration();
+// the overlay opens again drawing without the graphics card, for two weeks, with the windows that were up
+app.commandLine.appendSwitch('disable-gpu-process-crash-limit'); const SOFT = Date.now() - (C.soft || 0) < 12096e5, RESUME = Date.now() - (C.resume?.at || 0) < 6e4 ? C.resume.open : []; delete C.resume; if (SOFT) app.disableHardwareAcceleration();
 // a note on disk while it's running: still there at the next start, it means the app stopped by itself, and that's told to the site with the last thing it did
 const MARK = join(app.getPath('userData'), 'running.json'); let M0 = null, done1 = false, FROM = Date.now(), LAST = 'start'; if (!SMOKE) try { M0 = JSON.parse(readFileSync(MARK, 'utf8')); } catch (e) {}
 const mark = t => { if (t) LAST = t; if (!done1) writeFile(MARK, JSON.stringify({ from: FROM, at: Date.now(), last: LAST, v: app.getVersion() }), () => { if (done1) unmark(); }); }, unmark = () => { done1 = true; try { unlinkSync(MARK); } catch (e) {} };
@@ -98,7 +98,7 @@ const tryBar = () => { if (trying || (live(bar) && barUp)) return; trying = true
   // it's up as soon as the page is there; pictures and fonts can follow
   bar.webContents.on('dom-ready', () => { trying = false; let ok = false; try { ok = code === 200 && ours(bar.webContents.getURL()) && new URL(bar.webContents.getURL()).pathname === '/desk'; } catch (e) {}
     if (!ok) { barUp = false; if (code < 400 && !live(main)) { forSign = true; makeMain(''); } const b0 = bar; bar = null; setTimeout(() => { if (live(b0)) b0.destroy(); }, 0); if (code >= 400) { clearTimeout(tryBar.t); tryBar.t = setTimeout(tryBar, 20000); } return; }   // not signed in yet: the CAD window shows the sign-in
-    if (!barUp) { barUp = true; signedIn(); sit(); placeBar(); if (!hidden) bar.showInactive(); laid(); menu(); setTimeout(ready, 1200); } placeBar(); tell(); });
+    if (!barUp) { barUp = true; signedIn(); sit(); placeBar(); if (!hidden) bar.showInactive(); laid(); menu(); setTimeout(ready, 1200); for (const n of RESUME.splice(0)) openWin(n, C.slug, false, true); } placeBar(); tell(); });
   bar.webContents.on('did-fail-load', (_e, code, _d, _u, top) => { if (!top || code === -3) return; trying = false; barUp = false; const b0 = bar; bar = null; setTimeout(() => { if (live(b0)) b0.destroy(); }, 0); setTimeout(tryBar, 15000); });
   bar.webContents.on('render-process-gone', (_e, d) => { trying = false; barUp = false; if (!quitting && d.reason !== 'clean-exit') gone('bar', d.reason); setTimeout(tryBar, 1000); }); };
 
@@ -251,8 +251,8 @@ const menu = () => { if (!tray) return; tray.setContextMenu(Menu.buildFromTempla
 
 const OK = new Set(['media', 'display-capture', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'pointerLock']);
 app.on('second-instance', () => { if (hidden) setHidden(false); if (barUp && live(bar)) { bar.showInactive(); bar.moveTop(); } else showMain(); }); app.on('before-quit', () => { quitting = true; write(); unmark(); }); app.on('will-quit', () => globalShortcut.unregisterAll()); app.on('window-all-closed', () => { if (!barUp && main) app.quit(); });
-const GPU = []; app.on('child-process-gone', (_e, d) => { if (d.type !== 'GPU' || d.reason === 'clean-exit' || quitting) return; gone('graphics', `${d.reason} ${d.exitCode}${SOFT ? ' without the card' : ''}`); const t = Date.now(); GPU.push(t); while (GPU[0] < t - 18e4) GPU.shift();
-  if (GPU.length > 3 && !SOFT && !STORE) { C.soft = t; quitting = true; write(); unmark(); app.relaunch(); setTimeout(() => app.exit(0), 400); } });
+let CARD = ''; const GPU = []; app.whenReady().then(() => app.getGPUInfo('basic')).then(i => { CARD = (i.gpuDevice || []).map(x => ({ 4318: 'NVIDIA', 4098: 'AMD', 32902: 'Intel' })[x.vendorId] || 'other').join('+'); }).catch(() => {}); app.on('child-process-gone', (_e, d) => { if (d.type !== 'GPU' || d.reason === 'clean-exit' || quitting) return; gone('graphics', `${d.reason} ${(d.exitCode >>> 0).toString(16)} ${CARD}${SOFT ? ' without the card' : ''}, up: ${[...wins].filter(([, w]) => live(w) && w.isVisible()).map(([n]) => n).join(' ')}${C.clips ? ', recording' : ''}${glassy ? ', glass' : ''}`); const t = Date.now(); GPU.push(t); while (GPU[0] < t - 18e4) GPU.shift();   // once can happen to anyone; a second time within three minutes is a card that won't do it
+  if (GPU.length > 1 && !SOFT && !STORE) { C.soft = t; C.resume = { at: t, open: [...wins].filter(([, w]) => live(w) && w.isVisible()).map(([n]) => n) }; quitting = true; write(); unmark(); app.relaunch(); setTimeout(() => app.exit(0), 400); } });
 process.on('uncaughtException', e => { if (!quitting) gone('app', String(e && e.stack || e).replace(/\s+/g, ' ').slice(0, 220)); });   // without this Windows gets a box with an error in it
 app.whenReady().then(async () => { const s = session.defaultSession; Menu.setApplicationMenu(null);
   s.setPermissionRequestHandler((wc, p, cb, i) => cb(OK.has(p) && ours(i.requestingUrl || wc.getURL()))); s.setPermissionCheckHandler((_w, p, o) => OK.has(p) && ours(o));
