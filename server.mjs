@@ -555,7 +555,7 @@ const communityApi = async (req, res, slug, rest) => {
     const p = raisePanic(c, user, { dept: j.dept, unit: T(j.unit, 40), crew: (Array.isArray(j.crew) ? j.crew : []).map(x => T(x, 40)).filter(Boolean).slice(0, 6), x: num(j.x), y: num(j.y), where: T(j.where, 80) }, j.mic === true); return json(res, { ok: true, panic: p }); }
   if (rest === 'panic/clear' && M === 'POST') { const j = await jsonBody(req), p = f.activePanics().find(x => x.id === String(j.id || '')), by = user.roblox_name || user.name, ok = f.panicClear(String(j.id || ''), by); if (ok && p) airdesk.panicClear(c, p, by); return json(res, { ok }); }
   // unit status: the 10-code a unit picks shows on every MDT and on dispatch
-  if (rest === 'status' && M === 'POST') { const j = await jsonBody(req), r = setUnitStatus(c, j.unit, String(j.st || ''), user.roblox_name || user.name); return json(res, r, r.error ? 400 : 200); }
+  if (rest === 'status' && M === 'POST') { const j = await jsonBody(req), r = pickStatus(c, j.unit, String(j.st || ''), user.roblox_name || user.name); return json(res, r, r.error ? 400 : 200); }
   // the law enforcement MDT: lookups, warrants, BOLOs, citations, warnings, arrests and traffic stops, shared by the whole server
   // the Civilian tab (app/civ.mjs, businesses in app/civbiz.mjs): every member has an account, an ID, bills, a record and businesses
   // sections the server locked to Discord roles (Settings, Discord server): the police MDT and the Civilian tab refuse anyone without one
@@ -1025,7 +1025,7 @@ const botApi = async (req, res, rest) => { const M = req.method, key = String(re
     if (!features.on(c, 'dept_' + dept)) return bad('That department is switched off.');
     const no = await lockedOutAll(c, u, role, dept); if (no) return bad(no);
     const r = duty.start(c, u, dept); return r.error ? bad(r.error) : ok({ ok: true, shift: view(r.shift) }); }
-  if (rest === 'units/status' && M === 'POST') { if (need('units') || off('unitstatus')) return; const r = setUnitStatus(c, await boardUnit(c, J.unit, J.roblox_name), String(J.status || ''), by); return r.error ? bad(r.error + ` Codes: ${police.STATUS_CODES.join(', ')}.`) : ok(r); }
+  if (rest === 'units/status' && M === 'POST') { if (need('units') || off('unitstatus')) return; const r = pickStatus(c, await boardUnit(c, J.unit, J.roblox_name), String(J.status || ''), by); return r.error ? bad(r.error + ` Codes: ${police.STATUS_CODES.join(', ')}.`) : ok(r); }
   if (rest === 'records' && M === 'POST') { if (need('records') || off('dept_pd')) return; const k = features.RECORD[String(J.kind || '')]; if (k && off(k)) return;
     const unknown = (Array.isArray(J.charges) ? J.charges : []).find(x => !(x && typeof x === 'object' && x.custom) && !police.chargeFor(x, police.penalOf(c))); if (unknown) return bad(`Unknown charge: ${JSON.stringify(unknown).slice(0, 60)}. Use a code like "T-101" from GET penal, or { "custom": "…", "fine": 0, "jail": 0 } for one that isn't listed.`);
     if (J.discord_id && !J.subject) { const u = person(J); if (u?.roblox_name) { J.subject = u.roblox_name; J.subject_rid = u.roblox_id; } }
@@ -1658,6 +1658,11 @@ const boardUnit = async (c, unit, name) => { const u = String(unit || '').trim()
   const nm = N(name), byName = nm && P.find(p => N(String(p.Player || '').split(':')[0]) === nm); if (byName) return byName.Callsign || String(byName.Player).split(':')[0];
   return u; };
 const setUnitStatus = (c, unit, st, by, quiet) => { const r = police.setStatus(c.id, unit, st, by); if (r.ok) { feedFor(c).bcast('unitstatus', JSON.stringify({ unit: r.unit, st: r.st })); bots.emit(c, 'unit.status', { unit: r.unit, status: r.st, label: r.label, by }); if (!quiet) airdesk.status(c, r.unit, r.st); if (fireops.status(c.id, r.unit, r.label || r.st, callStates(communities.byId(c.id) || c))) fireNews(c, 'inc'); } return r; };
+// a status somebody picked, and the call that unit is on, kept in step: available, returning or out of service takes it off the call (which
+// waits for a unit again if nobody else is on it), en route and on scene move the call along
+const OFF_CALL = new Set(['10-8', '10-19', '10-7']), pickStatus = (c, unit, st, by) => { const r = setUnitStatus(c, unit, st, by); if (!r.ok) return r; const now = communities.byId(c.id) || c, gone = clearedCalls(now), me = m => String(m.name).toLowerCase() === r.unit.toLowerCase();
+  for (const [k, v] of Object.entries(callStates(now))) { const L = [v.unit && { name: v.unit, dept: v.dept }, ...(v.more || [])].filter(m => m?.name); if (gone[k] || !L.some(me)) continue; const n = /^10-(23|97)$/.test(r.st) ? 2 : r.st === '10-76' ? 1 : 0;
+    if (OFF_CALL.has(r.st)) { const [a, ...more] = L.filter(m => !me(m)); saveCallState(c, k, { unit: a?.name || '', dept: a?.dept || '', stage: a ? v.stage || 0 : 0, more, at: Date.now() }, by, { quiet: true }); } else if (n > (v.stage || 0)) saveCallState(c, k, { ...v, stage: n, at: Date.now() }, by, { quiet: true }); } return r; };
 // the fire CAD's data changed: open screens fetch it again. What changed is never in here, since everyone on the CAD hears it
 const fireNews = (c, k) => feedFor(c).bcast('fire', JSON.stringify({ k }));
 // a panic button: every open CAD, every radio, automations and bots, until someone clears it
