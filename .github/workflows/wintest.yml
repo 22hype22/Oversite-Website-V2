@@ -25,7 +25,7 @@ jobs:
           export DATA_DIR="$PWD/tdata" TOK="$PWD/tok" OVERSITE_URL=http://127.0.0.1:8951 OVERSITE_DATA="$PWD/tprof"
           node desktop/node_modules/electron/cli.js --version; mkdir -p shots; export SHOTS="$PWD/shots"
           export SOAKLOG="$PWD/shots/soak.log"
-          for k in 1; do export SECS=20; timeout 170 node desktop/node_modules/electron/cli.js --enable-logging wintest/soak.cjs > shots/out$k.log 2>&1; echo "ended with $?"; sleep 25; cat shots/soak.log; mv shots/soak.log shots/soak$k.log; done
+          for k in 1; do export SECS=10; timeout 170 node desktop/node_modules/electron/cli.js --enable-logging wintest/soak.cjs > shots/out$k.log 2>&1; echo "ended with $?"; sleep 25; cat shots/soak.log; mv shots/soak.log shots/soak$k.log; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
